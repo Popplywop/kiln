@@ -3,14 +3,46 @@
 A terminal IDE for SQL Server and T-SQL, built on
 [ConsoleForge](https://github.com/Popplywop/ConsoleForge).
 
-> Early days: Kiln is being built in the open. Nothing here is usable yet.
+> Early days: the editor shell works (connect, edit, run, results). Everything under "Planned" does not exist yet.
+
+## What works
+
+- Connect from the command line, a saved connection or `KILN_CONNECTION`; a SQL login's password is asked for
+- A T-SQL editor with syntax highlighting and parse errors marked in the gutter, open and save files
+- Run the whole script or selection (F5), or the statement under the cursor (F8), with results streaming in
+  while you keep working, and cancel with Esc
+- Results as a scrollable grid (several result sets, sideways scrolling) and a Messages tab with `PRINT`
+  output, errors with their line, and row counts
+
+```bash
+kiln [file.sql] [-S server] [-d database] [-U user | -E] [-C]
+kiln [file.sql] --connection-string "<connection string>"
+kiln [file.sql] --profile <name>        # from ~/.config/kiln/connections.json
+```
+
+With nothing to connect to, Kiln lists the saved connections. `KILN_CONNECTION` holds a connection string and
+is used when no option names a server.
+
+## Keys
+
+| Key | Does |
+|---|---|
+| F5, Ctrl+E | Run the selection, or the whole script |
+| F8, Ctrl+Enter | Run the statement under the cursor (Ctrl+Enter needs a terminal with the Kitty keyboard protocol) |
+| Esc, Ctrl+C | Cancel the running query (Ctrl+C copies when idle) |
+| Ctrl+S | Save (asks for a path if the buffer has none) |
+| F6 | Switch between editor and results (Tab also leaves the results; in the editor Tab indents) |
+| F9 | Maximize the focused pane, or restore the split |
+| F7 | Results / Messages |
+| `[` `]`, Alt+Left/Right | Previous / next result set |
+| Arrows, PgUp/PgDn, Home/End | In the grid: move the cell cursor (scrolls sideways too) |
+| Ctrl+C | In the grid: copy the row, tab separated |
+| Ctrl+P, F1 | Command palette: every command with its key |
+| Ctrl+Q | Quit (asks if there are unsaved changes) |
 
 ## Planned
 
-- An editor with T-SQL highlighting, running the whole batch or the statement under the cursor
-- Results as a scrollable grid, several result sets per batch, and a messages pane for
-  `PRINT`, `RAISERROR` and row counts
-- Cancelling a running query, with results streaming in while it runs
+- Undo and redo, find and replace, several buffers
 - Execution plans drawn as a tree, with the expensive operators marked
 - An object explorer that scripts tables, views and procedures
 - Completion from the schema, and formatting through Microsoft's own T-SQL parser

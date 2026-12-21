@@ -26,6 +26,15 @@ internal sealed partial record KilnModel
                 return (this with { Width = r.Width, Height = r.Height }).Relayout();
             case ConnectedMsg or ConnectFailedMsg:
                 return OnConnectResult(msg);
+
+            // Colouring starts at launch, while the connect screen is still up, so the file is
+            // already highlighted when the editor appears.
+            case HighlightDueMsg:
+                return (this, Highlighting.Run(Editor.FullText, Editor.Version));
+            case HighlightedMsg h:
+                return this with { Editor = Editor.WithHighlight(h.Version, h.Lines) };
+            case DiagnosticsMsg d when d.Version == Editor.Version:
+                return this with { Editor = Editor.WithErrors(d.Errors) };
         }
 
         return Screen == Screen.Connect ? UpdateConnect(msg) : UpdateMain(msg);
@@ -42,13 +51,6 @@ internal sealed partial record KilnModel
                 return Focus == Pane.Editor ? EditorKey(key) : ResultsKey(key);
             case PasteMsg paste when Focus == Pane.Editor:
                 return Edited(Editor.Insert(paste.Text, out var pasted), pasted);
-
-            case HighlightDueMsg:
-                return (this, Highlighting.Run(Editor.FullText, Editor.Version));
-            case HighlightedMsg h:
-                return this with { Editor = Editor.WithHighlight(h.Version, h.Lines) };
-            case DiagnosticsMsg d when d.Version == Editor.Version:
-                return this with { Editor = Editor.WithErrors(d.Errors) };
 
             case RunScriptMsg:
                 return RunScript();
@@ -151,25 +153,35 @@ internal sealed partial record KilnModel
 
     // ── Running ──────────────────────────────────────────────────────────────
 
-    private Step RunScript()
+    /// <summary>What a run would execute: the text, and the script lines it covers.</summary>
+    internal readonly record struct RunRequest(string Script, int StartLine, int LastLine);
+
+    /// <summary>The selection, or the whole script when nothing is selected.</summary>
+    internal RunRequest PlanScript()
     {
         var t = Editor.Text;
-        if (t.HasSelection)
-        {
-            var (from, to) = (t.SelectionStart, t.SelectionEnd);
-            return StartRun(t.SelectedText, from.Row + 1, to.Row + 1);
-        }
-        return StartRun(Editor.FullText, 1, t.Lines.Count);
+        if (!t.HasSelection) return new RunRequest(Editor.FullText, 1, t.Lines.Count);
+        var (from, to) = (t.SelectionStart, t.SelectionEnd);
+        return new RunRequest(t.SelectedText, from.Row + 1, to.Row + 1);
     }
 
-    private Step RunStatement()
+    /// <summary>The statement under the cursor, or null when there is none.</summary>
+    internal RunRequest? PlanStatement()
     {
         var text = Editor.FullText;
-        var span = Data.Scripting.StatementLocator.Find(text, Editor.CursorOffset);
-        if (span is not { } s) return Say("No statement under the cursor.");
-        var script = s.Text(text);
-        return StartRun(script, s.StartLine, s.StartLine + script.Count(c => c == '\n'));
+        if (Data.Scripting.StatementLocator.Find(text, Editor.CursorOffset) is not { } span) return null;
+        var script = span.Text(text);
+        return new RunRequest(script, span.StartLine, span.StartLine + script.Count(c => c == '\n'));
     }
+
+    private Step RunScript()
+    {
+        var p = PlanScript();
+        return StartRun(p.Script, p.StartLine, p.LastLine);
+    }
+
+    private Step RunStatement() =>
+        PlanStatement() is { } p ? StartRun(p.Script, p.StartLine, p.LastLine) : Say("No statement under the cursor.");
 
     private Step StartRun(string script, int startLine, int lastLine)
     {

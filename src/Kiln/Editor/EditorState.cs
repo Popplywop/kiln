@@ -95,7 +95,20 @@ internal sealed record EditorState
     public int CursorOffset => OffsetOf(Text.CursorRow, Text.CursorCol);
 
     /// <summary>Whether <paramref name="next"/> is a different text, not merely a moved cursor.</summary>
-    private static bool TextChanged(TextAreaState before, TextAreaState after) => !ReferenceEquals(before.Lines, after.Lines);
+    // The reducer rebuilds the line list even for a cursor move within a line, so identity alone says
+    // "changed" too often; the fallback compares lines, which is one pointer check each when only the
+    // list was rebuilt.
+    private static bool TextChanged(TextAreaState before, TextAreaState after)
+    {
+        IReadOnlyList<string> a = before.Lines, b = after.Lines;
+        if (ReferenceEquals(a, b)) return false;
+        if (a.Count != b.Count) return true;
+        for (var i = 0; i < a.Count; i++)
+        {
+            if (!ReferenceEquals(a[i], b[i]) && !string.Equals(a[i], b[i], StringComparison.Ordinal)) return true;
+        }
+        return false;
+    }
 
     /// <summary>
     /// The buffer after <paramref name="edit"/>, scrolled to keep the cursor in view and with its

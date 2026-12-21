@@ -145,7 +145,9 @@ internal sealed record ResultsState
     {
         var header = $"Msg {q.Number}, Level {q.Severity}, State {q.State}";
         if (!string.IsNullOrEmpty(q.Procedure)) header += $", Procedure {q.Procedure}";
-        if (q.LineNumber > 0) header += $", Line {q.LineNumber}";
+        // The line in the editor, not in the batch, so it can be found without counting.
+        var shown = q.ScriptLine ?? (q.LineNumber > 0 ? q.LineNumber : null);
+        if (shown is { } line) header += $", Line {line}";
         var lines = new List<LogLine> { new(LogKind.Error, header) { ScriptLine = q.ScriptLine } };
         lines.AddRange(SplitLines(q.Message).Select(l => new LogLine(LogKind.Error, l)));
         return lines;

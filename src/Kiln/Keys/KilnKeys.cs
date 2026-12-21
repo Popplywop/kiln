@@ -101,20 +101,24 @@ internal static class KilnKeys
         return map;
     }
 
-    /// <summary>The short list the help bar shows: what is useful right now, most important first.</summary>
-    public static IReadOnlyList<KeyBinding> Help(KeyContext c) =>
-    [
-        .. new[]
-        {
-            Cancel with { Enabled = c.Running },
-            Run,
-            RunStatement,
-            Save,
-            SwitchFocus,
-            c.Focus == Pane.Results ? ToggleTab : Maximize,
-            c.Focus == Pane.Results ? PreviousSet(c.Focus) with { HelpKey = "[ ]", HelpDescription = "result set" } : Palette,
-            c.Focus == Pane.Results ? Palette : Quit,
-            Quit,
-        }.Where(b => b.Enabled).Distinct(),
-    ];
+    /// <summary>The short list the help bar shows: what is useful right now, most important first, in few words.</summary>
+    public static IReadOnlyList<KeyBinding> Help(KeyContext c)
+    {
+        var results = c.Focus == Pane.Results;
+        return
+        [
+            .. new[]
+            {
+                Cancel with { Enabled = c.Running, HelpDescription = "cancel" },
+                Run with { HelpDescription = "run" },
+                RunStatement with { HelpDescription = "run statement" },
+                Save,
+                SwitchFocus with { HelpDescription = "pane" },
+                results ? ToggleTab with { HelpDescription = "messages" } : Maximize with { HelpDescription = "maximize" },
+                results ? PreviousSet(c.Focus) with { HelpKey = "[ ]", HelpDescription = "set" } : Palette,
+                results ? Palette : Quit,
+                Quit,
+            }.Where(b => b.Enabled).Distinct(),
+        ];
+    }
 }
