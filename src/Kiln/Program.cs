@@ -1,18 +1,46 @@
 using ConsoleForge.Core;
-using ConsoleForge.Layout;
 using ConsoleForge.Styling;
-using ConsoleForge.Widgets;
 
-await App.Run(new KilnModel(), theme: Theme.Dark);
+using Kiln;
+using Kiln.Cli;
+using Kiln.Connection;
+using Kiln.Data.Connections;
+using Kiln.Editor;
 
-sealed record KilnModel : Model
+var parsed = ArgumentParser.Parse(args, Environment.GetEnvironmentVariable);
+if (parsed.Exit is { } text) { Console.WriteLine(text); return 0; }
+if (parsed.Error is { } error) { Console.Error.WriteLine(error); return 2; }
+var options = parsed.Options!; // Set whenever neither Error nor Exit is.
+
+// Startup I/O happens here, before the loop: the model starts from plain values.
+IReadOnlyList<ConnectionProfile> profiles;
+try { profiles = ProfileStore.Default().Load(); }
+catch (InvalidDataException e) { Console.Error.WriteLine(e.Message); return 1; }
+
+ConnectionTarget? target;
+try { target = options.ResolveTarget(profiles); }
+catch (LaunchException e) { Console.Error.WriteLine(e.Message); return 2; }
+
+var editor = new EditorState();
+string? notice = null;
+if (options.File is { } file)
 {
-    public override Step Update(IMsg msg) => msg switch
+    try
     {
-        KeyMsg { Key: ConsoleKey.Q } => (this, Cmd.Quit()),
-        _ => this,
-    };
-
-    public override IWidget View() =>
-        new BorderBox("Kiln", body: new TextBlock("A terminal IDE for SQL Server. q quits."));
+        editor = File.Exists(file)
+            ? EditorState.Open(file, File.ReadAllText(file))
+            : new EditorState { Path = file };
+        if (!File.Exists(file)) notice = $"New file {Path.GetFileName(file)}";
+    }
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+    {
+        Console.Error.WriteLine($"Cannot read {file}: {e.Message}");
+        return 1;
+    }
 }
+
+var connect = target is null ? ConnectState.Choose(profiles) : ConnectState.For(target, profiles);
+
+// Adaptive follows the terminal's own colours; bracketed paste keeps a pasted script from being typed key by key.
+await App.Run(KilnModel.Start(connect, editor, notice), theme: Theme.Adaptive, enableBracketedPaste: true);
+return 0;

@@ -1,0 +1,136 @@
+using ConsoleForge.Core;
+using ConsoleForge.Layout;
+
+using Kiln.Connection;
+using Kiln.Data.Execution;
+using Kiln.Editor;
+using Kiln.Keys;
+using Kiln.Results;
+using Kiln.Running;
+
+namespace Kiln;
+
+/// <summary>Which screen is showing.</summary>
+internal enum Screen
+{
+    /// <summary>Choosing and opening a connection.</summary>
+    Connect,
+
+    /// <summary>Editor and results.</summary>
+    Main,
+}
+
+/// <summary>
+/// The whole application state. Immutable; <c>Update</c> is the only place it changes. I/O (connecting,
+/// saving, running queries) happens in the commands and the run subscription it asks for, and
+/// comes back as messages. The live <see cref="SqlSession"/> and the run's <see cref="RunHandle"/> are
+/// held by reference, as handles to the outside world rather than state.
+/// </summary>
+internal sealed partial record KilnModel : Model, IHasSubscriptions
+{
+    /// <summary>Interval of the clock that moves the elapsed time of a running query.</summary>
+    public static readonly TimeSpan ClockInterval = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>Which screen.</summary>
+    public Screen Screen { get; init; } = Screen.Connect;
+
+    /// <summary>Connect screen state.</summary>
+    public ConnectState Connect { get; init; } = new();
+
+    /// <summary>The open session, once connected.</summary>
+    public SqlSession? Session { get; init; }
+
+    /// <summary>Server, database and SPID for the status bar.</summary>
+    public SessionInfo? Info { get; init; }
+
+    /// <summary>The script buffer.</summary>
+    public EditorState Editor { get; init; } = new();
+
+    /// <summary>Result sets and messages.</summary>
+    public ResultsState Results { get; init; } = new();
+
+    /// <summary>The query running now, if any.</summary>
+    public RunState? Run { get; init; }
+
+    /// <summary>How the last run ended.</summary>
+    public RunSummary? Last { get; init; }
+
+    /// <summary>The focused pane.</summary>
+    public Pane Focus { get; init; } = Pane.Editor;
+
+    /// <summary>The pane filling the screen, or null for the split.</summary>
+    public Pane? Maximized { get; init; }
+
+    /// <summary>Window width.</summary>
+    public int Width { get; init; } = 80;
+
+    /// <summary>Window height.</summary>
+    public int Height { get; init; } = 24;
+
+    /// <summary>The dialog open over the screen, if any.</summary>
+    public Overlay? Overlay { get; init; }
+
+    /// <summary>A one-line note for the status bar, cleared by the next key.</summary>
+    public string? Notice { get; init; }
+
+    /// <summary>Whether <see cref="Notice"/> reports a problem.</summary>
+    public bool NoticeIsError { get; init; }
+
+    /// <summary>Id for the next run.</summary>
+    public int NextRunId { get; init; } = 1;
+
+    /// <summary>Quit as soon as the save in flight succeeds.</summary>
+    public bool QuitAfterSave { get; init; }
+
+    /// <summary>Row and pane sizes for the current window.</summary>
+    public PaneLayout Layout => PaneLayout.Compute(Height, Maximized);
+
+    /// <summary>What decides which keys are active.</summary>
+    public KeyContext KeyContext => new(
+        Focus,
+        Run is not null,
+        Editor.Text.HasSelection,
+        Results.CurrentSet is { Rows.Count: > 0 });
+
+    /// <summary>
+    /// The first model for a launch: connecting at once when the target is known (and needs no
+    /// password), the connect screen otherwise.
+    /// </summary>
+    public static KilnModel Start(ConnectState connect, EditorState editor, string? notice = null) =>
+        new KilnModel { Connect = connect, Editor = editor, Notice = notice }.Relayout();
+
+    /// <summary>The model with every pane's viewport recomputed from the window size and layout.</summary>
+    public KilnModel Relayout()
+    {
+        var layout = Layout;
+        return this with
+        {
+            Editor = Editor.WithViewport(layout.EditorRows),
+            // The log has no set strip or header, so it shows two more rows than the grid.
+            Results = Results.WithViewport(layout.GridRows, Width),
+        };
+    }
+
+    /// <inheritdoc/>
+    public override ICmd? Init() => Cmd.Batch(
+        Connect.Phase == ConnectPhase.Connecting && Connect.Target is { } target
+            ? Commands.Connect(PasswordApplied(target), Connect.Attempt)
+            : null,
+        Editor.FullText.Length > 0 ? Cmd.Msg(new HighlightDueMsg(Editor.Version)) : null);
+
+    /// <summary>A query's stream, and a clock for its elapsed time, for as long as the model holds a run.</summary>
+    public IReadOnlyList<(string Key, ISub Sub)> Subscriptions() =>
+        Run is { } run && Session is { } session
+            ?
+            [
+                (RunSubscription.Key(run.Id), RunSubscription.Create(session, run.Script, run.StartLine, run.Id, run.Handle)),
+                ("kiln/clock", Sub.Interval(ClockInterval, now => new ClockMsg(now))),
+            ]
+            : [];
+
+    private ConnectionTarget PasswordApplied(ConnectionTarget target) =>
+        target.NeedsPassword ? target.WithPassword(Connect.Password.Value) : target;
+
+    /// <inheritdoc/>
+    public override IWidget View() => Views.KilnView.Render(this);
+}
