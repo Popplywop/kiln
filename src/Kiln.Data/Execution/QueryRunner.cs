@@ -1,0 +1,325 @@
+using System.Data;
+using System.Diagnostics;
+using System.Threading.Channels;
+
+using Kiln.Data.Scripting;
+
+using Microsoft.Data.SqlClient;
+
+namespace Kiln.Data.Execution;
+
+/// <summary>
+/// Runs scripts on a <see cref="SqlSession"/> and reports what happens as a stream of
+/// <see cref="QueryEvent"/>s.
+/// <para>
+/// Semantics follow SSMS. The script is split on <c>GO</c> with <see cref="BatchSplitter"/>; batches
+/// run in order on the session's connection, each <c>GO n</c> batch n times. An error in a batch is
+/// reported and the next batch still runs. Only a dead connection or cancellation stops the run.
+/// </para>
+/// <para>
+/// Ordering of messages: the connection has <c>FireInfoMessageEventOnUserErrors</c> on, so SqlClient
+/// raises PRINT, low-severity RAISERROR <i>and</i> errors of severity 11 and up through the same
+/// <c>InfoMessage</c> event, the moment it parses them, instead of throwing at the end of the
+/// read. Without it an error would only surface as an exception from the next reader call and
+/// the rest of the batch (including later result sets) would be lost. Events raised while a reader
+/// call runs are queued and sent right after that call returns, before any row from the next call,
+/// so they sit in the stream where SQL Server sent them relative to result sets: a message sent before
+/// a result set comes before <see cref="ResultSetStarted"/>; one sent after the last row comes after
+/// <see cref="ResultSetCompleted"/>. Severity 11 and up becomes <see cref="QueryError"/>, the rest
+/// <see cref="InfoMessage"/>. Failures SqlClient still throws (severity 20 and up, a dropped
+/// connection) also become <see cref="QueryError"/>. A dead connection ends the run.
+/// </para>
+/// <para>
+/// Cancelling the token cancels the running command on the server; the stream then ends with
+/// <see cref="QueryCancelled"/> and no exception. Stopping enumeration early does the same.
+/// </para>
+/// </summary>
+public sealed class QueryRunner
+{
+    private readonly SqlSession _session;
+    private readonly QueryRunOptions _options;
+
+    /// <summary>Creates a runner for <paramref name="session"/>.</summary>
+    public QueryRunner(SqlSession session, QueryRunOptions? options = null)
+    {
+        _session = session ?? throw new ArgumentNullException(nameof(session));
+        _options = options ?? new QueryRunOptions();
+        if (_options.RowBatchSize < 1) throw new ArgumentOutOfRangeException(nameof(options), "RowBatchSize must be at least 1.");
+    }
+
+    /// <summary>
+    /// Runs <paramref name="script"/>. Nothing happens until enumeration starts; the stream always ends
+    /// with <see cref="QueryCompleted"/> or <see cref="QueryCancelled"/>. Exceptions from the server never
+    /// escape; they arrive as <see cref="QueryError"/>.
+    /// </summary>
+    /// <param name="script">T-SQL, possibly with <c>GO</c> lines.</param>
+    /// <param name="startLine">Script line of the first line of <paramref name="script"/>, for
+    /// <see cref="ServerMessage.ScriptLine"/> when running a statement cut out of a larger editor buffer.</param>
+    /// <param name="cancellationToken">Cancels the run.</param>
+    /// <exception cref="InvalidOperationException">On the first <c>MoveNextAsync</c>, if the session is busy.</exception>
+    public IAsyncEnumerable<QueryEvent> RunAsync(string script, int startLine = 1, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(script);
+        return Iterate(script, startLine, cancellationToken);
+    }
+
+    private async IAsyncEnumerable<QueryEvent> Iterate(
+        string script, int startLine, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        if (!_session.TryBeginRun()) throw new InvalidOperationException("A query is already running on this session.");
+
+        // Bounded, so a slow consumer slows the reader instead of buffering a huge result in memory.
+        var channel = Channel.CreateBounded<QueryEvent>(new BoundedChannelOptions(32)
+        {
+            SingleReader = true,
+            SingleWriter = true,
+            FullMode = BoundedChannelFullMode.Wait,
+        });
+        // abandon: the consumer stopped reading. cancellationToken: the user wants the query stopped.
+        using var abandon = new CancellationTokenSource();
+        using var run = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, abandon.Token);
+        var batches = BatchSplitter.Split(script);
+        var producer = Task.Run(() => new Execution(_session, _options, channel.Writer, startLine, abandon.Token)
+            .RunAsync(batches, run.Token));
+        try
+        {
+            await foreach (var e in channel.Reader.ReadAllAsync(CancellationToken.None).ConfigureAwait(false))
+            {
+                yield return e;
+            }
+        }
+        finally
+        {
+            await abandon.CancelAsync().ConfigureAwait(false);
+            await producer.ConfigureAwait(false); // Execution.RunAsync does not throw
+            _session.EndRun();
+        }
+    }
+
+    // One run's state: the batch being executed, messages queued by SqlClient callbacks, the stopwatch.
+    private sealed class Execution(SqlSession session, QueryRunOptions options, ChannelWriter<QueryEvent> writer, int startLine, CancellationToken abandon)
+    {
+        private readonly object _gate = new();
+        private List<QueryEvent> _pending = [];
+        private int _batchIndex = -1;
+        private int _batchScriptLine = 1;
+        private int _resultSetIndex = -1;
+        private int _errors;
+        private int _batchErrors;
+
+        public async Task RunAsync(IReadOnlyList<ScriptBatch> batches, CancellationToken ct)
+        {
+            var total = Stopwatch.StartNew();
+            var connection = session.Connection;
+            connection.InfoMessage += OnInfoMessage;
+            try
+            {
+                for (var i = 0; i < batches.Count; i++)
+                {
+                    var batch = batches[i];
+                    for (var iteration = 1; iteration <= batch.Repeat; iteration++)
+                    {
+                        _batchIndex = i;
+                        _batchScriptLine = startLine - 1 + batch.StartLine;
+                        _batchErrors = 0;
+                        await WriteAsync(new BatchStarted(i, iteration, batch.Repeat, _batchScriptLine)).ConfigureAwait(false);
+                        var sw = Stopwatch.StartNew();
+                        await ExecuteBatchAsync(batch, ct).ConfigureAwait(false);
+                        await FlushAsync().ConfigureAwait(false);
+                        await WriteAsync(new BatchCompleted(i, iteration, sw.Elapsed, _batchErrors > 0)).ConfigureAwait(false);
+                        if (!session.IsOpen) { i = batches.Count; break; }
+                    }
+                }
+                await WriteAsync(new QueryCompleted(total.Elapsed, _errors)).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                await TryWriteAsync(new QueryCancelled(total.Elapsed)).ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                // A bug or an unforeseen failure must not escape as an exception into the consumer's loop.
+                _errors++;
+                await TryWriteAsync(new QueryError { BatchIndex = _batchIndex, Message = e.Message, Severity = 20 }).ConfigureAwait(false);
+                await TryWriteAsync(new QueryCompleted(total.Elapsed, _errors)).ConfigureAwait(false);
+            }
+            finally
+            {
+                connection.InfoMessage -= OnInfoMessage;
+                writer.TryComplete();
+            }
+        }
+
+        private async Task ExecuteBatchAsync(ScriptBatch batch, CancellationToken ct)
+        {
+            using var command = session.Connection.CreateCommand();
+            command.CommandText = batch.Text;
+            command.CommandTimeout = options.CommandTimeoutSeconds;
+            command.StatementCompleted += OnStatementCompleted;
+            try
+            {
+                await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await FlushAsync().ConfigureAwait(false);
+                do
+                {
+                    if (reader.FieldCount > 0) await ReadResultSetAsync(reader, ct).ConfigureAwait(false);
+                    var more = await reader.NextResultAsync(ct).ConfigureAwait(false);
+                    await FlushAsync().ConfigureAwait(false);
+                    if (!more) break;
+                } while (true);
+            }
+            catch (Exception e) when (IsCancellation(e, ct))
+            {
+                throw new OperationCanceledException(ct);
+            }
+            catch (SqlException e)
+            {
+                await FlushAsync().ConfigureAwait(false);
+                foreach (SqlError error in e.Errors) await WriteAsync(ToMessage(error, forceError: true)).ConfigureAwait(false);
+                if (e.Errors.Count == 0) await WriteAsync(new QueryError { BatchIndex = _batchIndex, Message = e.Message, Number = e.Number, Severity = e.Class }).ConfigureAwait(false);
+                _errors += Math.Max(e.Errors.Count, 1);
+                _batchErrors += Math.Max(e.Errors.Count, 1);
+            }
+            catch (Exception e) when (e is InvalidOperationException or IOException)
+            {
+                // Typically the connection died under us (severity 20+ also arrives here).
+                await FlushAsync().ConfigureAwait(false);
+                _errors++;
+                _batchErrors++;
+                await WriteAsync(new QueryError { BatchIndex = _batchIndex, Message = e.Message, Severity = 20 }).ConfigureAwait(false);
+            }
+            finally
+            {
+                command.StatementCompleted -= OnStatementCompleted;
+            }
+        }
+
+        // The server answers a cancel with an attention, which SqlClient surfaces as a SqlException
+        // ("Operation cancelled by user") or an OperationCanceledException depending on the call.
+        private static bool IsCancellation(Exception e, CancellationToken ct) =>
+            ct.IsCancellationRequested && e is OperationCanceledException or SqlException or InvalidOperationException;
+
+        private async Task ReadResultSetAsync(SqlDataReader reader, CancellationToken ct)
+        {
+            var resultSet = ++_resultSetIndex;
+            var schema = reader.GetColumnSchema();
+            var columns = new ColumnInfo[reader.FieldCount];
+            var wideDecimal = new bool[columns.Length];
+            for (var i = 0; i < columns.Length; i++)
+            {
+                var s = schema[i];
+                var type = reader.GetDataTypeName(i).ToLowerInvariant();
+                var precision = s.NumericPrecision is null or 255 ? (int?)null : s.NumericPrecision;
+                var scale = s.NumericScale is null or 255 ? (int?)null : s.NumericScale;
+                columns[i] = new ColumnInfo(i, s.ColumnName ?? "", type, s.ColumnSize ?? 0, precision, scale, s.AllowDBNull ?? true);
+                // System.Decimal holds 28 digits; wider decimal(38, x) values would throw on GetValue.
+                wideDecimal[i] = type is "decimal" or "numeric" && precision > 28;
+            }
+            await WriteAsync(new ResultSetStarted(_batchIndex, resultSet, columns)).ConfigureAwait(false);
+
+            var rows = new List<object?[]>(Math.Min(options.RowBatchSize, 1024));
+            long count = 0;
+            var interval = options.EffectiveFlushInterval;
+            var sinceFlush = Stopwatch.StartNew();
+            while (true)
+            {
+                var read = reader.ReadAsync(ct);
+                // The server is slow with the next row: don't keep the ones we have waiting for it.
+                if (!read.IsCompleted && rows.Count > 0) await SendRowsAsync().ConfigureAwait(false);
+                if (!await read.ConfigureAwait(false)) break;
+
+                var row = new object?[columns.Length];
+                for (var i = 0; i < row.Length; i++) row[i] = ReadValue(reader, i, wideDecimal[i]);
+                rows.Add(row);
+                count++;
+                if (rows.Count >= options.RowBatchSize || sinceFlush.Elapsed >= interval) await SendRowsAsync().ConfigureAwait(false);
+            }
+            await SendRowsAsync().ConfigureAwait(false);
+            await WriteAsync(new ResultSetCompleted(_batchIndex, resultSet, count)).ConfigureAwait(false);
+            await FlushAsync().ConfigureAwait(false);
+
+            async Task SendRowsAsync()
+            {
+                if (rows.Count > 0)
+                {
+                    var batch = rows;
+                    rows = new List<object?[]>(Math.Min(options.RowBatchSize, 1024));
+                    await WriteAsync(new RowsReceived(_batchIndex, resultSet, batch)).ConfigureAwait(false);
+                }
+                sinceFlush.Restart();
+            }
+        }
+
+        private static object? ReadValue(SqlDataReader reader, int i, bool wideDecimal)
+        {
+            if (reader.IsDBNull(i)) return null;
+            try
+            {
+                return wideDecimal ? reader.GetSqlDecimal(i) : reader.GetValue(i);
+            }
+            catch (Exception e) when (e is InvalidCastException or InvalidOperationException or FileNotFoundException or NotSupportedException or OverflowException)
+            {
+                // Spatial and hierarchyid values need Microsoft.SqlServer.Types, which Kiln does not carry:
+                // show their bytes rather than fail the row.
+                try { return reader.GetSqlBinary(i).Value; }
+                catch (Exception) { return "<unsupported type>"; }
+            }
+        }
+
+        private void OnInfoMessage(object sender, SqlInfoMessageEventArgs e)
+        {
+            foreach (SqlError error in e.Errors) Enqueue(ToMessage(error, forceError: false));
+        }
+
+        private void OnStatementCompleted(object sender, StatementCompletedEventArgs e) =>
+            Enqueue(new RecordsAffected(_batchIndex, e.RecordCount));
+
+        private ServerMessage ToMessage(SqlError error, bool forceError)
+        {
+            var procedure = string.IsNullOrEmpty(error.Procedure) ? null : error.Procedure;
+            int? scriptLine = procedure is null && error.LineNumber > 0 ? _batchScriptLine + error.LineNumber - 1 : null;
+            if (forceError || error.Class > 10)
+            {
+                return new QueryError
+                {
+                    BatchIndex = _batchIndex, Message = error.Message, Number = error.Number, Severity = error.Class,
+                    State = error.State, LineNumber = error.LineNumber, Procedure = procedure, ScriptLine = scriptLine,
+                };
+            }
+            return new InfoMessage
+            {
+                BatchIndex = _batchIndex, Message = error.Message, Number = error.Number, Severity = error.Class,
+                State = error.State, LineNumber = error.LineNumber, Procedure = procedure, ScriptLine = scriptLine,
+            };
+        }
+
+        private void Enqueue(QueryEvent e)
+        {
+            lock (_gate)
+            {
+                if (e is QueryError) { _errors++; _batchErrors++; }
+                _pending.Add(e);
+            }
+        }
+
+        private async Task FlushAsync()
+        {
+            List<QueryEvent> items;
+            lock (_gate)
+            {
+                if (_pending.Count == 0) return;
+                items = _pending;
+                _pending = [];
+            }
+            foreach (var e in items) await WriteAsync(e).ConfigureAwait(false);
+        }
+
+        private ValueTask WriteAsync(QueryEvent e) => writer.WriteAsync(e, abandon);
+
+        private async Task TryWriteAsync(QueryEvent e)
+        {
+            try { await writer.WriteAsync(e, abandon).ConfigureAwait(false); }
+            catch (OperationCanceledException) { /* consumer is gone */ }
+        }
+    }
+}
