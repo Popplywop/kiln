@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UsesConsoleForge>true</UsesConsoleForge>
+
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>kiln</ToolCommandName>
+    <PackageId>Kiln.Sql</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>Popplywop</Authors>
+    <Description>A terminal IDE for SQL Server and T-SQL.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/Popplywop/kiln</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Kiln.Data\Kiln.Data.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Kiln.Tests" />
+  </ItemGroup>
+</Project>

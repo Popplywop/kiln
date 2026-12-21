@@ -1,0 +1,22 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <!--
+    Kiln grows with ConsoleForge: a gap found here is filled in the framework, and Kiln
+    uses it before ConsoleForge ships it. So a ConsoleForge checkout next to this one
+    (../ConsoleForge, or ConsoleForgeRoot) is referenced as source. Without one, or with
+    UseConsoleForgePackage=true (releases), the NuGet package is used instead.
+  -->
+  <PropertyGroup>
+    <ConsoleForgeRoot Condition="'$(ConsoleForgeRoot)' == ''">$(MSBuildThisFileDirectory)..\ConsoleForge\</ConsoleForgeRoot>
+    <ConsoleForgeProject>$(ConsoleForgeRoot)src\ConsoleForge\ConsoleForge.csproj</ConsoleForgeProject>
+    <UseConsoleForgePackage Condition="'$(UseConsoleForgePackage)' == '' and !Exists('$(ConsoleForgeProject)')">true</UseConsoleForgePackage>
+    <ConsoleForgeVersion>0.9.0</ConsoleForgeVersion>
+  </PropertyGroup>
+</Project>

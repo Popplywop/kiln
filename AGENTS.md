@@ -1,0 +1,71 @@
+# Kiln — Agent Memory
+
+A terminal IDE for SQL Server and T-SQL, built on ConsoleForge (Elm architecture:
+Model → Update → View). Also ConsoleForge's proving ground: when Kiln needs something the
+framework lacks, the gap is filled **in ConsoleForge**, not worked around here.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `src/Kiln.Data/` | SQL Server and T-SQL, no UI: connections, batch splitting and statement lookup (ScriptDom), query execution as a stream of events. Testable on its own. |
+| `src/Kiln/` | The TUI: models, views, key maps. Packed as the `kiln` dotnet tool (`Kiln.Sql`). |
+| `tests/Kiln.Tests/` | xUnit v3. Unit tests always run; integration tests need a server (below). |
+
+## ConsoleForge as source
+
+`Directory.Build.props` references `../ConsoleForge/src/ConsoleForge` as a project when that
+checkout exists, so a framework change is usable here at once. Without it, or with
+`-p:UseConsoleForgePackage=true`, the NuGet package (`ConsoleForgeVersion`) is used. A
+release of Kiln must build against a released ConsoleForge.
+
+When Kiln needs a framework feature, make the change in the ConsoleForge repo, following
+its own AGENTS.md (tests, CHANGELOG, WISHLIST, benchmarks), on its own branch and PR. Do
+not copy framework code into Kiln.
+
+## Architecture rules
+
+Same rules as ConsoleForge, applied to an app:
+
+- **State lives in the model.** Immutable records; `Update` is the only place state
+  changes, through `with`. Editor text, cursor and selection are `TextAreaState`; grid
+  selection and scroll are framework state records, never widget fields.
+- **I/O happens in commands.** Connecting and running queries go through `Cmd`s and
+  `Sub`s that report back as messages; `Update` and `View` never touch the network.
+- **`Kiln.Data` knows nothing about the UI.** It exposes plain types and
+  `IAsyncEnumerable` streams; `src/Kiln` turns them into messages.
+- **Cancellation is a first-class path.** A running query can always be cancelled, and
+  the UI keeps responding while results stream in.
+- **T-SQL is parsed with ScriptDom**, not regexes: `GO` batches, the statement under the
+  cursor, and later formatting and validation.
+
+## Secrets
+
+Never log, print, commit or put in test output a connection string with a password.
+Connection strings in tests come from the environment (below). Saved connections must
+not store passwords in plain text.
+
+## Build and test
+
+```bash
+dotnet build Kiln.slnx
+dotnet test Kiln.slnx
+dotnet run --project src/Kiln
+```
+
+Integration tests run against a real SQL Server when `KILN_TEST_CONNECTION` holds a
+connection string, and skip otherwise; CI sets it to a SQL Server service container. On
+devbox a local SQL Server 2025 (Developer) runs from `/opt/mssql/bin/sqlservr`; the `sa`
+password is in `~/.config/kiln/sa-password`:
+
+```bash
+export KILN_TEST_CONNECTION="Server=localhost;User Id=sa;Password=$(cat ~/.config/kiln/sa-password);TrustServerCertificate=true"
+```
+
+## Conventions
+
+- Target net10.0, nullable on, warnings are errors.
+- Commit messages: a plain imperative sentence, no conventional-commit prefixes.
+- Every behaviour change has a test. Reducers and `Kiln.Data` are the cheap places to test.
+- Comments explain why, not what.
+- Ask before adding a NuGet dependency.

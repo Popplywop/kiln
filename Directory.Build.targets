@@ -1,0 +1,9 @@
+<Project>
+  <!-- Projects that set UsesConsoleForge get it as source or as a package; see Directory.Build.props. -->
+  <ItemGroup Condition="'$(UsesConsoleForge)' == 'true' and '$(UseConsoleForgePackage)' == 'true'">
+    <PackageReference Include="ConsoleForge" Version="$(ConsoleForgeVersion)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsesConsoleForge)' == 'true' and '$(UseConsoleForgePackage)' != 'true'">
+    <ProjectReference Include="$(ConsoleForgeProject)" />
+  </ItemGroup>
+</Project>
