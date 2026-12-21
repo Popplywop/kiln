@@ -1,0 +1,26 @@
+using Kiln.Data.Execution;
+
+namespace Kiln.Tests.Execution;
+
+/// <summary>
+/// Integration tests need a real SQL Server: <c>KILN_TEST_CONNECTION</c> holds its connection string.
+/// The string can contain a password, so nothing here ever prints it.
+/// </summary>
+internal static class TestServer
+{
+    private const string Variable = "KILN_TEST_CONNECTION";
+
+    public static async Task<SqlSession> OpenAsync()
+    {
+        var connectionString = Environment.GetEnvironmentVariable(Variable);
+        Assert.SkipWhen(string.IsNullOrWhiteSpace(connectionString), $"{Variable} is not set; integration tests need a SQL Server.");
+        return await SqlSession.OpenAsync(connectionString!);
+    }
+
+    public static async Task<List<QueryEvent>> RunAsync(SqlSession session, string script, QueryRunOptions? options = null, CancellationToken ct = default)
+    {
+        var events = new List<QueryEvent>();
+        await foreach (var e in new QueryRunner(session, options).RunAsync(script, cancellationToken: ct)) events.Add(e);
+        return events;
+    }
+}
