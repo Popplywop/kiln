@@ -479,4 +479,152 @@ public class KilnModelTests
         Assert.Equal(Screen.Connect, m.Screen);
         Assert.Null(m.Init());
     }
+
+    // ── Undo and redo ────────────────────────────────────────────────────────
+
+    private static KeyMsg CtrlZ => Key(ConsoleKey.Z, 'z', ctrl: true);
+    private static KeyMsg CtrlY => Key(ConsoleKey.Y, 'y', ctrl: true);
+
+    [Fact]
+    public void A_buffer_loaded_from_a_file_starts_with_no_history()
+    {
+        var m = InMain("select 1", "a.sql");
+        Assert.False(m.Editor.CanUndo);
+        Assert.False(m.Editor.Text.CanUndo);
+        Assert.Equal("select 1", Send(m, CtrlZ).Editor.FullText);
+    }
+
+    [Fact]
+    public void Ctrl_z_takes_back_typing_and_ctrl_y_brings_it_back()
+    {
+        var m = Type(InMain("select 1", "a.sql"), "xyz");
+        Assert.Equal("xyzselect 1", m.Editor.FullText);
+
+        m = Send(m, CtrlZ);
+        Assert.Equal("select 1", m.Editor.FullText);
+        Assert.Equal((0, 0), (m.Editor.Text.CursorRow, m.Editor.Text.CursorCol));
+
+        m = Send(m, CtrlY);
+        Assert.Equal("xyzselect 1", m.Editor.FullText);
+        m = Send(Send(m, CtrlZ), Key(ConsoleKey.Z, 'Z', ctrl: true, shift: true));
+        Assert.Equal("xyzselect 1", m.Editor.FullText);
+    }
+
+    [Fact]
+    public void Undo_asks_for_a_new_highlight_because_the_text_changed()
+    {
+        var m = Type(InMain("select 1"), "x");
+        var (undone, cmd) = Step(m, CtrlZ);
+        Assert.NotNull(cmd);
+        Assert.True(undone.Editor.Version > m.Editor.Version);
+    }
+
+    [Fact]
+    public void Undo_back_to_the_loaded_text_is_clean_and_redo_is_dirty_again()
+    {
+        var m = Type(InMain("select 1", "a.sql"), "x");
+        Assert.True(m.Editor.IsDirty);
+        m = Send(m, CtrlZ);
+        Assert.False(m.Editor.IsDirty);
+        m = Send(m, CtrlY);
+        Assert.True(m.Editor.IsDirty);
+    }
+
+    [Fact]
+    public void Undo_back_to_the_saved_text_is_clean_but_further_back_is_dirty()
+    {
+        var m = Type(InMain("", "a.sql"), "ab");
+        m = Send(m, new SavedMsg("/tmp/a.sql", m.Editor.Version));
+        Assert.False(m.Editor.IsDirty);
+
+        // Enter ends the typing run, so it is a step of its own.
+        m = Type(m, "\n");
+        Assert.True(m.Editor.IsDirty);
+        m = Send(m, CtrlZ);
+        Assert.Equal("ab", m.Editor.FullText);
+        Assert.False(m.Editor.IsDirty);
+
+        m = Send(m, CtrlZ);
+        Assert.Equal("", m.Editor.FullText);
+        Assert.True(m.Editor.IsDirty);
+        Assert.False(Send(m, CtrlY).Editor.IsDirty);
+    }
+
+    [Fact]
+    public void Typing_a_character_and_deleting_it_again_stays_dirty_without_undo()
+    {
+        var m = Type(InMain("ab", "a.sql"), "c");
+        m = Send(m, Key(ConsoleKey.Backspace));
+        Assert.Equal("ab", m.Editor.FullText);
+        Assert.True(m.Editor.IsDirty);
+    }
+
+    [Fact]
+    public void A_new_buffer_undone_to_empty_is_clean()
+    {
+        var m = Send(Type(InMain(""), "abc"), CtrlZ);
+        Assert.Equal("", m.Editor.FullText);
+        Assert.False(m.Editor.IsDirty);
+    }
+
+    [Fact]
+    public void Undo_after_an_edit_made_during_a_save_stays_dirty()
+    {
+        var m = Type(InMain("", "a.sql"), "ab");
+        var saving = m.Editor.Version;
+        m = Type(m, "\n");
+        m = Send(m, new SavedMsg("/tmp/a.sql", saving)); // what was written is no longer in hand
+        m = Send(m, CtrlZ);
+        Assert.Equal("ab", m.Editor.FullText);
+        Assert.True(m.Editor.IsDirty);
+    }
+
+    [Fact]
+    public void Moving_the_cursor_by_pages_or_to_a_line_keeps_the_history()
+    {
+        var m = Type(InMain(string.Join('\n', Enumerable.Range(0, 50)), "a.sql"), "x");
+        m = Send(m, Key(ConsoleKey.PageDown));
+        m = Send(m, Key(ConsoleKey.End, ctrl: true));
+        m = Send(m, new GoToLineMsg(3));
+        Assert.True(m.Editor.CanUndo);
+        m = Send(m, CtrlZ);
+        Assert.StartsWith("0\n1", m.Editor.FullText);
+        Assert.False(m.Editor.IsDirty);
+    }
+
+    [Fact]
+    public void Enter_with_indentation_is_one_undo_step()
+    {
+        var m = InMain("    select 1", "a.sql");
+        m = Send(m, Key(ConsoleKey.End, ctrl: true));
+        m = Send(m, Key(ConsoleKey.Enter, '\r'));
+        Assert.Equal("    select 1\n    ", m.Editor.FullText);
+        Assert.Equal("    select 1", Send(m, CtrlZ).Editor.FullText);
+    }
+
+    [Fact]
+    public void Undo_is_a_key_binding_that_shows_only_when_there_is_something_to_undo()
+    {
+        var idle = new KeyContext(Pane.Editor, false, false, false);
+        Assert.DoesNotContain(KilnKeys.Help(idle), b => b.HelpDescription == "undo");
+        Assert.Contains(KilnKeys.Help(idle with { CanUndo = true }), b => b.HelpDescription == "undo");
+
+        var map = KilnKeys.For(idle with { CanUndo = true, CanRedo = true });
+        Assert.IsType<UndoMsg>(map.Handle(CtrlZ));
+        Assert.IsType<RedoMsg>(map.Handle(CtrlY));
+        Assert.IsType<RedoMsg>(map.Handle(Key(ConsoleKey.Z, 'Z', ctrl: true, shift: true)));
+        Assert.Null(KilnKeys.For(idle with { Focus = Pane.Results, CanUndo = true }).Handle(CtrlZ));
+    }
+
+    [Fact]
+    public void The_palette_lists_undo_and_redo_once_there_is_history()
+    {
+        var m = Send(Send(Type(InMain("x"), "y"), CtrlZ), new OpenPaletteMsg());
+        var entries = Assert.IsType<PaletteOverlay>(m.Overlay).State.Entries;
+        Assert.Contains(entries, e => e.Key == "ctrl+y" && e.Description == "redo");
+        Assert.DoesNotContain(entries, e => e.Description == "undo"); // nothing left to undo
+        m = Send(Send(Type(InMain("x"), "y"), new OpenPaletteMsg()), Key(ConsoleKey.Escape));
+        m = Send(m, new OpenPaletteMsg());
+        Assert.Contains(((PaletteOverlay)m.Overlay!).State.Entries, e => e.Key == "ctrl+z" && e.Description == "undo");
+    }
 }

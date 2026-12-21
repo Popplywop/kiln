@@ -90,7 +90,9 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         Focus,
         Run is not null,
         Editor.Text.HasSelection,
-        Results.CurrentSet is { Rows.Count: > 0 });
+        Results.CurrentSet is { Rows.Count: > 0 },
+        Editor.CanUndo,
+        Editor.CanRedo);
 
     /// <summary>
     /// The first model for a launch: connecting at once when the target is known (and needs no

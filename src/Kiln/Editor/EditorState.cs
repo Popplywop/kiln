@@ -33,14 +33,26 @@ internal sealed record EditorState
     public string Newline { get; init; } = "\n";
 
     /// <summary>
-    /// Counts text changes. Dirty is <c>Version != SavedVersion</c> rather than a comparison of the
-    /// text, so it costs nothing per keystroke; typing a character and deleting it again is still
-    /// "modified", as in most editors.
+    /// Counts text changes, undo and redo included (highlighting and diagnostics are keyed on it).
+    /// Dirty is <c>Version != SavedVersion</c> rather than a comparison of the text, so it costs
+    /// nothing per keystroke; typing a character and deleting it again is still "modified", as in
+    /// most editors. The one exception is undo and redo, which compare with <see cref="SavedLines"/>
+    /// once, so undoing back to the saved text is clean.
     /// </summary>
     public int Version { get; init; }
 
     /// <summary>The <see cref="Version"/> last written to disk or loaded.</summary>
     public int SavedVersion { get; init; }
+
+    /// <summary>
+    /// The lines last written to disk or loaded, to tell an undo or redo that lands back on them from
+    /// one that does not. Null when unknown: the buffer was edited while the write was in flight, so
+    /// what reached the disk is no longer in hand. A new buffer is a single empty line.
+    /// </summary>
+    public IReadOnlyList<string>? SavedLines { get; init; } = [""];
+
+    /// <summary>True when the last undo or redo left the text equal to <see cref="SavedLines"/>.</summary>
+    public bool AtSavedText { get; init; }
 
     /// <summary>Styled lines from the last highlight, or null before the first.</summary>
     public IReadOnlyList<StyledText>? Highlight { get; init; }
@@ -58,7 +70,7 @@ internal sealed record EditorState
     public (int From, int To)? RunLines { get; init; }
 
     /// <summary>True when the buffer differs from what is on disk.</summary>
-    public bool IsDirty => Version != SavedVersion;
+    public bool IsDirty => Version != SavedVersion && !AtSavedText;
 
     /// <summary>The name shown for the buffer.</summary>
     public string DisplayName => Path is null ? "[No Name]" : System.IO.Path.GetFileName(Path);
@@ -68,11 +80,15 @@ internal sealed record EditorState
     {
         // The reducer splits on \n, \r\n and \r; remembering which the file used keeps a Windows file Windows.
         var newline = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        var lines = new TextAreaState(text.ReplaceLineEndings("\n").Split('\n'));
         return new EditorState
         {
             Path = path,
             Newline = newline,
-            Text = new TextAreaState(text.ReplaceLineEndings("\n").Split('\n')),
+            // A constructor, not `with { Lines = ... }`: either way the history starts empty, and
+            // Ctrl+Z must not unwind into the file's own text.
+            Text = lines,
+            SavedLines = lines.Lines,
         };
     }
 
@@ -98,17 +114,7 @@ internal sealed record EditorState
     // The reducer rebuilds the line list even for a cursor move within a line, so identity alone says
     // "changed" too often; the fallback compares lines, which is one pointer check each when only the
     // list was rebuilt.
-    private static bool TextChanged(TextAreaState before, TextAreaState after)
-    {
-        IReadOnlyList<string> a = before.Lines, b = after.Lines;
-        if (ReferenceEquals(a, b)) return false;
-        if (a.Count != b.Count) return true;
-        for (var i = 0; i < a.Count; i++)
-        {
-            if (!ReferenceEquals(a[i], b[i]) && !string.Equals(a[i], b[i], StringComparison.Ordinal)) return true;
-        }
-        return false;
-    }
+    private static bool TextChanged(TextAreaState before, TextAreaState after) => !SameLines(before.Lines, after.Lines);
 
     /// <summary>
     /// The buffer after <paramref name="edit"/>, scrolled to keep the cursor in view and with its
@@ -121,6 +127,7 @@ internal sealed record EditorState
         {
             Text = next,
             Version = changed ? Version + 1 : Version,
+            AtSavedText = !changed && AtSavedText,
             // An edit moves lines, so a stale gutter marker would point at the wrong one.
             RunLines = changed ? null : RunLines,
         };
@@ -166,6 +173,37 @@ internal sealed record EditorState
         return With(next, out changed);
     }
 
+    /// <summary>Takes back the newest edit. Returns the buffer and whether anything was undone.</summary>
+    public EditorState Undo(out bool changed) => Replayed(Text.Undo(), out changed);
+
+    /// <summary>Brings back the newest undone edit. Returns the buffer and whether anything was redone.</summary>
+    public EditorState Redo(out bool changed) => Replayed(Text.Redo(), out changed);
+
+    /// <summary>Whether there is an edit to undo.</summary>
+    public bool CanUndo => Text.CanUndo;
+
+    /// <summary>Whether there is an undone edit to redo.</summary>
+    public bool CanRedo => Text.CanRedo;
+
+    // Undo and redo are the only edits that can land on the saved text without it being a fresh
+    // change, so they are the only place that pays to compare with it.
+    private EditorState Replayed(TextAreaState next, out bool changed)
+    {
+        var state = With(next, out changed);
+        return changed ? state with { AtSavedText = SavedLines is { } saved && SameLines(next.Lines, saved) } : state;
+    }
+
+    private static bool SameLines(IReadOnlyList<string> a, IReadOnlyList<string> b)
+    {
+        if (ReferenceEquals(a, b)) return true;
+        if (a.Count != b.Count) return false;
+        for (var i = 0; i < a.Count; i++)
+        {
+            if (!ReferenceEquals(a[i], b[i]) && !string.Equals(a[i], b[i], StringComparison.Ordinal)) return false;
+        }
+        return true;
+    }
+
     /// <summary>Inserts pasted text.</summary>
     public EditorState Insert(string text, out bool changed) => With(Text.Insert(text), out changed);
 
@@ -177,15 +215,16 @@ internal sealed record EditorState
     {
         var before = Text.CurrentLine[..Text.CursorCol];
         var indent = new string([.. before.TakeWhile(c => c is ' ' or '\t')]);
-        var split = Text.HandleKey(new KeyMsg(ConsoleKey.Enter, '\n'));
-        return indent.Length == 0 || ReferenceEquals(split, Text) ? split : split.Insert(indent);
+        // One Insert, not Enter and then the indent, so Ctrl+Z takes back the whole new line.
+        return indent.Length == 0 ? Text.HandleKey(new KeyMsg(ConsoleKey.Enter, '\n')) : Text.Insert("\n" + indent);
     }
 
     private static TextAreaState Moved(TextAreaState state, int row, bool select, int? col = null)
     {
         var anchor = select ? state.SelectionAnchor ?? (state.CursorRow, state.CursorCol) : ((int, int)?)null;
         var target = col ?? state.CursorCol;
-        return new TextAreaState(state.Lines, row, target, state.MaxLines, anchor);
+        // `with`, not a new TextAreaState: the constructor would drop the undo history.
+        return state with { CursorRow = row, CursorCol = target, SelectionAnchor = anchor };
     }
 
     /// <summary>Records a highlight, unless a newer one is already in.</summary>
@@ -204,8 +243,15 @@ internal sealed record EditorState
 
     /// <summary>The cursor moved to the start of a 1-based line.</summary>
     public EditorState GoToLine(int line) =>
-        With(new TextAreaState(Text.Lines, Math.Clamp(line - 1, 0, Text.Lines.Count - 1), 0, Text.MaxLines), out _);
+        With(Text with { CursorRow = Math.Clamp(line - 1, 0, Text.Lines.Count - 1), CursorCol = 0, SelectionAnchor = null }, out _);
 
     /// <summary>The buffer marked as written to disk at <paramref name="version"/>.</summary>
-    public EditorState MarkSaved(string path, int version) => this with { Path = path, SavedVersion = version };
+    public EditorState MarkSaved(string path, int version) => this with
+    {
+        Path = path,
+        SavedVersion = version,
+        // Only when nothing changed since the write began is the text in hand what is on disk.
+        SavedLines = version == Version ? Text.Lines : null,
+        AtSavedText = version == Version,
+    };
 }

@@ -94,5 +94,11 @@ internal sealed record CutMsg : IMsg;
 /// <summary>Select the whole buffer.</summary>
 internal sealed record SelectAllMsg : IMsg;
 
+/// <summary>Undo the editor's last edit.</summary>
+internal sealed record UndoMsg : IMsg;
+
+/// <summary>Redo the edit the editor last undid.</summary>
+internal sealed record RedoMsg : IMsg;
+
 /// <summary>Jump the editor cursor to the error on <paramref name="Line"/> (1-based).</summary>
 internal sealed record GoToLineMsg(int Line) : IMsg;

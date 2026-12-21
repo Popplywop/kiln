@@ -17,7 +17,9 @@ internal enum Pane
 /// <param name="Running">A query is running.</param>
 /// <param name="HasSelection">The editor has a selection.</param>
 /// <param name="HasRows">The result set in view has rows.</param>
-internal readonly record struct KeyContext(Pane Focus, bool Running, bool HasSelection, bool HasRows);
+/// <param name="CanUndo">The editor has an edit to take back.</param>
+/// <param name="CanRedo">The editor has an undone edit to bring back.</param>
+internal readonly record struct KeyContext(Pane Focus, bool Running, bool HasSelection, bool HasRows, bool CanUndo = false, bool CanRedo = false);
 
 /// <summary>
 /// Every key binding of the main screen, in one place. A binding is a value carrying both its keys and
@@ -60,6 +62,15 @@ internal static class KilnKeys
     /// <summary>Select the whole buffer.</summary>
     public static readonly KeyBinding SelectAll = new("ctrl+a", "select all", KeyPattern.WithCtrl(ConsoleKey.A));
 
+    /// <summary>
+    /// Undo the last edit. Bound here, not left to the editor's own Ctrl+Z, so it shows in the palette and
+    /// help bar; Kiln never binds Ctrl+Z to suspend.
+    /// </summary>
+    public static readonly KeyBinding Undo = new("ctrl+z", "undo", new KeyPattern(ConsoleKey.Z, Shift: false, Ctrl: true));
+
+    /// <summary>Redo. Ctrl+Shift+Z needs a terminal that reports Shift with Ctrl, such as one speaking the Kitty protocol.</summary>
+    public static readonly KeyBinding Redo = new("ctrl+y", "redo", KeyPattern.WithCtrl(ConsoleKey.Y), new KeyPattern(ConsoleKey.Z, Shift: true, Ctrl: true));
+
     private static KeyBinding Copy(Pane focus) => focus == Pane.Editor
         ? new KeyBinding("ctrl+c", "copy selection", KeyPattern.WithCtrl(ConsoleKey.C))
         : new KeyBinding("ctrl+c", "copy row", KeyPattern.WithCtrl(ConsoleKey.C));
@@ -88,6 +99,8 @@ internal static class KilnKeys
             .On(NextSet(c.Focus), () => new MoveResultSetMsg(1))
             .On(Copy(c.Focus) with { Enabled = c.Focus == Pane.Editor ? c.HasSelection : c.HasRows }, () => new CopyMsg())
             .On(Cut with { Enabled = c.Focus == Pane.Editor && c.HasSelection }, () => new CutMsg())
+            .On(Undo with { Enabled = c.Focus == Pane.Editor && c.CanUndo }, () => new UndoMsg())
+            .On(Redo with { Enabled = c.Focus == Pane.Editor && c.CanRedo }, () => new RedoMsg())
             .On(SelectAll with { Enabled = c.Focus == Pane.Editor }, () => new SelectAllMsg())
             .On(Palette, () => new OpenPaletteMsg())
             .On(Quit, () => new QuitRequestedMsg());
@@ -113,6 +126,7 @@ internal static class KilnKeys
                 Run with { HelpDescription = "run" },
                 RunStatement with { HelpDescription = "run statement" },
                 Save,
+                Undo with { Enabled = c.Focus == Pane.Editor && c.CanUndo, HelpDescription = "undo" },
                 SwitchFocus with { HelpDescription = "pane" },
                 results ? ToggleTab with { HelpDescription = "messages" } : Maximize with { HelpDescription = "maximize" },
                 results ? PreviousSet(c.Focus) with { HelpKey = "[ ]", HelpDescription = "set" } : Palette,
