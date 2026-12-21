@@ -30,37 +30,37 @@ internal static class KilnView
         return m.Overlay is null ? main : new ZStack([main, OverlayView.Render(m)]);
     }
 
+    private static readonly StyledText ErrorMarker = new([new StyledSpan("●", Theming.Error)]);
+    private static readonly StyledText RunningMarker = new([new StyledSpan("▶", Theming.Success)]);
+
     private static IWidget EditorPane(KilnModel m, int rows)
     {
         var e = m.Editor;
-        var area = new TextArea(e.Text, e.ScrollRow)
+        return new TextArea(e.Text, e.ScrollRow)
         {
             HasFocus = m.Focus == Pane.Editor && m.Overlay is null,
             StyledLines = e.Highlight,
+            LineNumbers = true,
+            GutterMarkers = Markers(e, rows),
+            GutterStyle = Theming.Muted,
             Height = SizeConstraint.Fixed(rows),
         };
-        var gutter = Gutter(e, rows);
-        return new Container(Axis.Horizontal, [gutter.Widget, area]) { Height = SizeConstraint.Fixed(rows) };
     }
 
-    private static (IWidget Widget, int Width) Gutter(Editor.EditorState e, int rows)
+    // Only the lines in view are looked at: a run covering a 10 000-line script would otherwise cost
+    // a dictionary that size every frame. A non-null map reserves the marker column even when empty,
+    // so the text does not shift as errors come and go. An error wins over the running marker.
+    private static Dictionary<int, StyledText> Markers(Editor.EditorState e, int rows)
     {
-        var lines = e.Text.Lines.Count;
-        var digits = lines.ToString(CultureInfo.InvariantCulture).Length;
-        var width = digits + 3; // marker, digits, space before the text, and one for the cursor
-        var spans = new List<StyledSpan>();
-        for (var i = 0; i < rows; i++)
+        var markers = new Dictionary<int, StyledText>();
+        var last = Math.Min(e.Text.Lines.Count, e.ScrollRow + rows);
+        for (var row = e.ScrollRow; row < last; row++)
         {
-            var line = e.ScrollRow + i + 1;
-            if (line > lines) { spans.Add(new StyledSpan(i < rows - 1 ? "\n" : "")); continue; }
-            var error = e.ErrorLines.Contains(line);
-            var running = e.RunLines is { } r && line >= r.From && line <= r.To;
-            var marker = error ? "●" : running ? "▶" : " ";
-            var style = error ? Theming.Error : running ? Theming.Success : line == e.Text.CursorRow + 1 ? Theming.Accent : Theming.Muted;
-            var number = line.ToString(CultureInfo.InvariantCulture).PadLeft(digits);
-            spans.Add(new StyledSpan(marker + number + " " + (i < rows - 1 ? "\n" : ""), style));
+            var line = row + 1;
+            if (e.ErrorLines.Contains(line)) markers[row] = ErrorMarker;
+            else if (e.RunLines is { } r && line >= r.From && line <= r.To) markers[row] = RunningMarker;
         }
-        return (new TextBlock(new StyledText(spans)) { Wrap = false, Width = SizeConstraint.Fixed(width), Height = SizeConstraint.Fixed(rows) }, width);
+        return markers;
     }
 
     private static IWidget ResultsPane(KilnModel m, int rows)

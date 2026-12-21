@@ -32,12 +32,39 @@ public class KilnViewTests
     public void Main_screen_has_gutter_text_tabs_status_and_help()
     {
         var screen = Draw(Model("select 1\nfrom t"));
-        Assert.StartsWith(" 1  select 1", screen[0]);
-        Assert.StartsWith(" 2  from t", screen[1]);
+        Assert.StartsWith(" 1 select 1", screen[0]);
+        Assert.StartsWith(" 2 from t", screen[1]);
         Assert.Contains(screen, l => l.Contains("Results") && l.Contains("Messages"));
         Assert.Contains("srv · master · spid 55", screen[^2]);
         Assert.Contains("demo.sql", screen[^2]);
         Assert.Contains("F5 run", screen[^1]);
+    }
+
+    [Fact]
+    public void Gutter_grows_with_the_line_count_and_numbers_stay_real_when_scrolled()
+    {
+        var text = string.Join('\n', Enumerable.Range(1, 120).Select(i => "row" + i));
+        var m = Model(text);
+        Assert.StartsWith("   1 row1", Draw(m)[0]);
+
+        m = (KilnModel)m.Update(new KeyMsg(ConsoleKey.End, null, Ctrl: true)).Model;
+        var screen = Draw(m);
+        Assert.Contains(screen, l => l.StartsWith(" 120 row120"));
+        Assert.DoesNotContain(screen, l => l.StartsWith("   1 row1"));
+    }
+
+    [Fact]
+    public void Cursor_is_drawn_after_the_gutter()
+    {
+        var m = Model("ab\ncd");
+        m = (KilnModel)m.Update(new KeyMsg(ConsoleKey.RightArrow, null)).Model;
+        var (_, cursor) = TextScreen.DrawWithCursor(m.View(), m.Width, m.Height);
+
+        // Marker column, one digit, one space: text starts at column 3, so Col 1 is at 4.
+        Assert.Equal((4, 0), (cursor?.Col, cursor?.Row));
+
+        m = (KilnModel)m.Update(new KeyMsg(ConsoleKey.DownArrow, null)).Model;
+        Assert.Equal(1, TextScreen.DrawWithCursor(m.View(), m.Width, m.Height).Cursor?.Row);
     }
 
     [Fact]
@@ -87,7 +114,7 @@ public class KilnViewTests
         m = m with { Editor = m.Editor with { RunLines = (1, 1) } };
         var screen = Draw(m);
         Assert.Contains("running 0:03.0", screen[^2]);
-        Assert.StartsWith("▶1", screen[0]);
+        Assert.StartsWith("▶1 select 1", screen[0]);
         Assert.Contains("esc cancel", screen[^1]);
     }
 
@@ -104,7 +131,7 @@ public class KilnViewTests
         var m = Model("selec 1") with { Width = 140 };
         m = (KilnModel)m.Update(new DiagnosticsMsg(m.Editor.Version, [new Kiln.Data.Scripting.ScriptError(1, 1, 0, "Incorrect syntax near 'selec'.")])).Model;
         var screen = Draw(m);
-        Assert.StartsWith("●1", screen[0]);
+        Assert.StartsWith("●1 selec 1", screen[0]);
         Assert.Contains("✗ 1 parse error", screen[^2]);
         Assert.Contains("Incorrect syntax near 'selec'.", screen[^2]);
     }
@@ -119,6 +146,23 @@ public class KilnViewTests
         Assert.DoesNotContain("hunter2", text);
         Assert.Contains("•••••••", text);
         Assert.Contains("as bob", text);
+    }
+
+    [Fact]
+    public void Password_field_keeps_the_real_text_and_offers_no_way_to_copy_it()
+    {
+        var target = ConnectionTarget.FromConnectionString("Server=x;User Id=bob");
+        var m = KilnModel.Start(ConnectState.For(target, []), new EditorState()) with { Width = 80, Height = 24 };
+        foreach (var ch in "hunter2") m = (KilnModel)m.Update(new KeyMsg(ConsoleKey.A, ch)).Model;
+        m = (KilnModel)m.Update(new KeyMsg(ConsoleKey.LeftArrow, null, Shift: true)).Model;
+        Assert.Equal("hunter2", m.Connect.Password.Value);
+
+        // Ctrl+X on a selected password: no clipboard command, nothing cut. (Ctrl+C on this screen quits,
+        // so it never reaches the field.)
+        var (next, cmd) = m.Update(new KeyMsg(ConsoleKey.X, null, Ctrl: true));
+        Assert.Null(cmd);
+        Assert.Equal("hunter2", ((KilnModel)next).Connect.Password.Value);
+        Assert.DoesNotContain("hunter2", string.Join('\n', Draw(m)));
     }
 
     [Fact]

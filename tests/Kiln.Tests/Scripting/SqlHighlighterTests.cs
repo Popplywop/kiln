@@ -80,7 +80,9 @@ public class SqlHighlighterTests
         for (var i = 0; i < 3000; i++)
             sb.Append("select a.id, count(*) as n, 'text ").Append(i).Append("' from dbo.t a -- comment\n");
         var script = sb.ToString();
-        // A keystroke handler runs warm, and a busy CI box makes single timings noisy: judge the best of several runs.
+        // Highlighting runs on the thread pool after a debounce, so its time is not a frame
+        // budget. Bytes allocated are exact and say whether the work grew; the clock only
+        // guards against a blow-up, since a shared CI runner took 210 ms where this box takes 107.
         for (var i = 0; i < 3; i++) SqlHighlighter.Tokenize(script);
         var best = long.MaxValue;
         IReadOnlyList<SqlToken> tokens = [];
@@ -92,6 +94,13 @@ public class SqlHighlighterTests
         }
 
         Assert.True(tokens.Count > 30_000);
-        Assert.True(best < 200, $"best of 5 took {best} ms");
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        SqlHighlighter.Tokenize(script);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Measured 15.2 MB for these 57,000 tokens (about 267 bytes a token, ScriptDom's
+        // own token stream included).
+        Assert.True(allocated < 20_000_000, $"allocated {allocated:N0} bytes");
+        Assert.True(best < 1000, $"best of 5 took {best} ms");
     }
 }

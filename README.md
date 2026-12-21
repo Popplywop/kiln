@@ -31,6 +31,8 @@ is used when no option names a server.
 | F8, Ctrl+Enter | Run the statement under the cursor (Ctrl+Enter needs a terminal with the Kitty keyboard protocol) |
 | Esc, Ctrl+C | Cancel the running query (Ctrl+C copies when idle) |
 | Ctrl+S | Save (asks for a path if the buffer has none) |
+| Ctrl+Z | Undo in the editor (a run of typing is one step, up to 100 steps; undoing back to the saved text clears the `[+]` marker) |
+| Ctrl+Y, Ctrl+Shift+Z | Redo (Ctrl+Shift+Z needs a terminal with the Kitty keyboard protocol) |
 | F6 | Switch between editor and results (Tab also leaves the results; in the editor Tab indents) |
 | F9 | Maximize the focused pane, or restore the split |
 | F7 | Results / Messages |
@@ -42,7 +44,7 @@ is used when no option names a server.
 
 ## Planned
 
-- Undo and redo, find and replace, several buffers
+- Find and replace, several buffers
 - Execution plans drawn as a tree, with the expensive operators marked
 - An object explorer that scripts tables, views and procedures
 - Completion from the schema, and formatting through Microsoft's own T-SQL parser

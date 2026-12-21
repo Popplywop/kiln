@@ -104,6 +104,10 @@ internal sealed partial record KilnModel
                 }
             case SelectAllMsg:
                 return this with { Editor = Editor.With(Editor.Text.SelectAll(), out _) };
+            case UndoMsg:
+                return Edited(Editor.Undo(out var undone), undone);
+            case RedoMsg:
+                return Edited(Editor.Redo(out var redone), redone);
             case GoToLineMsg g:
                 return this with { Editor = Editor.GoToLine(g.Line), Focus = Pane.Editor };
         }

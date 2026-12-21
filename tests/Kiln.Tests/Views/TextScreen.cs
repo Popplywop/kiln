@@ -21,7 +21,7 @@ internal sealed class TextScreen : IRenderContext
     public Theme Theme => Theme.Default;
     public ColorProfile ColorProfile => ColorProfile.TrueColor;
     public ResolvedLayout Layout { get; } = new();
-    public CursorDescriptor? Cursor => null;
+    public CursorDescriptor? Cursor { get; private set; }
 
     public void Write(int col, int row, string text, Style style)
     {
@@ -34,9 +34,17 @@ internal sealed class TextScreen : IRenderContext
     }
 
     public void WriteRawEscape(Region region, IRawEscapePayload payload) { }
-    public void SetCursorDescriptor(CursorDescriptor cursor) { }
+    public void SetCursorDescriptor(CursorDescriptor cursor) => Cursor = cursor;
 
     public string[] Lines => [.. _cells.Select(r => new string(r).TrimEnd())];
+
+    /// <summary>Draws <paramref name="widget"/> and also returns where it put the terminal cursor, if it did.</summary>
+    public static (string[] Lines, CursorDescriptor? Cursor) DrawWithCursor(IWidget widget, int width, int height)
+    {
+        var screen = new TextScreen(width, height);
+        widget.Render(screen);
+        return (screen.Lines, screen.Cursor);
+    }
 
     public static string[] Draw(IWidget widget, int width, int height)
     {
