@@ -1,0 +1,98 @@
+using ConsoleForge.Core;
+using ConsoleForge.Styling;
+
+using Kiln.Data.Execution;
+using Kiln.Data.Scripting;
+
+namespace Kiln;
+
+// ── Connecting ───────────────────────────────────────────────────────────────
+
+/// <summary>What the connect command learned about a new session, read where I/O is allowed.</summary>
+internal sealed record SessionInfo(string Server, string Database, int Spid);
+
+/// <summary>A connection attempt succeeded.</summary>
+internal sealed record ConnectedMsg(int Attempt, SqlSession Session, SessionInfo Info) : IMsg;
+
+/// <summary>A connection attempt failed; <paramref name="Error"/> is the server's or driver's message.</summary>
+internal sealed record ConnectFailedMsg(int Attempt, string Error) : IMsg;
+
+// ── Editing and highlighting ─────────────────────────────────────────────────
+
+/// <summary>Typing paused: tokenize and parse the buffer as it was at <paramref name="Version"/>.</summary>
+internal sealed record HighlightDueMsg(int Version) : IMsg;
+
+/// <summary>Styled lines for the buffer at <paramref name="Version"/>.</summary>
+internal sealed record HighlightedMsg(int Version, IReadOnlyList<StyledText> Lines) : IMsg;
+
+/// <summary>Parse errors of the buffer at <paramref name="Version"/>.</summary>
+internal sealed record DiagnosticsMsg(int Version, IReadOnlyList<ScriptError> Errors) : IMsg;
+
+// ── Running ──────────────────────────────────────────────────────────────────
+
+/// <summary>Run the selection, or the whole script when nothing is selected.</summary>
+internal sealed record RunScriptMsg : IMsg;
+
+/// <summary>Run the statement under the cursor.</summary>
+internal sealed record RunStatementMsg : IMsg;
+
+/// <summary>Cancel the running query.</summary>
+internal sealed record CancelRunMsg : IMsg;
+
+/// <summary>The run's subscription began; <paramref name="At"/> is its clock.</summary>
+internal sealed record RunStartedMsg(int RunId, DateTimeOffset At) : IMsg;
+
+/// <summary>One event of a run, tagged with the run so a late one from an earlier run is ignored.</summary>
+internal sealed record QueryEventMsg(int RunId, QueryEvent Event) : IMsg;
+
+/// <summary>The run's event stream ended; <paramref name="Database"/> is the session's database after it (a <c>USE</c> may have changed it).</summary>
+internal sealed record RunFinishedMsg(int RunId, string Database) : IMsg;
+
+/// <summary>The run could not start at all (for example the session was busy).</summary>
+internal sealed record RunFailedMsg(int RunId, string Error) : IMsg;
+
+/// <summary>Clock tick while a query runs, so elapsed time moves.</summary>
+internal sealed record ClockMsg(DateTimeOffset Now) : IMsg;
+
+// ── Files ────────────────────────────────────────────────────────────────────
+
+/// <summary>Save the buffer.</summary>
+internal sealed record SaveMsg : IMsg;
+
+/// <summary>The buffer as it was at <paramref name="Version"/> is on disk at <paramref name="Path"/>.</summary>
+internal sealed record SavedMsg(string Path, int Version) : IMsg;
+
+/// <summary>Writing failed.</summary>
+internal sealed record SaveFailedMsg(string Error) : IMsg;
+
+// ── Interface ────────────────────────────────────────────────────────────────
+
+/// <summary>Move focus between the editor and the results.</summary>
+internal sealed record SwitchFocusMsg : IMsg;
+
+/// <summary>Maximize the focused pane, or restore the split.</summary>
+internal sealed record ToggleMaximizeMsg : IMsg;
+
+/// <summary>Swap the Results and Messages tabs.</summary>
+internal sealed record ToggleResultsTabMsg : IMsg;
+
+/// <summary>Show the previous or next result set.</summary>
+internal sealed record MoveResultSetMsg(int Delta) : IMsg;
+
+/// <summary>Open the command palette.</summary>
+internal sealed record OpenPaletteMsg : IMsg;
+
+/// <summary>Quit, asking first if the buffer has unsaved changes.</summary>
+internal sealed record QuitRequestedMsg : IMsg;
+
+/// <summary>Copy the selection (editor) or the current row (results).</summary>
+internal sealed record CopyMsg : IMsg;
+
+/// <summary>Cut the selection.</summary>
+internal sealed record CutMsg : IMsg;
+
+/// <summary>Select the whole buffer.</summary>
+internal sealed record SelectAllMsg : IMsg;
+
+/// <summary>Jump the editor cursor to the error on <paramref name="Line"/> (1-based).</summary>
+internal sealed record GoToLineMsg(int Line) : IMsg;

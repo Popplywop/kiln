@@ -1,0 +1,39 @@
+using Kiln.Data.Execution;
+
+namespace Kiln.Running;
+
+/// <summary>A run in progress.</summary>
+internal sealed record RunState
+{
+    /// <summary>Identifies the run in its messages and its subscription key.</summary>
+    public required int Id { get; init; }
+
+    /// <summary>Stops it.</summary>
+    public required RunHandle Handle { get; init; }
+
+    /// <summary>Text being run.</summary>
+    public required string Script { get; init; }
+
+    /// <summary>Script line of the first line of <see cref="Script"/>.</summary>
+    public int StartLine { get; init; } = 1;
+
+    /// <summary>When the subscription began, once it has told us.</summary>
+    public DateTimeOffset? Started { get; init; }
+
+    /// <summary>The latest clock reading; elapsed time is measured to it.</summary>
+    public DateTimeOffset Now { get; init; }
+
+    /// <summary>The user asked to cancel and the run has not yet said it stopped.</summary>
+    public bool Cancelling { get; init; }
+
+    /// <summary>Time since the run began.</summary>
+    public TimeSpan Elapsed => Started is { } s && Now > s ? Now - s : TimeSpan.Zero;
+}
+
+/// <summary>How the last finished run went, for the status bar.</summary>
+/// <param name="Elapsed">Wall time.</param>
+/// <param name="Rows">Rows returned across all result sets.</param>
+/// <param name="Errors">Errors reported.</param>
+/// <param name="Cancelled">Whether it was cancelled.</param>
+/// <param name="Failure">Why it could not start, or null.</param>
+internal sealed record RunSummary(TimeSpan Elapsed, long Rows, int Errors, bool Cancelled, string? Failure = null);

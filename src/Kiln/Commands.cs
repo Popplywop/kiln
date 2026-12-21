@@ -1,0 +1,79 @@
+using System.Text;
+
+using ConsoleForge.Core;
+
+using Kiln.Connection;
+using Kiln.Data.Execution;
+
+namespace Kiln;
+
+/// <summary>The commands that touch the world: the network and the disk. Update builds them; the loop runs them.</summary>
+internal static class Commands
+{
+    /// <summary>Opens a session; replies with <see cref="ConnectedMsg"/> or <see cref="ConnectFailedMsg"/>.</summary>
+    public static ICmd Connect(ConnectionTarget target, int attempt) => Cmd.Run(async ct =>
+    {
+        try
+        {
+            var session = await SqlSession.OpenAsync(target.ConnectionString, ct).ConfigureAwait(false);
+            return new ConnectedMsg(attempt, session, new SessionInfo(session.Server, session.Database, session.Spid));
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            return new ConnectFailedMsg(attempt, e.Message);
+        }
+    });
+
+    /// <summary>Closes a session nobody wants any more (a reply to an abandoned attempt).</summary>
+    public static ICmd Discard(SqlSession session) => Cmd.Run(async _ =>
+    {
+        await session.DisposeAsync().ConfigureAwait(false);
+        return new RedrawMsg();
+    });
+
+    /// <summary>Writes <paramref name="text"/> to <paramref name="path"/>; replies with <see cref="SavedMsg"/> or <see cref="SaveFailedMsg"/>.</summary>
+    public static ICmd Save(string path, string text, int version) => Cmd.Run(async ct =>
+    {
+        try
+        {
+            var full = Path.GetFullPath(path);
+            // No BOM: a UTF-8 file written by Kiln is the same bytes any other editor writes.
+            await File.WriteAllTextAsync(full, text, new UTF8Encoding(false), ct).ConfigureAwait(false);
+            return new SavedMsg(full, version);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            return new SaveFailedMsg(e.Message);
+        }
+    });
+
+    /// <summary>Asks a running query to stop; the run's own event stream reports that it did.</summary>
+    public static ICmd CancelRun(Running.RunHandle handle) => Cmd.Run(_ =>
+    {
+        handle.Cancel();
+        return Task.FromResult<IMsg>(new RedrawMsg());
+    });
+
+    /// <summary>
+    /// Stops any run, closes the session (briefly: a server that does not answer must not keep the
+    /// terminal), then quits.
+    /// </summary>
+    public static ICmd Shutdown(SqlSession? session, Running.RunHandle? run) => Cmd.Run(async _ =>
+    {
+        run?.Cancel();
+        if (session is not null)
+        {
+            try
+            {
+                var wait = System.Diagnostics.Stopwatch.StartNew();
+                while (session.IsRunning && wait.ElapsedMilliseconds < 1000) await Task.Delay(25).ConfigureAwait(false);
+                await session.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                // Quitting is what was asked; a connection that will not close is the OS's to reap.
+            }
+        }
+        return new QuitMsg();
+    });
+}

@@ -1,0 +1,274 @@
+using ConsoleForge.Core;
+
+using Kiln.Connection;
+using Kiln.Data.Execution;
+using Kiln.Editor;
+using Kiln.Keys;
+using Kiln.Results;
+
+namespace Kiln;
+
+internal sealed partial record KilnModel
+{
+    /// <inheritdoc/>
+    public override Step Update(IMsg msg)
+    {
+        // A notice lives until the next key, so it is read once and does not need its own timer.
+        var model = msg is KeyMsg && Notice is not null ? this with { Notice = null, NoticeIsError = false } : this;
+        return model.Route(msg);
+    }
+
+    private Step Route(IMsg msg)
+    {
+        switch (msg)
+        {
+            case WindowResizeMsg r:
+                return (this with { Width = r.Width, Height = r.Height }).Relayout();
+            case ConnectedMsg or ConnectFailedMsg:
+                return OnConnectResult(msg);
+        }
+
+        return Screen == Screen.Connect ? UpdateConnect(msg) : UpdateMain(msg);
+    }
+
+    private Step UpdateMain(IMsg msg)
+    {
+        if (Overlay is not null && msg is KeyMsg or PasteMsg) return UpdateOverlay(msg);
+
+        switch (msg)
+        {
+            case KeyMsg key:
+                if (KilnKeys.For(KeyContext).Handle(key) is { } action) return Route(action);
+                return Focus == Pane.Editor ? EditorKey(key) : ResultsKey(key);
+            case PasteMsg paste when Focus == Pane.Editor:
+                return Edited(Editor.Insert(paste.Text, out var pasted), pasted);
+
+            case HighlightDueMsg:
+                return (this, Highlighting.Run(Editor.FullText, Editor.Version));
+            case HighlightedMsg h:
+                return this with { Editor = Editor.WithHighlight(h.Version, h.Lines) };
+            case DiagnosticsMsg d when d.Version == Editor.Version:
+                return this with { Editor = Editor.WithErrors(d.Errors) };
+
+            case RunScriptMsg:
+                return RunScript();
+            case RunStatementMsg:
+                return RunStatement();
+            case CancelRunMsg:
+                return Cancel();
+            case RunStartedMsg s when Run?.Id == s.RunId:
+                return this with { Run = Run with { Started = s.At, Now = s.At } };
+            case ClockMsg c when Run is not null:
+                return this with { Run = Run with { Now = c.Now } };
+            case QueryEventMsg e when Run?.Id == e.RunId:
+                return OnQueryEvent(e.Event);
+            case RunFailedMsg f when Run?.Id == f.RunId:
+                return OnRunFailed(f.Error);
+            case RunFinishedMsg done when Run?.Id == done.RunId:
+                return this with
+                {
+                    Run = null,
+                    Editor = Editor with { RunLines = null },
+                    Info = Info is null ? null : Info with { Database = done.Database },
+                };
+
+            case SaveMsg:
+                return Save();
+            case SavedMsg saved:
+                return OnSaved(saved);
+            case SaveFailedMsg failed:
+                return (this with { QuitAfterSave = false }).Say("Save failed: " + failed.Error, error: true);
+
+            case SwitchFocusMsg:
+                // Focusing a pane that is hidden by the other's maximizing would show nothing, so it restores the split.
+                return (this with { Focus = Focus == Pane.Editor ? Pane.Results : Pane.Editor, Maximized = null }).Relayout();
+            case ToggleMaximizeMsg:
+                return (this with { Maximized = Maximized is null ? Focus : null }).Relayout();
+            case ToggleResultsTabMsg:
+                return this with { Results = Results.WithTab(Results.Tab == ResultsTab.Results ? ResultsTab.Messages : ResultsTab.Results) };
+            case MoveResultSetMsg m:
+                return this with { Results = Results.MoveSet(m.Delta).WithTab(ResultsTab.Results) };
+            case OpenPaletteMsg:
+                return this with { Overlay = new PaletteOverlay(CommandPaletteState.From(KilnKeys.For(KeyContext))) };
+            case QuitRequestedMsg:
+                return Editor.IsDirty ? this with { Overlay = new ConfirmQuitOverlay() } : (this, Commands.Shutdown(Session, Run?.Handle));
+            case CopyMsg:
+                return Copy();
+            case CutMsg:
+                {
+                    var (text, cmd) = Editor.Text.Cut();
+                    var next = Editor.With(text, out var changed);
+                    return Edited(next, changed, cmd);
+                }
+            case SelectAllMsg:
+                return this with { Editor = Editor.With(Editor.Text.SelectAll(), out _) };
+            case GoToLineMsg g:
+                return this with { Editor = Editor.GoToLine(g.Line), Focus = Pane.Editor };
+        }
+        return this;
+    }
+
+    /// <summary>The model with a one-line note for the status bar.</summary>
+    internal KilnModel Say(string text, bool error = false) => this with { Notice = text, NoticeIsError = error };
+
+    // ── Editing ──────────────────────────────────────────────────────────────
+
+    private Step EditorKey(KeyMsg key)
+    {
+        var next = Editor.HandleKey(key, out var changed);
+        return Edited(next, changed);
+    }
+
+    private Step Edited(EditorState next, bool changed, ICmd? also = null) =>
+        // Colours and parse errors are recomputed once typing pauses, not per keystroke; until then
+        // the editor draws the lines that changed plain.
+        (this with { Editor = next }, changed ? Cmd.Batch(also, Highlighting.Schedule(next.Version)) : also);
+
+    // ── Results pane ─────────────────────────────────────────────────────────
+
+    private Step ResultsKey(KeyMsg key)
+    {
+        if (Results.Tab == ResultsTab.Messages)
+            return this with { Results = Results with { LogScroll = Results.LogScroll.HandleKey(key) } };
+
+        if (Results.CurrentSet is not { } set) return this;
+        var next = Views.ResultGrid.HandleKey(set, key);
+        return ReferenceEquals(next, set) ? this : this with { Results = Results.WithCurrent(next) };
+    }
+
+    private Step Copy()
+    {
+        if (Focus == Pane.Editor)
+        {
+            var (text, cmd) = Editor.Text.Copy();
+            return (this with { Editor = Editor with { Text = text } }, cmd);
+        }
+        if (Results.CurrentSet is not { } set || set.Rows.Count == 0) return this;
+        var row = set.Rows[set.Grid.SelectedIndex];
+        var line = string.Join('\t', row.Select((v, i) => CellFormatter.Format(v, set.Columns[i])));
+        return (this.Say("Copied row " + (set.Grid.SelectedIndex + 1)), Cmd.SetClipboard(line));
+    }
+
+    // ── Running ──────────────────────────────────────────────────────────────
+
+    private Step RunScript()
+    {
+        var t = Editor.Text;
+        if (t.HasSelection)
+        {
+            var (from, to) = (t.SelectionStart, t.SelectionEnd);
+            return StartRun(t.SelectedText, from.Row + 1, to.Row + 1);
+        }
+        return StartRun(Editor.FullText, 1, t.Lines.Count);
+    }
+
+    private Step RunStatement()
+    {
+        var text = Editor.FullText;
+        var span = Data.Scripting.StatementLocator.Find(text, Editor.CursorOffset);
+        if (span is not { } s) return Say("No statement under the cursor.");
+        var script = s.Text(text);
+        return StartRun(script, s.StartLine, s.StartLine + script.Count(c => c == '\n'));
+    }
+
+    private Step StartRun(string script, int startLine, int lastLine)
+    {
+        if (Session is null) return Say("Not connected.", error: true);
+        if (Run is not null) return Say("A query is already running.", error: true);
+        if (string.IsNullOrWhiteSpace(script)) return Say("Nothing to run.");
+        // The handle is a fresh cancellation source: allocation, not I/O. Nothing runs until the
+        // subscription it keys is started by the loop.
+        var run = new Running.RunState { Id = NextRunId, Handle = new Running.RunHandle(), Script = script, StartLine = startLine };
+        return this with
+        {
+            Run = run,
+            NextRunId = NextRunId + 1,
+            Results = Results.ForNewRun(),
+            Editor = Editor with { RunLines = (startLine, lastLine) },
+        };
+    }
+
+    private Step Cancel()
+    {
+        if (Run is not { Cancelling: false } run) return this;
+        return (this with { Run = run with { Cancelling = true } }, Commands.CancelRun(run.Handle));
+    }
+
+    private Step OnQueryEvent(QueryEvent e)
+    {
+        var results = Results.Apply(e, Run!.Started);
+        var last = e switch
+        {
+            QueryCompleted c => new Running.RunSummary(c.Elapsed, results.TotalRows, results.ErrorCount, false),
+            QueryCancelled c => new Running.RunSummary(c.Elapsed, results.TotalRows, results.ErrorCount, true),
+            _ => Last,
+        };
+        return this with { Results = results, Last = last };
+    }
+
+    private Step OnRunFailed(string error)
+    {
+        var results = Results.Apply(new QueryError { BatchIndex = -1, Message = error, Severity = 16 });
+        return this with
+        {
+            Results = results.WithTab(ResultsTab.Messages),
+            Last = new Running.RunSummary(TimeSpan.Zero, 0, 1, false, error),
+        };
+    }
+
+    // ── Files ────────────────────────────────────────────────────────────────
+
+    private Step Save()
+    {
+        if (Editor.Path is null) return this with { Overlay = new SaveAsOverlay(new TextInputState(), false) };
+        return (this, Commands.Save(Editor.Path, Editor.FileText, Editor.Version));
+    }
+
+    private Step OnSaved(SavedMsg saved)
+    {
+        var next = (this with { Editor = Editor.MarkSaved(saved.Path, saved.Version) }).Say("Saved " + Path.GetFileName(saved.Path));
+        return QuitAfterSave ? (next, Commands.Shutdown(Session, Run?.Handle)) : next;
+    }
+
+    // ── Overlays ─────────────────────────────────────────────────────────────
+
+    private Step UpdateOverlay(IMsg msg)
+    {
+        switch (Overlay)
+        {
+            case PaletteOverlay p when msg is KeyMsg k:
+                var (state, cmd) = p.State.Handle(k);
+                return (this with { Overlay = state is null ? null : p with { State = state } }, cmd);
+
+            case ConfirmQuitOverlay when msg is KeyMsg k:
+                switch (k.Character?.ToString().ToLowerInvariant())
+                {
+                    case "s" or "y":
+                        if (Editor.Path is null) return this with { Overlay = new SaveAsOverlay(new TextInputState(), true) };
+                        return (this with { Overlay = null, QuitAfterSave = true }, Commands.Save(Editor.Path, Editor.FileText, Editor.Version));
+                    case "d" or "n":
+                        return (this with { Overlay = null }, Commands.Shutdown(Session, Run?.Handle));
+                    case "c":
+                        return this with { Overlay = null };
+                }
+                return k.Key == ConsoleKey.Escape ? this with { Overlay = null } : this;
+
+            case SaveAsOverlay a:
+                switch (msg)
+                {
+                    case KeyMsg { Key: ConsoleKey.Escape }:
+                        return this with { Overlay = null };
+                    case KeyMsg { Key: ConsoleKey.Enter }:
+                        var path = a.Path.Value.Trim();
+                        if (path.Length == 0) return this;
+                        return (this with { Overlay = null, QuitAfterSave = a.ThenQuit }, Commands.Save(path, Editor.FileText, Editor.Version));
+                    case KeyMsg k:
+                        return this with { Overlay = a with { Path = a.Path.HandleKey(k) } };
+                    case PasteMsg p:
+                        return this with { Overlay = a with { Path = a.Path.Insert(p.Text.ReplaceLineEndings("")) } };
+                }
+                break;
+        }
+        return this;
+    }
+}
