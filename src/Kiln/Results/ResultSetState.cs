@@ -1,0 +1,107 @@
+using System.Collections.Immutable;
+
+using ConsoleForge.Core;
+
+using Kiln.Data.Execution;
+
+namespace Kiln.Results;
+
+/// <summary>One result set of a run: its columns, the rows so far, and where the grid is looking at them.</summary>
+internal sealed record ResultSetState
+{
+    /// <summary>How many rows are looked at to size the columns; later rows never resize them.</summary>
+    public const int WidthSampleRows = 100;
+
+    /// <summary>Narrowest and widest a column's text gets, before padding.</summary>
+    public const int MinColumnText = 4, MaxColumnText = 40;
+
+    /// <summary><c>ResultSetIndex</c> from the runner.</summary>
+    public required int Index { get; init; }
+
+    /// <summary>Batch it came from.</summary>
+    public int BatchIndex { get; init; }
+
+    /// <summary>Column metadata.</summary>
+    public IReadOnlyList<ColumnInfo> Columns { get; init; } = [];
+
+    /// <summary>Rows so far.</summary>
+    public RowStore Rows { get; init; } = RowStore.Empty;
+
+    /// <summary>True once the runner reported the end of the set.</summary>
+    public bool Completed { get; init; }
+
+    /// <summary>
+    /// Cell cursor and scroll in both directions. Column 0 is the row-number column, then the data
+    /// columns; the row count follows <see cref="Rows"/> and the widths follow <see cref="ColumnWidths"/>.
+    /// </summary>
+    public TableState Grid { get; init; } = new();
+
+    /// <summary>Text width of each column (header and the first sampled rows), without padding.</summary>
+    public ImmutableArray<int> ColumnWidths { get; init; } = [];
+
+    private int Sampled { get; init; }
+
+    /// <summary>A new, empty set for a <see cref="ResultSetStarted"/>.</summary>
+    public static ResultSetState From(ResultSetStarted started, int viewport, int width)
+    {
+        var set = new ResultSetState
+        {
+            Index = started.ResultSetIndex,
+            BatchIndex = started.BatchIndex,
+            Columns = started.Columns,
+            ColumnWidths = [.. started.Columns.Select(c => Math.Clamp(c.DisplayName.Length, MinColumnText, MaxColumnText))],
+            // Start on the first data column, not the row number.
+            Grid = new TableState(0, started.Columns.Count + 1, selectedColumn: 1, viewportHeight: viewport, viewportWidth: width),
+        };
+        return set.WithMetrics();
+    }
+
+    /// <summary>The cell widths the grid is drawn with (padding included): row number, then each data column.</summary>
+    public IReadOnlyList<int> CellWidths()
+    {
+        var widths = new List<int>(ColumnWidths.Length + 1)
+        {
+            Math.Max(3, Rows.Count.ToString(System.Globalization.CultureInfo.InvariantCulture).Length) + CellPadding,
+        };
+        widths.AddRange(ColumnWidths.Select(w => w + CellPadding));
+        return widths;
+    }
+
+    /// <summary>Spaces <c>Table</c> adds around a cell's text (its default padding).</summary>
+    public const int CellPadding = 2;
+
+    private ResultSetState WithMetrics() => this with { Grid = Grid.WithColumnWidths(CellWidths(), gap: 1) };
+
+    /// <summary>The set with the grid laid out in a region of this size.</summary>
+    public ResultSetState WithViewport(int rows, int width) => this with { Grid = Grid.WithViewport(rows, width) };
+
+    /// <summary>The set with a batch of rows appended. Cost does not depend on how many rows came before.</summary>
+    public ResultSetState AddRows(IReadOnlyList<object?[]> batch)
+    {
+        if (batch.Count == 0) return this;
+        var rows = Rows.Append(batch);
+        var next = this with { Rows = rows, Grid = Grid.WithRowCount(rows.Count) };
+        return (Sampled < WidthSampleRows ? next.Sample(batch) : next).WithMetrics();
+    }
+
+    private ResultSetState Sample(IReadOnlyList<object?[]> batch)
+    {
+        var take = Math.Min(batch.Count, WidthSampleRows - Sampled);
+        var widths = ColumnWidths.ToBuilder();
+        for (var r = 0; r < take; r++)
+        {
+            var row = batch[r];
+            for (var c = 0; c < widths.Count && c < row.Length; c++)
+            {
+                var text = CellFormatter.Format(row[c], Columns[c], SampleOptions);
+                widths[c] = Math.Max(widths[c], Math.Min(text.Length, MaxColumnText));
+            }
+        }
+        return this with { ColumnWidths = widths.ToImmutable(), Sampled = Sampled + take };
+    }
+
+    private static readonly CellFormatOptions SampleOptions = new(MaxTextLength: MaxColumnText + 1);
+
+    /// <summary>The set after the runner reported its end.</summary>
+    public ResultSetState Complete() => this with { Completed = true };
+}

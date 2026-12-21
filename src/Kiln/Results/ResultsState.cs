@@ -1,0 +1,155 @@
+using System.Collections.Immutable;
+using System.Globalization;
+
+using ConsoleForge.Core;
+
+using Kiln.Data.Execution;
+
+namespace Kiln.Results;
+
+/// <summary>The tabs of the results pane.</summary>
+internal enum ResultsTab
+{
+    /// <summary>Result set grids.</summary>
+    Results,
+
+    /// <summary>PRINT output, errors and row counts.</summary>
+    Messages,
+}
+
+/// <summary>
+/// Everything the results pane shows: the result sets of the last run, the Messages log, and which
+/// tab and set are in front. Folding a <see cref="QueryEvent"/> into it is a pure function, so the
+/// streaming behaviour is tested without a server.
+/// </summary>
+internal sealed record ResultsState
+{
+    /// <summary>Result sets of the last run, in the order the server sent them.</summary>
+    public ImmutableList<ResultSetState> Sets { get; init; } = [];
+
+    /// <summary>Index into <see cref="Sets"/> of the set in view.</summary>
+    public int Current { get; init; }
+
+    /// <summary>Tab in front.</summary>
+    public ResultsTab Tab { get; init; }
+
+    /// <summary>The Messages tab's lines.</summary>
+    public ImmutableList<LogLine> Log { get; init; } = [];
+
+    /// <summary>Scroll of the Messages tab; selected index is the last line while following the tail.</summary>
+    public ListState LogScroll { get; init; } = new();
+
+    /// <summary>Rows the grid and the log show at once; kept from layout so new sets start with it.</summary>
+    public int Viewport { get; init; }
+
+    /// <summary>Width of the pane, for the grid's sideways scrolling.</summary>
+    public int ViewportWidth { get; init; }
+
+    /// <summary>Errors reported by the last run.</summary>
+    public int ErrorCount { get; init; }
+
+    /// <summary>The set in view, or null.</summary>
+    public ResultSetState? CurrentSet => Current >= 0 && Current < Sets.Count ? Sets[Current] : null;
+
+    /// <summary>Rows across all sets of the run.</summary>
+    public long TotalRows => Sets.Sum(s => (long)s.Rows.Count);
+
+    /// <summary>A fresh pane for a new run. The tab stays where the user left it until the run decides.</summary>
+    public ResultsState ForNewRun() => new()
+    {
+        Tab = Tab,
+        Viewport = Viewport,
+        ViewportWidth = ViewportWidth,
+        LogScroll = new ListState(0, viewportHeight: Viewport + 2),
+    };
+
+    /// <summary>The pane resized to show <paramref name="rows"/> rows of grid or log.</summary>
+    public ResultsState WithViewport(int rows, int width)
+    {
+        rows = Math.Max(0, rows);
+        if (rows == Viewport && width == ViewportWidth) return this;
+        return this with
+        {
+            Viewport = rows,
+            ViewportWidth = width,
+            Sets = [.. Sets.Select(s => s.WithViewport(rows, width))],
+            LogScroll = LogScroll.WithViewport(rows + 2),
+        };
+    }
+
+    /// <summary>Show another tab.</summary>
+    public ResultsState WithTab(ResultsTab tab) => this with { Tab = tab };
+
+    /// <summary>Move to another set, clamped.</summary>
+    public ResultsState MoveSet(int delta) =>
+        Sets.Count == 0 ? this : this with { Current = Math.Clamp(Current + delta, 0, Sets.Count - 1) };
+
+    /// <summary>Replace the set in view.</summary>
+    public ResultsState WithCurrent(ResultSetState set) =>
+        CurrentSet is null ? this : this with { Sets = Sets.SetItem(Current, set) };
+
+    /// <summary>
+    /// Fold one event of the run into the pane.
+    /// </summary>
+    /// <param name="e">The event.</param>
+    /// <param name="started">When the run started, for the completion time line.</param>
+    public ResultsState Apply(QueryEvent e, DateTimeOffset? started = null) => e switch
+    {
+        ResultSetStarted s => this with
+        {
+            Sets = Sets.Add(ResultSetState.From(s, Viewport, ViewportWidth)),
+            // The first grid to appear takes the pane; a later one does not steal it back from Messages.
+            Tab = Sets.Count == 0 ? ResultsTab.Results : Tab,
+        },
+        RowsReceived r => UpdateSet(r.ResultSetIndex, set => set.AddRows(r.Rows)),
+        ResultSetCompleted c => UpdateSet(c.ResultSetIndex, set => set.Complete()),
+        RecordsAffected a => Append(new LogLine(LogKind.Rows,
+            a.Count == 1 ? "(1 row affected)" : $"({a.Count.ToString("N0", CultureInfo.InvariantCulture)} rows affected)")),
+        QueryError q => (this with { ErrorCount = ErrorCount + 1 }).Append(ErrorLines(q)),
+        ServerMessage m => Append([.. SplitLines(m.Message).Select(l => new LogLine(LogKind.Info, l))]),
+        QueryCompleted done => Finish(done.Elapsed, done.ErrorCount > 0 ? "Query completed with errors." : null, started),
+        QueryCancelled cancelled => Finish(cancelled.Elapsed, "Query cancelled.", started),
+        _ => this,
+    };
+
+    private ResultsState Finish(TimeSpan elapsed, string? note, DateTimeOffset? started)
+    {
+        var lines = new List<LogLine>();
+        if (note is not null) lines.Add(new LogLine(note.StartsWith("Query cancelled", StringComparison.Ordinal) ? LogKind.Error : LogKind.Meta, note));
+        if (started is { } at)
+            lines.Add(new LogLine(LogKind.Meta, "Completion time: " + at.Add(elapsed).ToLocalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffzzz", CultureInfo.InvariantCulture)));
+        var next = Append(lines);
+        // Only messages and errors (no grid): show them rather than an empty Results tab.
+        return next.Sets.Count == 0 ? next with { Tab = ResultsTab.Messages } : next with { Tab = ResultsTab.Results };
+    }
+
+    private ResultsState UpdateSet(int resultSetIndex, Func<ResultSetState, ResultSetState> change)
+    {
+        // Runner indexes count from the start of the run, which is also this list's order.
+        var at = resultSetIndex >= 0 && resultSetIndex < Sets.Count && Sets[resultSetIndex].Index == resultSetIndex
+            ? resultSetIndex
+            : Sets.FindIndex(s => s.Index == resultSetIndex);
+        return at < 0 ? this : this with { Sets = Sets.SetItem(at, change(Sets[at])) };
+    }
+
+    private ResultsState Append(params IReadOnlyList<LogLine> lines)
+    {
+        if (lines.Count == 0) return this;
+        var following = LogScroll.SelectedIndex >= Log.Count - 1;
+        var log = Log.AddRange(lines);
+        var scroll = LogScroll.WithCount(log.Count);
+        return this with { Log = log, LogScroll = following ? scroll.MoveTo(log.Count - 1) : scroll };
+    }
+
+    private static List<LogLine> ErrorLines(QueryError q)
+    {
+        var header = $"Msg {q.Number}, Level {q.Severity}, State {q.State}";
+        if (!string.IsNullOrEmpty(q.Procedure)) header += $", Procedure {q.Procedure}";
+        if (q.LineNumber > 0) header += $", Line {q.LineNumber}";
+        var lines = new List<LogLine> { new(LogKind.Error, header) { ScriptLine = q.ScriptLine } };
+        lines.AddRange(SplitLines(q.Message).Select(l => new LogLine(LogKind.Error, l)));
+        return lines;
+    }
+
+    private static string[] SplitLines(string text) => text.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n');
+}
