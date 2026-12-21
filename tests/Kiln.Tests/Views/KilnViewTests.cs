@@ -122,6 +122,23 @@ public class KilnViewTests
     }
 
     [Fact]
+    public void Password_field_keeps_the_real_text_and_offers_no_way_to_copy_it()
+    {
+        var target = ConnectionTarget.FromConnectionString("Server=x;User Id=bob");
+        var m = KilnModel.Start(ConnectState.For(target, []), new EditorState()) with { Width = 80, Height = 24 };
+        foreach (var ch in "hunter2") m = (KilnModel)m.Update(new KeyMsg(ConsoleKey.A, ch)).Model;
+        m = (KilnModel)m.Update(new KeyMsg(ConsoleKey.LeftArrow, null, Shift: true)).Model;
+        Assert.Equal("hunter2", m.Connect.Password.Value);
+
+        // Ctrl+X on a selected password: no clipboard command, nothing cut. (Ctrl+C on this screen quits,
+        // so it never reaches the field.)
+        var (next, cmd) = m.Update(new KeyMsg(ConsoleKey.X, null, Ctrl: true));
+        Assert.Null(cmd);
+        Assert.Equal("hunter2", ((KilnModel)next).Connect.Password.Value);
+        Assert.DoesNotContain("hunter2", string.Join('\n', Draw(m)));
+    }
+
+    [Fact]
     public void Palette_overlay_draws_over_the_screen()
     {
         var m = (KilnModel)Model().Update(new OpenPaletteMsg()).Model;

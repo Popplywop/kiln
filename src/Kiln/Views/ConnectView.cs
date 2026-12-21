@@ -64,8 +64,9 @@ internal static class ConnectView
     private static string Describe(Kiln.Data.Connections.ConnectionProfile p) =>
         $"{p.Name}  {p.Server}{(string.IsNullOrEmpty(p.Database) ? "" : "/" + p.Database)}";
 
-    // TODO(consoleforge): TextInput has no masking (a Mask char). The password is edited with
-    // TextInputState as usual but drawn here as bullets, with a block where the cursor is.
+    // The state holds the real text; MaskChar only changes what is drawn. TextInputState.HandleKey
+    // leaves Ctrl+C and Ctrl+X unbound and the model never calls Copy() or Cut() on the password,
+    // so nothing here can put it on the clipboard.
     private static IWidget MaskedInput(TextInputState password) =>
-        new TextBlock(new string('•', password.Value.Length) + "▏") { Wrap = false, Height = SizeConstraint.Fixed(1) };
+        new TextInput(password) { MaskChar = '•', HasFocus = true, Height = SizeConstraint.Fixed(1) };
 }
