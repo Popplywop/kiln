@@ -287,6 +287,16 @@ internal sealed record EditorState
     /// <summary>The error on a 1-based line, if any.</summary>
     public ScriptError? ErrorOn(int line) => ErrorLines.Contains(line) ? Errors.FirstOrDefault(e => e.Line == line) : null;
 
+    /// <summary>The cursor moved to a 0-based offset of <see cref="FullText"/>, nothing selected; the history is kept.</summary>
+    public EditorState WithCursorAt(int offset)
+    {
+        var lines = Text.Lines;
+        var row = 0;
+        offset = Math.Clamp(offset, 0, Math.Max(0, FullText.Length));
+        while (row < lines.Count - 1 && offset > lines[row].Length) { offset -= lines[row].Length + 1; row++; }
+        return With(Text with { CursorRow = row, CursorCol = Math.Min(offset, lines[row].Length), SelectionAnchor = null }, out _);
+    }
+
     /// <summary>The cursor moved to the start of a 1-based line.</summary>
     public EditorState GoToLine(int line) =>
         With(Text with { CursorRow = Math.Clamp(line - 1, 0, Text.Lines.Count - 1), CursorCol = 0, SelectionAnchor = null }, out _);
