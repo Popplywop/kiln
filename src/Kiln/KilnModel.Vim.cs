@@ -36,8 +36,13 @@ internal sealed partial record KilnModel
             // Forcing a write has no meaning here: Kiln never refuses to overwrite.
             case VimExKind.Write:
                 return ex.Args.Length > 0 ? SaveAs(ex.Args) : Save();
+            // With several buffers open `:q` closes the one in front, as it closes a window in Vim; `:qa` leaves.
+            case VimExKind.Quit when Buffers.Count > 1:
+                return ex.Force ? Perform(new CloseBufferAction(ActiveId)) : CloseRequested();
             case VimExKind.Quit:
                 return ex.Force ? Perform(new QuitAction()) : Route(new QuitRequestedMsg());
+            case VimExKind.WriteQuit when Buffers.Count > 1:
+                return Editor.IsDirty ? SaveThen(new CloseBufferAction(ActiveId)) : CloseRequested();
             case VimExKind.WriteQuit:
                 return Editor.IsDirty ? SaveThen(new QuitAction()) : Perform(new QuitAction());
         }
@@ -51,6 +56,28 @@ internal sealed partial record KilnModel
                 return Format(selection: false);
             case "e" or "edit":
                 return EditFile(ex);
+            case "enew" or "ene" or "tabnew" or "tabe" or "tabedit":
+                return NewBuffer(notice: "New buffer");
+            case "bn" or "bnext":
+                return MoveBuffer(1);
+            case "bp" or "bprevious" or "bN" or "bNext":
+                return MoveBuffer(-1);
+            case "bf" or "bfirst" or "br" or "brewind":
+                return SwitchTo(0);
+            case "bl" or "blast":
+                return SwitchTo(Buffers.Count - 1);
+            case "b" or "buffer":
+                return GoToBuffer(ex.Args);
+            case "bd" or "bdelete" or "bw" or "bwipeout" or "bun" or "bunload":
+                return DeleteBuffer(ex);
+            case "ls" or "buffers" or "files":
+                return Route(new BuffersMsg());
+            case "wa" or "wall":
+                return SaveAll(null);
+            case "qa" or "qall" or "quita" or "quitall":
+                return ex.Force ? Perform(new QuitAction()) : QuitRequested();
+            case "wqa" or "wqall" or "xa" or "xall":
+                return SaveAll(new QuitAction());
             case "set":
                 return Set(ex.Args);
         }
@@ -81,6 +108,48 @@ internal sealed partial record KilnModel
         var full = PathPrompt.Resolve(arg, BaseDirectory, HomeDirectory);
         var overlay = new OpenFileOverlay(new TextInputState(arg), BaseDirectory, Reading: full, Discard: ex.Force, InPlace: true);
         return (this with { Overlay = overlay }, Commands.ReadFile(full));
+    }
+
+    // `:b 2`, `:b name` (part of the file name will do, if it is unique), `:b#` for the one before.
+    private Step GoToBuffer(string arg)
+    {
+        arg = arg.Trim();
+        if (arg.Length == 0) return Say($"Buffer {ActiveIndex + 1} of {Buffers.Count}: {Editor.DisplayName}");
+        if (arg == "#")
+        {
+            var back = AlternateId is { } id ? IndexOfBuffer(id) : -1;
+            return back < 0 ? Say("No alternate buffer.", error: true) : SwitchTo(back);
+        }
+        if (int.TryParse(arg, out var number))
+            return number >= 1 && number <= Buffers.Count ? SwitchTo(number - 1) : Say($"No buffer {number}.", error: true);
+
+        var tabs = Tabs;
+        var exact = tabs.Where(t => string.Equals(t.Name, arg, StringComparison.OrdinalIgnoreCase)).ToList();
+        var matches = exact.Count > 0 ? exact : [.. tabs.Where(t => t.Name.Contains(arg, StringComparison.OrdinalIgnoreCase))];
+        return matches.Count switch
+        {
+            0 => Say($"No buffer matches {arg}.", error: true),
+            1 => SwitchTo(matches[0].Number - 1),
+            _ => Say($"More than one buffer matches {arg}.", error: true),
+        };
+    }
+
+    // `:bd` closes the buffer in front (or `:bd 2` another), asking about changes and a running query unless forced with `!`.
+    private Step DeleteBuffer(VimExCommand ex)
+    {
+        var index = ActiveIndex;
+        if (ex.Args.Length > 0)
+        {
+            if (!int.TryParse(ex.Args, out var number) || number < 1 || number > Buffers.Count) return Say($"No buffer {ex.Args}.", error: true);
+            index = number - 1;
+        }
+        if (index == ActiveIndex) return ex.Force ? Perform(new CloseBufferAction(ActiveId)) : CloseRequested();
+
+        // A buffer behind cannot be asked about from here; say what stops it and leave it be.
+        var other = AllBuffers[index];
+        if (!ex.Force && (other.Editor.IsDirty || other.IsBusy))
+            return Say($"Buffer {index + 1} has {(other.IsBusy ? "a query running" : "unsaved changes")} (add ! to close it anyway).", error: true);
+        return CloseBuffer(other.Id);
     }
 
     private Step Set(string args)
