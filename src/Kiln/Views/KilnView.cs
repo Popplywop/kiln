@@ -53,7 +53,7 @@ internal static class KilnView
 
         IWidget main = new Container(Axis.Vertical, [.. panes]);
         // The completion list is the top layer; a dialog (which has the keys) takes it away, so they never meet.
-        main = CompletionView.Over(m, main);
+        main = CompletionView.Over(m, AssistView.Over(m, main));
         return m.Overlay is null ? main : new ZStack([main, OverlayView.Render(m)]);
     }
 

@@ -13,11 +13,12 @@ public sealed partial class CatalogClient
         """
         SELECT s.name, o.name, RTRIM(o.type), c.name, t.name,
                CAST(CASE WHEN t.is_user_defined = 1 OR t.is_assembly_type = 1 THEN SCHEMA_NAME(t.schema_id) END AS sysname),
-               c.max_length, c.precision, c.scale, c.is_nullable
+               c.max_length, c.precision, c.scale, c.is_nullable, c.is_identity, c.is_computed, dc.definition
         FROM sys.all_objects o
         JOIN sys.schemas s ON s.schema_id = o.schema_id
         LEFT JOIN sys.all_columns c ON c.object_id = o.object_id
         LEFT JOIN sys.types t ON t.user_type_id = c.user_type_id
+        LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id
         WHERE (o.is_ms_shipped = 0 AND o.type IN ('U', 'V')) OR (o.type = 'V' AND s.name IN ('sys', 'INFORMATION_SCHEMA'))
         ORDER BY s.name, o.name, o.object_id, c.column_id
         """;
@@ -26,13 +27,24 @@ public sealed partial class CatalogClient
         """
         SELECT s.name, o.name, RTRIM(o.type), p.name, t.name,
                CAST(CASE WHEN t.is_user_defined = 1 OR t.is_assembly_type = 1 THEN SCHEMA_NAME(t.schema_id) END AS sysname),
-               p.max_length, p.precision, p.scale, p.is_output
+               p.max_length, p.precision, p.scale, p.is_output, p.parameter_id, p.has_default_value
         FROM sys.objects o
         JOIN sys.schemas s ON s.schema_id = o.schema_id
-        LEFT JOIN sys.parameters p ON p.object_id = o.object_id AND p.parameter_id > 0
+        LEFT JOIN sys.parameters p ON p.object_id = o.object_id AND p.parameter_id >= 0
         LEFT JOIN sys.types t ON t.user_type_id = p.user_type_id
         WHERE o.is_ms_shipped = 0 AND o.type IN ('P', 'PC', 'FN', 'IF', 'TF', 'FS', 'FT')
         ORDER BY s.name, o.name, o.object_id, p.parameter_id
+        """;
+
+    // What a table's hover says about its size. A third query on the same connection, so it adds a round trip, not a connection.
+    private const string RowCountsSql =
+        """
+        SELECT s.name, o.name, SUM(p.rows)
+        FROM sys.partitions p
+        JOIN sys.objects o ON o.object_id = p.object_id
+        JOIN sys.schemas s ON s.schema_id = o.schema_id
+        WHERE o.is_ms_shipped = 0 AND o.type = 'U' AND p.index_id IN (0, 1)
+        GROUP BY s.name, o.name
         """;
 
     // Server-wide, so any database answers. Only the databases the sign-in can use: `db.` is for names it can complete.
@@ -73,7 +85,11 @@ public sealed partial class CatalogClient
                     Flush();
                     current = key;
                 }
-                if (!reader.IsDBNull(3)) columns.Add(new SchemaColumn(reader.GetString(3), TypeOf(reader), reader.GetBoolean(9)));
+                if (!reader.IsDBNull(3))
+                {
+                    columns.Add(new SchemaColumn(reader.GetString(3), TypeOf(reader), reader.GetBoolean(9),
+                        reader.GetBoolean(10), reader.GetBoolean(11), reader.IsDBNull(12) ? null : reader.GetString(12)));
+                }
             }
             Flush();
         }
@@ -83,14 +99,16 @@ public sealed partial class CatalogClient
         {
             (string Schema, string Name, string Type)? current = null;
             var parameters = new List<SchemaParameter>();
+            string? returns = null;
             void Flush()
             {
                 if (current is { } c)
                 {
                     var kind = c.Type switch { "P" or "PC" => RoutineKind.Procedure, "FN" or "FS" => RoutineKind.ScalarFunction, _ => RoutineKind.TableFunction };
-                    routines.Add(new SchemaRoutine(c.Schema, c.Name, kind, [.. parameters]));
+                    routines.Add(new SchemaRoutine(c.Schema, c.Name, kind, [.. parameters], returns));
                 }
                 parameters.Clear();
+                returns = null;
             }
             while (await reader.ReadAsync(ct).ConfigureAwait(false))
             {
@@ -100,13 +118,37 @@ public sealed partial class CatalogClient
                     Flush();
                     current = key;
                 }
-                if (!reader.IsDBNull(3)) parameters.Add(new SchemaParameter(reader.GetString(3), TypeOf(reader), reader.GetBoolean(9)));
+                if (reader.IsDBNull(3)) continue;
+                // Parameter 0 is the return value of a scalar function, not something a caller passes.
+                if (reader.GetInt32(10) == 0) returns = TypeOf(reader);
+                else parameters.Add(new SchemaParameter(reader.GetString(3), TypeOf(reader), reader.GetBoolean(9), reader.GetBoolean(11)));
             }
             Flush();
         }
         var databases = await NamesAsync(connection, DatabasesSql, commandTimeoutSeconds, ct).ConfigureAwait(false);
         var linked = await NamesAsync(connection, LinkedServersSql, commandTimeoutSeconds, ct).ConfigureAwait(false);
+        await AddRowCountsAsync(connection, objects, commandTimeoutSeconds, ct).ConfigureAwait(false);
         return new SchemaSnapshot(objects, routines) { Database = database, Databases = databases, LinkedServers = linked };
+    }
+
+    // Row counts only decorate a table's hover: a server that hides them still completes the rest.
+    private static async Task AddRowCountsAsync(SqlConnection connection, List<SchemaObject> objects, int timeout, CancellationToken ct)
+    {
+        try
+        {
+            var counts = new Dictionary<(string, string), long>();
+            await using (var command = new SqlCommand(RowCountsSql, connection) { CommandTimeout = timeout })
+            await using (var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                    if (!reader.IsDBNull(2)) counts[(reader.GetString(0), reader.GetString(1))] = reader.GetInt64(2);
+            }
+            for (var i = 0; i < objects.Count; i++)
+                if (objects[i].Kind == SchemaObjectKind.Table && counts.TryGetValue((objects[i].Schema, objects[i].Name), out var rows)) objects[i] = objects[i] with { Rows = rows };
+        }
+        catch (SqlException)
+        {
+        }
     }
 
     // A list of names that only decorates the snapshot: a server that does not have the view, or hides it, still completes the rest.

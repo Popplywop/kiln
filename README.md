@@ -13,6 +13,7 @@ A terminal IDE for SQL Server and T-SQL, built on
 - Optional Vim editing in the editor (`--vim`, or "toggle Vim mode" in the palette), see [Vim mode](#vim-mode)
 - Find and replace in the editor, with whole-word and case options
 - Autocomplete from the connected database: tables, views, columns (aliases resolved), procedures, functions and keywords, and `db.schema.table` and linked-server `server.db.schema.table` names; see [Autocomplete](#autocomplete)
+- Go to a definition (F12), peek at it (Alt+F12), expand `*` to the columns (Alt+X), hover for what a name is (Alt+K) and see a routine's parameters while typing its call: see [Definitions, hover and signature help](#definitions-hover-and-signature-help)
 - Format the document or the selection through Microsoft's T-SQL parser, comments kept, in one undo step: see [Formatting](#formatting)
 - Safety nets: a connection can be tagged dev, test or prod and shows it in colour; an open transaction is shown and asked about before it is lost; a statement that destroys data (`DELETE` with no `WHERE`, `DROP`, `TRUNCATE`) asks first; see [Safety](#safety)
 - Several buffers, like SSMS query tabs: each has its own file, undo history, results and connection, so a long query in one does not hold up another; a buffer can be pointed at another server (Alt+C) and the object explorer shows every server in use; see [Buffers](#buffers) and [Connections per buffer](#connections-per-buffer)
@@ -86,6 +87,10 @@ is used when no option names a server.
 | `[` `]`, Alt+Left/Right | Previous / next result set |
 | Arrows, PgUp/PgDn, Home/End | In the grid: move the cell cursor (scrolls sideways too) |
 | Ctrl+C | In the grid: copy the row, tab separated |
+| F12, Alt+G | Go to definition: the table, view, procedure, function or trigger under the cursor opens as `CREATE OR ALTER` (a table as `CREATE TABLE`) in a new buffer on the same connection and database; see [Definitions, hover and signature help](#definitions-hover-and-signature-help) |
+| Alt+F12, Alt+P | Peek definition: the same text in a read-only box over the editor; Up/Down/PgUp/PgDn scroll, Enter opens it in a buffer, Esc closes |
+| Alt+X | Expand the `*` (or `alias.*`) in a select list to the columns it stands for, as one undo step |
+| Alt+K | Hover: what the name under the cursor is (a column's type, nullability and table; a table's rows and columns; a routine's parameters); any key closes the box |
 | Alt+H | Query history: every run is recorded; a filterable list, newest first, with a preview; Enter opens the run in a new buffer, Tab inserts it at the cursor; see [Query history](#query-history) |
 | Alt+E | Export the result set (CSV, TSV, JSON or INSERT statements) to the clipboard or a file; see [Exporting and copying results](#exporting-and-copying-results) |
 | Ctrl+U | Switch the buffer's database from a list (also `:use <db>`; with Vim keys on, or on the Plan tab, it is palette-only); see [Switching database](#switching-database) |
@@ -350,6 +355,7 @@ and `◆` for primary key columns; tables show a row count (9,876, 31k, 1.2M: th
 | `S` | The same, and run just that statement |
 | `c` | Put a `CREATE` script for the table, view, procedure or function in the editor |
 | `n` | A new, empty buffer on the node's server and database (a server or Databases node: that server, in the database of a buffer on it) |
+| `m` | Modify: open the view, procedure or function as `CREATE OR ALTER` in a new buffer on that server and database |
 | `i` | Put the node's name at the editor's cursor (`[Sales].[Order]`, a column, `@parameter`, a database) |
 | `u` | `USE` the node's database for the editor's session (refused while a query runs) |
 | `r` | Read the node's folder again; whatever was open below it is reopened |
@@ -637,6 +643,44 @@ loaded.`. The rows past the cap are read and dropped, **not** cancelled: later s
 server still sends everything, so press Esc to stop a huge scan. `(N rows affected)` shows the server's true count. A
 limit like `"maxRows": 100000` also keeps a stray `SELECT *` from filling memory.
 
+## Definitions, hover and signature help
+
+These read the script the way [autocomplete](#autocomplete) does, with the same schema cache and the same name resolution:
+aliases, CTEs, temp tables, and names with a database in front (`AdventureWorks2022.dbo.uspLogError`) all mean here
+what they mean in the completion list, and the schema, other databases and linked servers' columns they need are read in the background once.
+
+**Go to definition** (F12, or Alt+G where a terminal or multiplexer keeps F12) opens the object the name under the cursor
+stands for in a *new* buffer, never the one in front. The buffer takes the connection of the one that asked and the
+object's own database, is titled `schema.name` and has no file (it is not "unsaved" until you edit it). A procedure,
+function, view or trigger is read with `OBJECT_DEFINITION` in the right database and opens as `CREATE OR ALTER`: only the
+leading `CREATE` (or `ALTER`) keyword is changed, the rest of the text is the server's own. A table opens as the `CREATE TABLE`
+script of the explorer's `c`. A column goes to its table. A CTE, derived table or temp table made by the query has no
+definition, and **linked servers' objects are not supported** (the message says so). A name the loaded schema does not
+know (a trigger, a synonym, something created since) is looked up on the server. In the object explorer `m` does
+the same for the selected view, procedure or function.
+
+**Peek** (Alt+F12, Alt+P) is the same lookup in a read-only, coloured box over the editor: arrows and PgUp/PgDn scroll, Enter
+opens the text in a buffer as F12 would, Esc closes it.
+
+**Expand `*`** (Alt+X; Alt+8 is not used because Alt+1 to Alt+9 switch buffers) replaces a `*` or `alias.*` in a select list with the columns, one
+per line under the first, as the formatter lays out a select list. Columns are written `alias.Column` when there is more than one source or the
+star was written with an alias, and in brackets where the name needs them (spaces, keywords). It does not touch `COUNT(*)` or `2 * 3`. When the columns are
+those of another database or a linked server and have not been read, the status bar says "Loading columns…" and the star is replaced when they arrive,
+provided the text and the cursor have not moved meanwhile. The whole change is one undo step.
+
+**Hover** (Alt+K, and `K` in Vim's Normal mode) opens a small box under the cursor: for a column its type, nullability, identity, computed
+expression and default, and its table; for a table or view its schema, row count (from the catalog's statistics) and column count; for a procedure or function its
+parameters with types, defaults and `OUTPUT`, and the return type. Any key closes it (Esc does only that).
+
+**Signature help** appears by itself while you type a call: after `EXEC dbo.proc ` (also `EXECUTE`) and inside `dbo.fn(`. The routine's parameters are shown in a
+box above the line with the one being typed in bold underline (a comma moves on; `@name =` picks that parameter), and it closes on `)`,
+a new line or Esc (for that call only). The completion list takes precedence: while it is open the help is hidden and it comes back when the list closes.
+It follows the [autocomplete](#autocomplete) setting, needs the schema to be read, and works in Insert mode with Vim keys on. Built-in functions have no signature help.
+The catalog keeps parameter defaults only for CLR routines, so for a T-SQL routine the text of its definition is read once, in the background, and parsed for them; until then the
+parameters are shown without defaults.
+
+F12 is also ConsoleForge's inspector key when the environment variable `CONSOLEFORGE_INSPECT=1` is set; with that set use Alt+G.
+
 ## Vim mode
 
 Off by default. Turn it on with `kiln --vim` (this run only), with "toggle Vim mode" in the command palette
@@ -653,6 +697,7 @@ what the current mode can do. The results grid is unchanged: Vim keys are for th
 - Operators: `d c y > <` with a motion (`d2w`, `cw`, `y$`), a text object (`ci(`, `di'`, `yap`, `vi(`: brackets span lines, so they work on a multi-line `IN (` list), doubled for lines (`dd`, `2yy`, `>>`), and on a Visual selection; `x X D C s S Y`
 - `p P` (also with a count, and over a Visual selection), `u` and Ctrl+R, `.` repeats the last change, `J`, `r`, `/` and `?` (literal, smartcase, with counts)
 - Paging: Ctrl+D / Ctrl+U (half a window), Ctrl+F / Ctrl+B and PgDn / PgUp (a window), Ctrl+E / Ctrl+Y (a line), `H M L`, `zz zt zb`
+- `gd` goes to the definition of the name under the cursor in a new buffer, `K` shows its hover box (see [Definitions, hover and signature help](#definitions-hover-and-signature-help)); Kiln's Alt+G, F12, Alt+K, Alt+X and Alt+F12 work in every mode
 - Insert mode keeps the line's indentation on Enter, `o` and `O` (four spaces per Tab, as in the plain editor)
 - Yanks and deletes also go to the system clipboard (like Neovim's `clipboard=unnamedplus`); `:set noclipboard` or "toggle Vim clipboard" in the palette turns that off, and it is remembered. A bracketed paste is typed in Insert mode
 - Not there: named registers, macros, marks, Visual block, ranges and regexes in `:` and `/`, PgUp/PgDn and Ctrl+Home/End in Insert mode
@@ -680,6 +725,7 @@ Ex commands:
 | `:stats` | Include STATISTICS IO and TIME with every run, or stop; see [Statistics IO and TIME](#statistics-io-and-time) |
 | `:activity`, `:act` | Open the activity monitor; see [Activity monitor](#activity-monitor) |
 | `:cn`, `:cp`, `:cc [N]`, `:copen` | Next / previous error of the last run, the current (or Nth) one, and show the Messages tab; see [Going to an error](#going-to-an-error) |
+| `:def [name]`, `:peek [name]` | Go to the definition of `name` (a table, view, procedure, function or trigger as you would write it in a script, `dbo.uspLogError`, `Other.dbo.t`) in a new buffer, or peek at it; without a name, of the name under the cursor |
 | `:set restore`, `:set norestore` | Session restore on or off, remembered (`restoreSession` in `settings.json`, on when missing); see [Session restore](#session-restore) |
 | `:filter <text>`, `:filter`, `:nofilter` | Filter the results grid (the syntax of `/` in the grid), open the filter line, or show all rows |
 | `:sort`, `:nosort` | Sort the grid by the cursor's column (as `s` does), or back to the server's order |
