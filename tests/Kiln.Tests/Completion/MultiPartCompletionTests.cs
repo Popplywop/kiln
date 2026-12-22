@@ -28,7 +28,7 @@ internal sealed class FakeRemote : IRemoteSchemas
 public class MultiPartCompletionTests
 {
     // The connected database, "master", has one table of its own; the others are what the fake remote answers with.
-    private static readonly SchemaSnapshot Local = new(
+    internal static readonly SchemaSnapshot Local = new(
         [new SchemaObject("dbo", "LocalTable", SchemaObjectKind.Table, [new("LocalId", "int", false)])],
         [new SchemaRoutine("dbo", "LocalProc", RoutineKind.Procedure, [])])
     {
@@ -37,7 +37,7 @@ public class MultiPartCompletionTests
         LinkedServers = ["LS1", "Link Server"],
     };
 
-    private static readonly SchemaSnapshot Adventure = TestSchema.Snapshot;
+    internal static readonly SchemaSnapshot Adventure = TestSchema.Snapshot;
 
     private static readonly IReadOnlyList<RemoteTable> RemoteTables =
     [
