@@ -42,6 +42,7 @@ public sealed class ActivityClient
                          THEN 1 ELSE 0 END AS bit)
         """;
 
+    // A session that never finished a request has 1900-01-01 as its last end, which DATEDIFF(SECOND) overflows on, so its idle time is 0.
     // One row per session. The request is the session's first (MARS can have several). A blocked request names its
     // blocker itself; the waiting tasks fill in for a parallel query whose workers wait while the request does not. A
     // negative blocking id is a code (-2 orphaned transaction, -4 latch with an unknown owner), not a session, and a
@@ -60,7 +61,8 @@ public sealed class ActivityClient
                CAST(COALESCE(r.cpu_time, s.cpu_time) AS bigint),
                CAST(COALESCE(r.logical_reads, s.logical_reads) AS bigint),
                CASE WHEN r.session_id IS NOT NULL THEN CAST(r.total_elapsed_time AS bigint)
-                    ELSE CAST(DATEDIFF(SECOND, s.last_request_end_time, GETDATE()) AS bigint) * 1000 END,
+                    WHEN s.last_request_end_time >= '19900101' THEN CAST(DATEDIFF(SECOND, s.last_request_end_time, GETDATE()) AS bigint) * 1000
+                    ELSE 0 END,
                s.open_transaction_count,
                r.wait_resource,
                CASE WHEN r.sql_handle IS NOT NULL THEN

@@ -15,9 +15,16 @@ internal static partial class KilnKeys
     /// <summary>Bring up the Stats tab; reachable from the palette only.</summary>
     public static readonly KeyBinding ShowStats = new("", "show statistics");
 
+    /// <summary>
+    /// The activity monitor: sessions, what blocks them, kill. Alt+T: SSMS's Activity Monitor is Ctrl+Alt+A, which a terminal
+    /// does not deliver as one chord.
+    /// </summary>
+    public static readonly KeyBinding Activity = new("alt+t", "activity monitor…", KeyPattern.WithAlt(ConsoleKey.T));
+
     private static void DiagnosticsBindings(KeyMap map, KeyContext c)
     {
         map.On(ToggleStatistics(c.Statistics), () => new ToggleStatisticsMsg());
+        map.On(Activity, () => new ActivityMsg());
         map.On(ShowStats with { Enabled = c.HasStats }, () => new ShowStatsMsg());
     }
 }

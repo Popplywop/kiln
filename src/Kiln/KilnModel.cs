@@ -206,6 +206,8 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
                 subs.Add((RunSubscription.Key(run.Id), RunSubscription.Create(session, run.Script, run.StartLine, run.Id, run.Handle, new QueryRunOptions(Plan: run.Plan, CommandTimeoutSeconds: run.TimeoutSeconds, MaxRows: run.MaxRows, Statistics: run.Statistics))));
         }
         if (subs.Count > 0) subs.Add(("kiln/clock", Sub.Interval(ClockInterval, now => new ClockMsg(now))));
+        // The monitor looks again by itself while it is open, and stops when it closes (the model no longer asks for it).
+        if (Overlay is Activity.ActivityOverlay) subs.Add(("kiln/activity", Sub.Interval(ActivityInterval, now => new ActivityTickMsg(now))));
         return subs;
     }
 

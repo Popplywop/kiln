@@ -60,6 +60,7 @@ internal sealed partial record KilnModel
         if (UpdateWorkflow(msg) is { } workflow) return workflow;
         if (UpdateLimits(msg) is { } limits) return limits;
         if (UpdateSnippets(msg) is { } snippets) return snippets;
+        if (UpdateDiagnostics(msg) is { } diagnostics) return diagnostics;
 
         if (Find is { } find && Focus == Pane.Editor && msg is KeyMsg or PasteMsg && FindInput(find, msg) is { } handled)
             return handled;
@@ -90,10 +91,6 @@ internal sealed partial record KilnModel
                 return EstimatedPlan(statement: true);
             case ToggleActualPlanMsg:
                 return ToggleActualPlan();
-            case ToggleStatisticsMsg:
-                return ToggleStatistics();
-            case ShowStatsMsg:
-                return ShowStats();
             case ShowPlanMsg:
                 return ShowPlan();
             case CopyPlanXmlMsg:

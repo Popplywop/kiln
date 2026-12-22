@@ -39,6 +39,7 @@ internal static class OverlayView
         PickerOverlay p => Dialog(m, p.Title, new CommandPalette(p.State), 60, p.State.Selection.ViewportHeight + 3),
         ExportPathOverlay e => ExportView.Render(m, e),
         CellViewerOverlay v => CellViewerView.Render(m, v),
+        Activity.ActivityOverlay a => ActivityView.Render(m, a),
         ConnectPasswordOverlay pw => Dialog(m,
             "Password",
             new Container(Axis.Vertical,
