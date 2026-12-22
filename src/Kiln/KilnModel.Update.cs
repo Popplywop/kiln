@@ -51,7 +51,9 @@ internal sealed partial record KilnModel
 
     private Step UpdateMain(IMsg msg)
     {
-        if (Overlay is not null && msg is KeyMsg or PasteMsg) return UpdateOverlay(msg);
+        if (Overlay is not null && msg is KeyMsg or PasteMsg) return UpdateExtraOverlay(msg) ?? UpdateOverlay(msg);
+
+        if (UpdateExtras(msg) is { } extra) return extra;
 
         if (Find is { } find && Focus == Pane.Editor && msg is KeyMsg or PasteMsg && FindInput(find, msg) is { } handled)
             return handled;
@@ -114,13 +116,13 @@ internal sealed partial record KilnModel
             case RunFailedMsg f when Run?.Id == f.RunId:
                 return OnRunFailed(f.Error);
             case RunFinishedMsg done when Run?.Id == done.RunId:
-                return this with
+                return WithHistory(done, this with
                 {
                     Run = null,
                     Editor = Editor with { RunLines = null },
                     Info = Info is null ? null : Info with { Database = done.Database },
                     Explorer = Explorer.WithCurrent(done.Database),
-                };
+                });
 
             case FormatMsg:
                 return Format(selection: true);
@@ -341,9 +343,7 @@ internal sealed partial record KilnModel
             return (this.Say("Copied details"), Cmd.SetClipboard(Plans.PlanDetails.Title(node) + "\n" + text));
         }
         if (Results.CurrentSet is not { } set || set.Rows.Count == 0) return this;
-        var row = set.Rows[set.Grid.SelectedIndex];
-        var line = string.Join('\t', row.Select((v, i) => CellFormatter.Format(v, set.Columns[i])));
-        return (this.Say("Copied row " + (set.Grid.SelectedIndex + 1)), Cmd.SetClipboard(line));
+        return CopyFromGrid(GridPart.Row);
     }
 
     // ── Running ──────────────────────────────────────────────────────────────

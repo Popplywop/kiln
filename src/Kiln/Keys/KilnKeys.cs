@@ -59,7 +59,7 @@ internal readonly record struct KeyContext(
 /// keymap) cannot disagree. <see cref="For"/> returns the map for the current state; keys it does not
 /// handle fall through to the focused pane's own editing (typing, arrows, paging).
 /// </summary>
-internal static class KilnKeys
+internal static partial class KilnKeys
 {
     /// <summary>Run the selection, or the whole script.</summary>
     public static readonly KeyBinding Run = new("F5", "run script or selection", KeyPattern.Of(ConsoleKey.F5), KeyPattern.WithCtrl(ConsoleKey.E));
@@ -387,6 +387,8 @@ internal static class KilnKeys
             .On(ToggleVimClipboard, () => new ToggleVimClipboardMsg())
             .On(Palette, () => new OpenPaletteMsg())
             .On(Quit, () => new QuitRequestedMsg());
+
+        ExtraBindings(map, c);
 
         // Alt+1 to Alt+9: the buffer at that position. Unlisted, like the other families of keys.
         for (var i = 0; i < 9; i++)

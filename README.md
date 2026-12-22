@@ -70,6 +70,10 @@ is used when no option names a server.
 | `[` `]`, Alt+Left/Right | Previous / next result set |
 | Arrows, PgUp/PgDn, Home/End | In the grid: move the cell cursor (scrolls sideways too) |
 | Ctrl+C | In the grid: copy the row, tab separated |
+| Alt+H | Query history: every run is recorded; a filterable list, newest first, with a preview; Enter opens the run in a new buffer, Tab inserts it at the cursor; see [Query history](#query-history) |
+| Alt+E | Export the result set (CSV, TSV, JSON or INSERT statements) to the clipboard or a file; see [Exporting and copying results](#exporting-and-copying-results) |
+| Ctrl+U | Switch the buffer's database from a list (also `:use <db>`; with Vim keys on, or on the Plan tab, it is palette-only); see [Switching database](#switching-database) |
+| `y`, `Y`, `c`, `C` | In the grid: copy the cell, the row with headers, the column, the column with its header |
 | Ctrl+P, F1 | Command palette: every command with its key |
 | Ctrl+Q | Quit (one question listing every buffer with unsaved changes: save all, discard all, cancel) |
 
@@ -100,6 +104,51 @@ then) in the database the buffer it was made from is in, and closes it with the 
   opens the definition in a new buffer, since it is something to read and change rather than to append to a
   query (an empty unused buffer is used as it is). `u` changes the database of that buffer's connection only.
 - Vim keys and the clipboard setting are the same in every buffer. Vim's registers belong to the buffer.
+
+## Query history
+
+Every run (F5, F8, `:run`) is appended to `~/.config/kiln/history.jsonl`, next to `settings.json`: one JSON
+object per line with the time, server, database (the one the run started in), the text, duration, rows and
+whether it succeeded, failed or was cancelled. No passwords or connection strings are stored. The file keeps the
+last 2000 runs and trims itself when written, text over 64 KiB is cut, a line damaged by a crash is skipped, and
+the file is private to you (mode 0600). `"history": false` in `settings.json` switches it off.
+
+Alt+H (or "query history..." in the palette) lists the runs newest first, loaded in the background. Type to
+filter, Up/Down to move, Enter opens the run in a new buffer, Tab inserts it at the cursor of the current one,
+Esc closes. The preview under the list shows the whole text.
+
+## Exporting and copying results
+
+Alt+E (or the palette) exports the result set in front. Pick a format, then a destination: the clipboard, or a
+file whose path is asked for (default `results.<ext>` in the working directory).
+
+| Format | Details |
+|---|---|
+| CSV | RFC 4180: CRLF line ends, fields quoted when they hold a comma, quote or line break, NULL is an empty field |
+| TSV | Tab separated, quoted the way spreadsheets read it |
+| JSON | An array of objects with typed values: numbers and booleans as such, dates in ISO 8601, binary as `0x...`, NULL as `null`, repeated column names suffixed |
+| INSERT | `INSERT INTO [dbo].[Results] (...) VALUES` in batches of 1000 rows, `N'...'` strings, `0x...` binary; rename the table afterwards |
+
+Files are written UTF-8 without a byte order mark, streamed row by row into a temporary file and then moved, so
+a failure leaves nothing half written. An existing file is never overwritten silently: Kiln asks. The clipboard
+takes at most 256 KiB of text; a larger set says so and points to a file.
+
+In the grid: `y` copies the cell, `Y` the row with the column headers, `c` the column, `C` the column with its
+header, Ctrl+C the row; all tab separated. "grid: copy all rows with headers (TSV)" in the palette copies the set.
+There is no multi-row selection yet.
+
+## Switching database
+
+Ctrl+U (or "switch database..." in the palette, or `:use <db>` in Vim's command line; `[Name]` works) lists the
+databases on the server, the current one first and marked, with system, offline and no-access databases noted.
+Type to filter, Enter switches the buffer's connection (as `USE` does, for that buffer only); a failure is shown.
+
+## Mouse
+
+On by default (`"mouse": false` in `settings.json` turns it off): a click puts the editor cursor there, picks the
+grid cell, a result tab (Results, Messages, Plan) or a buffer tab, and focuses the pane; the wheel scrolls the
+editor, moves the grid's row cursor three rows, and scrolls the explorer. Dragging and hover are not reported, so
+there is no drag selection. With mouse reporting on, many terminals select text with Shift held.
 
 ## Object explorer
 

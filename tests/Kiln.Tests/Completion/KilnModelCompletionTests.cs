@@ -429,7 +429,9 @@ public class KilnModelCompletionTests
         Assert.Same(TestSchema.Snapshot, done.CurrentSchema);
 
         // A plain query does not.
-        var plain = WithRun(Send(Send(Connected(), new WindowResizeMsg(80, 24)), new SchemaLoadedMsg("srv", "master", TestSchema.Snapshot, 1)), 8);
+        // History off: its write is a command of its own, and this is about the schema read.
+        var noHistory = Connected() with { StoredSettings = Connected().StoredSettings with { History = false } };
+        var plain = WithRun(Send(Send(noHistory, new WindowResizeMsg(80, 24)), new SchemaLoadedMsg("srv", "master", TestSchema.Snapshot, 1)), 8);
         Assert.Null(Step(plain, new RunFinishedMsg(8, "master")).Cmd);
     }
 

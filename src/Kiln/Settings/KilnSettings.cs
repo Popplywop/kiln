@@ -27,6 +27,19 @@ internal sealed record KilnSettings
     /// </summary>
     public bool Autocomplete { get; init; } = true;
 
+    /// <summary>
+    /// Whether every run is appended to the history file. On when the file does not say, as a shell's history
+    /// is; <c>"history": false</c> stops Kiln writing scripts to disk.
+    /// </summary>
+    public bool History { get; init; } = true;
+
+    /// <summary>
+    /// Whether the terminal reports the mouse to Kiln (click to place the cursor or pick a cell, tab or buffer; wheel to
+    /// scroll). On when the file does not say. While it is on, the terminal's own text selection needs Shift held
+    /// (Option on macOS); <c>"mouse": false</c> gives that back.
+    /// </summary>
+    public bool Mouse { get; init; } = true;
+
     /// <summary>The object explorer's visibility and width.</summary>
     public ExplorerSettings Explorer { get; init; } = new();
 

@@ -99,12 +99,7 @@ internal static class KilnView
         var box = new BorderBox($" {e.DisplayName}{(e.IsDirty ? " ●" : "")} ", body, Theming.Border(focused)) { Height = SizeConstraint.Fixed(rows) };
         if (m.Buffers.Count < 2) return box;
 
-        var database = m.Info?.Database is { Length: > 0 } db ? $" {db} " : "";
-        var paneWidth = m.Width - (m.ExplorerShown ? m.ExplorerWidth : 0);
-        // Between the corners, a border cell each side; the database keeps a cell of its own and gives way when tabs need the room.
-        var room = paneWidth - 4;
-        if (database.Length > 0 && room - database.Length - 1 < Math.Min(room, 24)) database = "";
-        var budget = room - (database.Length > 0 ? database.Length + 1 : 0);
+        var (budget, database) = BufferStrip.Budget(m);
         return box with { Title = "", StyledTitle = BufferStrip.Build(m.Tabs, budget), TitleRight = database };
     }
 
@@ -159,8 +154,6 @@ internal static class KilnView
     private static IWidget ResultsPane(KilnModel m, int rows)
     {
         var r = m.Results;
-        var results = r.Sets.Count > 0 ? $"Results ({r.Sets.Count})" : "Results";
-        var messages = r.ErrorCount > 0 ? $"Messages ({r.ErrorCount} error{(r.ErrorCount == 1 ? "" : "s")})" : "Messages";
         var focused = m.Focus == Pane.Results && m.Overlay is null;
         var hasPlan = r.Plan.HasPlan;
         var onPlan = r.Tab == ResultsTab.Plan && hasPlan;
@@ -170,7 +163,7 @@ internal static class KilnView
         var boxed = m.Layout.Boxed;
         var tabs = new Tabs
         {
-            Labels = hasPlan ? [results, messages, "Plan"] : [results, messages],
+            Labels = ResultTabs.Labels(r),
             ActiveIndex = onPlan ? 2 : r.Tab == ResultsTab.Messages ? 1 : 0,
             Body = onPlan ? PlanView.Body(r.Plan, focused, paneWidth, m.Layout.ResultsRows - m.Layout.Chrome - PaneLayout.TabBarRows) : r.Tab == ResultsTab.Messages ? MessagesBody(r) : GridBody(r, focused, boxed),
             Height = boxed ? SizeConstraint.Flex(1) : SizeConstraint.Fixed(rows),

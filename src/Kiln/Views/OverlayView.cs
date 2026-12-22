@@ -31,6 +31,9 @@ internal static class OverlayView
             62, 5, dim: true),
         BuffersOverlay b => Buffers(m, b),
         OpenFileOverlay o => OpenFile(o, m),
+        HistoryOverlay h => HistoryView.Render(m, h),
+        PickerOverlay p => Dialog(m, p.Title, new CommandPalette(p.State), 60, p.State.Selection.ViewportHeight + 3),
+        ExportPathOverlay e => ExportView.Render(m, e),
         SaveProfileOverlay p => Dialog(m,
             "Save connection",
             new Container(Axis.Vertical,
@@ -57,7 +60,7 @@ internal static class OverlayView
     /// A dialog in the same rounded box as the panes, in the focus colour: it has the keys while it is open.
     /// It keeps a column of margin on each side of a narrow window, and does not grow past what it asked for.
     /// </summary>
-    private static IWidget Dialog(KilnModel m, string title, IWidget body, int width, int height, bool dim = false) =>
+    internal static IWidget Dialog(KilnModel m, string title, IWidget body, int width, int height, bool dim = false) =>
         new Modal($" {title} ", body, Math.Min(width, Math.Max(20, m.Width - 2)), Math.Min(height, Math.Max(3, m.Height - 2)), style: Theming.Border(true))
         {
             // The questions about what would be lost dim the screen behind them, so what they are about is the one
