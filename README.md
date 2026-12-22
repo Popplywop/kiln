@@ -12,6 +12,7 @@ A terminal IDE for SQL Server and T-SQL, built on
 - Connect from the command line, a saved connection or `KILN_CONNECTION`; a SQL login's password is asked for
 - Optional Vim editing in the editor (`--vim`, or "toggle Vim mode" in the palette), see [Vim mode](#vim-mode)
 - Find and replace in the editor, with whole-word and case options
+- Autocomplete from the connected database: tables, views, columns (aliases resolved), procedures, functions and keywords; see [Autocomplete](#autocomplete)
 - Format the document or the selection through Microsoft's T-SQL parser, comments kept, in one undo step: see [Formatting](#formatting)
 - Several buffers, like SSMS query tabs: each has its own file, undo history, results and connection, so a long query in one does not hold up another; see [Buffers](#buffers)
 - A T-SQL editor with syntax highlighting and parse errors marked in the gutter, open (with path completion), new and save files
@@ -58,6 +59,7 @@ is used when no option names a server.
 | Esc | Close the find bar, leaving the editor on the current match |
 | Ctrl+Z | Undo in the editor (a run of typing is one step, up to 100 steps; undoing back to the saved text clears the `[+]` marker) |
 | Ctrl+Y, Ctrl+Shift+Z | Redo (Ctrl+Shift+Z needs a terminal with the Kitty keyboard protocol) |
+| Ctrl+Space, Alt+/ | Open the completion list at the cursor (see [Autocomplete](#autocomplete)); while it is open Up/Down/PgUp/PgDn choose, Enter or Tab accept, Esc closes it. Terminals that send Ctrl+Space as NUL work too; Alt+/ is for terminals, input methods and multiplexers that swallow Ctrl+Space |
 | F6 | Cycle explorer (when shown), editor, results (Tab also leaves the results and the explorer for the editor; in the editor Tab indents) |
 | Ctrl+B, F2 | Show or hide the object explorer (with Vim keys on, Ctrl+B is Vim's page-up in Normal and Visual mode: use F2 there); see [Object explorer](#object-explorer) |
 | F9 | Maximize the focused pane, or restore the split |
@@ -233,6 +235,47 @@ for 3000 lines); if you type meanwhile, the answer is dropped rather than applie
 Anything else about the layout is the generator's, deliberately: a long list of knobs means formatting that depends on
 who configured it.
 
+## Autocomplete
+
+A list of candidates hangs under the word being typed, built from the database the buffer is connected to.
+It opens by itself after a `.` and once a word is two characters long, and on demand with Ctrl+Space (Alt+/ where
+a terminal, input method or multiplexer swallows Ctrl+Space; terminals that send it as NUL work as well).
+
+| Key | Does |
+|---|---|
+| Up / Down, PgUp / PgDn | Choose (Up and Down wrap round) |
+| Enter, Tab | Accept: the word is replaced in one undo step |
+| Esc | Close the list. Moving the cursor off the word closes it too; typing narrows it |
+
+What is offered depends on where the cursor is:
+
+- After `FROM`, `JOIN`, `INTO`, `UPDATE`, `MERGE`, `TRUNCATE TABLE` and the like: schemas, tables and views. A table is inserted as `Schema.Name`; accepting a schema inserts `Schema.` and reopens the list
+- After `alias.`, `table.` or `schema.table.`: that table's columns. Aliases are resolved (`FROM Sales.SalesOrderHeader AS soh` and `FROM Sales.SalesOrderHeader soh` alike), as are CTEs, derived tables and `#temp` tables and `@table` variables created earlier in the script. `schema.` lists that schema's objects
+- In `SELECT`, `WHERE`, `ON`, `GROUP BY`, `ORDER BY` and `HAVING`: the columns of the tables in scope (a name found in two of them is inserted with its alias), the aliases, functions and keywords
+- After `EXEC`: procedures; after the name, its parameters
+- After `INSERT INTO t (`: the columns of `t`. After `AS`, `CAST(x AS`, a column name in `CREATE TABLE`: data types
+- Anywhere else: keywords, with a few statement snippets (`SELECT * FROM`, `INSERT INTO`) at the start of a statement
+
+Nothing is offered inside comments or string literals. Matching ignores case and ranks an exact match first,
+then a prefix, then the start of a word (`soh` finds `SalesOrderHeader`, `order_id` finds `OrderID`), then anything
+containing it. Names that need them are bracketed (`[Order Details]`); keywords follow `format.keywordCase`
+(see [Formatting](#formatting)). Each row shows a marker (`k` keyword, `s` schema, `t` table, `v` view,
+`c` column, `f` function, `p` procedure, `a` alias), the name, and the type or owner dimmed.
+
+The names come from one read of the catalog per server and database, made in the background when a buffer connects
+or changes database; until it arrives only keywords are offered. The result is cached for the session and shared by
+the buffers on that database. It is read again after a script that runs `CREATE`, `ALTER` or `DROP`, and whenever
+you choose "Refresh IntelliSense cache" in the palette. Only names you can see are listed (the server's own
+metadata visibility rules apply). If the read fails the error is shown once and the list stays keyword-only until
+you refresh.
+
+Turn the automatic opening off with `"autocomplete": false` in `~/.config/kiln/settings.json` or "toggle
+autocomplete" in the palette; Ctrl+Space still works, and loads the names the first time it is used.
+
+With [Vim mode](#vim-mode) on, the list works in Insert mode only and **the first Esc closes the list**; a second
+leaves Insert mode. It never opens in Normal or Visual mode. The find bar, the palette and dialogs close it and
+take the keys while they are open.
+
 ## Vim mode
 
 Off by default. Turn it on with `kiln --vim` (this run only), with "toggle Vim mode" in the command palette
@@ -296,7 +339,6 @@ overlap Vim's:
 ## Planned
 
 - An object explorer that scripts tables, views and procedures
-- Completion from the schema
 
 ## Building
 

@@ -1,0 +1,112 @@
+using System.Collections.Frozen;
+
+namespace Kiln.Data.Completion;
+
+/// <summary>Whether a <see cref="SchemaObject"/> is a table or a view.</summary>
+public enum SchemaObjectKind
+{
+    /// <summary>A user table.</summary>
+    Table,
+
+    /// <summary>A view (a catalog view of <c>sys</c> too).</summary>
+    View,
+}
+
+/// <summary>A column as completion shows it.</summary>
+/// <param name="Name">The column's name.</param>
+/// <param name="Type">The type as <c>CREATE TABLE</c> writes it, such as <c>nvarchar(50)</c>.</param>
+/// <param name="Nullable">Whether it allows NULL.</param>
+public sealed record SchemaColumn(string Name, string Type, bool Nullable);
+
+/// <summary>A table or view with its columns in order.</summary>
+/// <param name="Schema">The schema's name.</param>
+/// <param name="Name">The object's name.</param>
+/// <param name="Kind">Table or view.</param>
+/// <param name="Columns">The columns, in <c>column_id</c> order.</param>
+public sealed record SchemaObject(string Schema, string Name, SchemaObjectKind Kind, IReadOnlyList<SchemaColumn> Columns);
+
+/// <summary>What a routine is.</summary>
+public enum RoutineKind
+{
+    /// <summary>A stored procedure.</summary>
+    Procedure,
+
+    /// <summary>A scalar function.</summary>
+    ScalarFunction,
+
+    /// <summary>A function returning a table (inline or multi-statement).</summary>
+    TableFunction,
+}
+
+/// <summary>A parameter of a routine.</summary>
+/// <param name="Name">The name with its <c>@</c>.</param>
+/// <param name="Type">The type as <c>CREATE PROCEDURE</c> writes it.</param>
+/// <param name="Output">Whether it is an OUTPUT parameter.</param>
+public sealed record SchemaParameter(string Name, string Type, bool Output);
+
+/// <summary>A stored procedure or function.</summary>
+/// <param name="Schema">The schema's name.</param>
+/// <param name="Name">The routine's name.</param>
+/// <param name="Kind">Procedure, scalar function or table function.</param>
+/// <param name="Parameters">Its parameters in order.</param>
+public sealed record SchemaRoutine(string Schema, string Name, RoutineKind Kind, IReadOnlyList<SchemaParameter> Parameters);
+
+/// <summary>
+/// What completion knows about one database: its tables, views, columns, routines and schemas, read once
+/// from the catalog (see <c>CatalogClient.LoadSchemaAsync</c>) and then searched in memory. Immutable.
+/// Name lookups ignore case, as a default SQL Server collation does.
+/// </summary>
+public sealed class SchemaSnapshot
+{
+    /// <summary>A database with nothing in it, which completes keywords only.</summary>
+    public static SchemaSnapshot Empty { get; } = new([], []);
+
+    private readonly FrozenDictionary<string, SchemaObject[]> _objectsByName;
+    private readonly FrozenDictionary<string, SchemaRoutine[]> _routinesByName;
+
+    /// <summary>A snapshot of <paramref name="objects"/> and <paramref name="routines"/>.</summary>
+    public SchemaSnapshot(IEnumerable<SchemaObject> objects, IEnumerable<SchemaRoutine> routines)
+    {
+        Objects = [.. objects];
+        Routines = [.. routines];
+        Schemas = [.. Objects.Select(o => o.Schema).Concat(Routines.Select(r => r.Schema)).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)];
+        _objectsByName = Objects.GroupBy(o => o.Name, StringComparer.OrdinalIgnoreCase).ToFrozenDictionary(g => g.Key, g => g.ToArray(), StringComparer.OrdinalIgnoreCase);
+        _routinesByName = Routines.GroupBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToFrozenDictionary(g => g.Key, g => g.ToArray(), StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Every table and view.</summary>
+    public IReadOnlyList<SchemaObject> Objects { get; }
+
+    /// <summary>Every procedure and function.</summary>
+    public IReadOnlyList<SchemaRoutine> Routines { get; }
+
+    /// <summary>The schemas that hold something, by name.</summary>
+    public IReadOnlyList<string> Schemas { get; }
+
+    /// <summary>The schema a bare name is looked for in first.</summary>
+    public const string DefaultSchema = "dbo";
+
+    /// <summary>
+    /// The table or view called <paramref name="name"/>. With no schema, <c>dbo</c> wins and otherwise the
+    /// first by schema name does, which is how an ambiguous name is best guessed.
+    /// </summary>
+    public SchemaObject? FindObject(string? schema, string name)
+    {
+        if (!_objectsByName.TryGetValue(name, out var candidates)) return null;
+        if (schema is not null) return candidates.FirstOrDefault(o => string.Equals(o.Schema, schema, StringComparison.OrdinalIgnoreCase));
+        return candidates.FirstOrDefault(o => string.Equals(o.Schema, DefaultSchema, StringComparison.OrdinalIgnoreCase))
+            ?? candidates.OrderBy(o => o.Schema, StringComparer.OrdinalIgnoreCase).First();
+    }
+
+    /// <summary>The procedure or function called <paramref name="name"/>, found as <see cref="FindObject"/> finds an object.</summary>
+    public SchemaRoutine? FindRoutine(string? schema, string name)
+    {
+        if (!_routinesByName.TryGetValue(name, out var candidates)) return null;
+        if (schema is not null) return candidates.FirstOrDefault(r => string.Equals(r.Schema, schema, StringComparison.OrdinalIgnoreCase));
+        return candidates.FirstOrDefault(r => string.Equals(r.Schema, DefaultSchema, StringComparison.OrdinalIgnoreCase))
+            ?? candidates.OrderBy(r => r.Schema, StringComparer.OrdinalIgnoreCase).First();
+    }
+
+    /// <summary>Whether a schema called <paramref name="name"/> holds anything.</summary>
+    public bool HasSchema(string name) => Schemas.Contains(name, StringComparer.OrdinalIgnoreCase);
+}

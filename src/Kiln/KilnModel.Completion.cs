@@ -1,0 +1,225 @@
+using System.Collections.Immutable;
+using System.Text.RegularExpressions;
+
+using ConsoleForge.Core;
+
+using Kiln.Completion;
+using Kiln.Data.Completion;
+using Kiln.Keys;
+
+namespace Kiln;
+
+// Completion of T-SQL while typing. Three pieces of state, none of them in the editor: the window's cache of
+// schemas (one per server and database, read by a command), the list that is open, and the setting. The
+// engine itself (Kiln.Data.Completion) is pure and cheap enough to run inside Update on each keystroke, so
+// the list is computed here and there is no message for "the completions arrived".
+internal sealed partial record KilnModel
+{
+    // A script that changes what the catalog holds: the cached schema is read again once it has run.
+    private static readonly Regex Ddl = new(@"\b(create|alter|drop|sp_rename)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+    /// <summary>The schemas read so far, by <see cref="SchemaKey"/>. One per server and database, shared by every buffer.</summary>
+    public ImmutableDictionary<string, SchemaEntry> Schemas { get; init; } = ImmutableDictionary<string, SchemaEntry>.Empty;
+
+    /// <summary>The completion list last opened; see <see cref="ActiveCompletion"/> for whether it still is.</summary>
+    public CompletionState? Completion { get; init; }
+
+    /// <summary>The key of a schema in <see cref="Schemas"/>.</summary>
+    internal static string SchemaKey(string server, string database) => server + "\n" + database;
+
+    // Where the active buffer's session is, or will be: what its completions are read from.
+    private string? CompletionKey => Info is { } info ? SchemaKey(info.Server, Session?.Database ?? info.Database) : null;
+
+    /// <summary>The schema the active buffer completes from, or null while it has not been read.</summary>
+    internal Data.Completion.SchemaSnapshot? CurrentSchema => CompletionKey is { } key && Schemas.TryGetValue(key, out var entry) ? entry.Snapshot : null;
+
+    /// <summary>
+    /// The completion list, when it is showing: it was made for this buffer, text and cursor, and the editor has
+    /// the keys (and, with Vim, is in Insert mode). Anything else means it is closed.
+    /// </summary>
+    internal CompletionState? ActiveCompletion =>
+        Completion is { } c && Screen == Screen.Main && c.BufferId == ActiveId && c.Version == Editor.Version
+            && c.Row == Editor.Text.CursorRow && c.CursorCol == Editor.Text.CursorCol
+            && Focus == Pane.Editor && Overlay is null && Find is null
+            && (Editor.Vim is null || Editor.Vim.Mode == VimMode.Insert)
+            ? c : null;
+
+    // ── Reading the schema ───────────────────────────────────────────────────
+
+    // After every message: ask for the schema of the database the active buffer is in when nobody has yet (it
+    // is what makes a change of database, a new buffer or a first connection read its schema without each of
+    // them having to say so), and mark one stale when a script that has just finished may have changed it.
+    private Step WithSchemaLoad(Step step, string? changedKey)
+    {
+        var (m, cmd) = step;
+        var model = (KilnModel)m;
+        // A list that is no longer showing is closed for good, so closing a dialog does not bring it back.
+        if (model.Completion is not null && model.ActiveCompletion is null) model = model with { Completion = null };
+        if (changedKey is not null && model.Schemas.TryGetValue(changedKey, out var old))
+            model = model with { Schemas = model.Schemas.SetItem(changedKey, old with { Stale = true }) };
+        var (next, load) = model.SchemaRequested(force: false, announce: false);
+        return ReferenceEquals(next, m) && load is null ? step : (next, Cmd.Batch(cmd, load));
+    }
+
+    private (KilnModel Model, ICmd? Cmd) SchemaRequested(bool force, bool announce)
+    {
+        if (Screen != Screen.Main || Catalog is not { } catalog || Info is not { } info || CompletionKey is not { } key) return (this, null);
+        Schemas.TryGetValue(key, out var entry);
+        if (entry is { Loading: true }) return (this, null);
+        if (!force)
+        {
+            // A failed read is not retried by itself; with the setting off nothing is read until someone asks.
+            if (entry is { Error: not null, Stale: false }) return (this, null);
+            if (entry is not null && !entry.Stale) return (this, null);
+            if (entry is null && !StoredSettings.Autocomplete) return (this, null);
+        }
+        var loading = (entry ?? new SchemaEntry(null)) with { Loading = true, Stale = false, Error = null, Announce = announce || entry is { Announce: true } };
+        return (this with { Schemas = Schemas.SetItem(key, loading) }, CompletionCommands.LoadSchema(catalog, info.Server, Session?.Database ?? info.Database, ActiveId));
+    }
+
+    // The key of the schema a finished run may have changed, or null.
+    private string? SchemaTouchedBy(IMsg msg)
+    {
+        if (msg is not RunFinishedMsg done) return null;
+        var i = IndexOfRun(done.RunId);
+        if (i < 0) return null;
+        var buffer = AllBuffers[i];
+        if (buffer.Run?.Script is not { } script || buffer.Info?.Server is not { } server || !Ddl.IsMatch(script)) return null;
+        return SchemaKey(server, done.Database);
+    }
+
+    private Step OnSchemaLoaded(SchemaLoadedMsg m)
+    {
+        var key = SchemaKey(m.Server, m.Database);
+        var announce = Schemas.TryGetValue(key, out var entry) && entry.Announce;
+        var model = this with { Schemas = Schemas.SetItem(key, new SchemaEntry(m.Snapshot)) };
+        if (announce && m.BufferId == ActiveId) model = model.Say("IntelliSense cache refreshed");
+        // An open list was made without it, or from the old one.
+        if (model.ActiveCompletion is { } open && model.CompletionKey == key) model = model.Recomputed(open);
+        return model;
+    }
+
+    private Step OnSchemaLoadFailed(SchemaLoadFailedMsg m)
+    {
+        var key = SchemaKey(m.Server, m.Database);
+        var entry = (Schemas.TryGetValue(key, out var old) ? old : new SchemaEntry(null)) with { Loading = false, Error = m.Error, Stale = false };
+        var model = this with { Schemas = Schemas.SetItem(key, entry) };
+        // Only the buffer that asked is told: the others never saw the attempt.
+        return m.BufferId == ActiveId ? model.Say($"IntelliSense: could not read the schema of {m.Database}: {m.Error}", error: true) : model;
+    }
+
+    private Step RefreshSchema()
+    {
+        if (Catalog is null || Info is null) return Say("Not connected.", error: true);
+        var (model, cmd) = SchemaRequested(force: true, announce: true);
+        return (model.Say("Reading the schema of " + (Session?.Database ?? Info.Database) + "…"), cmd);
+    }
+
+    private Step ToggleAutocomplete()
+    {
+        var on = !StoredSettings.Autocomplete;
+        var settings = StoredSettings with { Autocomplete = on };
+        var next = (this with { StoredSettings = settings, Completion = on ? Completion : null }).Say(on ? "Autocomplete on" : "Autocomplete off");
+        // Turning it on is also the moment to read the schema it needs.
+        var (model, load) = on ? next.SchemaRequested(force: false, announce: false) : (next, null);
+        return (model, Cmd.Batch(load, Commands.SaveSettings(SettingsPath, settings)));
+    }
+
+    // ── Opening, filtering, picking ──────────────────────────────────────────
+
+    /// <summary>What completion offers at the cursor, as a list ready to show, or null when there is nothing.</summary>
+    internal CompletionState? CompletionAtCursor()
+    {
+        var text = Editor.FullText;
+        var offset = Editor.CursorOffset;
+        var result = SqlCompleter.Complete(text, offset, CurrentSchema, new CompletionOptions { KeywordCase = StoredSettings.Format.KeywordCase });
+        if (!result.HasItems) return null;
+        var row = Editor.Text.CursorRow;
+        var col = Editor.Text.CursorCol;
+        var start = col - (offset - result.Start);
+        return new CompletionState(ActiveId, Editor.Version, row, start, start + (result.End - result.Start), col, result.Prefix, result.Items,
+            new ListState(result.Items.Count, 0, 0, Math.Min(result.Items.Count, CompletionState.Rows)));
+    }
+
+    // Ctrl+Space: the list at the cursor whatever the setting, or a word to say why not.
+    private Step Complete()
+    {
+        if (Focus != Pane.Editor) return this;
+        // With the setting off the schema has not been read; asking for the list is the reason to.
+        var known = CompletionKey is { } key && Schemas.ContainsKey(key);
+        var (model, load) = known ? (this, null) : SchemaRequested(force: true, announce: false);
+        var list = model.CompletionAtCursor();
+        if (list is null) return (model.Say("No completions here."), load);
+        var shown = model with { Completion = list };
+        return (load is not null ? shown.Say("Reading the schema; keywords only until it arrives…") : shown, load);
+    }
+
+    private KilnModel Recomputed(CompletionState open)
+    {
+        var list = CompletionAtCursor();
+        return list is null || list.StartCol != open.StartCol ? this with { Completion = null } : this with { Completion = list };
+    }
+
+    // A key the open list takes for itself: moving the pick, taking it, closing. Anything else is the editor's.
+    private Step? CompletionInput(KeyMsg key)
+    {
+        if (ActiveCompletion is not { } open || key.Ctrl || key.Alt) return null;
+        switch (key.Key)
+        {
+            case ConsoleKey.Escape when !key.Shift:
+                return this with { Completion = null };
+            case ConsoleKey.Enter or ConsoleKey.Tab when !key.Shift:
+                return AcceptCompletion(open);
+            case ConsoleKey.UpArrow or ConsoleKey.DownArrow when !key.Shift:
+                {
+                    // Wraps, as most completion lists do.
+                    var last = open.Items.Count - 1;
+                    var to = key.Key == ConsoleKey.UpArrow
+                        ? (open.Pick.SelectedIndex == 0 ? last : open.Pick.SelectedIndex - 1)
+                        : (open.Pick.SelectedIndex == last ? 0 : open.Pick.SelectedIndex + 1);
+                    return this with { Completion = open with { Pick = open.Pick.MoveTo(to) } };
+                }
+            case ConsoleKey.PageUp or ConsoleKey.PageDown when !key.Shift:
+                return this with { Completion = open with { Pick = open.Pick.HandleKey(key) } };
+        }
+        return null;
+    }
+
+    // The span goes in as one Insert, so Ctrl+Z gives back the word as it was typed.
+    private Step AcceptCompletion(CompletionState open)
+    {
+        var item = open.Picked;
+        var text = Editor.Text with { SelectionAnchor = (open.Row, open.StartCol), CursorRow = open.Row, CursorCol = open.EndCol };
+        var (edited, cmd) = EditedWith(Editor.With(text.Insert(item.InsertText), out var changed), changed);
+        var model = edited with { Completion = null };
+        // A schema or a qualified name ends in its dot: what comes after it is the next thing to pick.
+        if (item.InsertText.EndsWith('.') && model.CompletionAtCursor() is { } next) model = model with { Completion = next };
+        return (model, cmd);
+    }
+
+    // After a key that edited the text: keep the list in step with what was typed, or open one.
+    private Step TypedKey(KeyMsg key, int versionBefore, bool wasOpen, int startBefore, VimMode? vimBefore, Step step)
+    {
+        var (m, cmd) = step;
+        var model = (KilnModel)m;
+        if (model.Editor.Version == versionBefore || model.Focus != Pane.Editor || model.Overlay is not null) return step;
+        if (model.Editor.Vim is not null && (vimBefore != VimMode.Insert || model.Editor.Vim.Mode != VimMode.Insert)) return step;
+
+        var typed = key.Character is { } c && !key.Ctrl && !key.Alt && !char.IsControl(c) ? c : (char?)null;
+        var wordChar = typed is { } w && (char.IsLetterOrDigit(w) || w is '_' or '@' or '#' or '$');
+        // A list that is not open opens for a dot or a letter, and only when the setting lets it.
+        if (!wasOpen && (!model.StoredSettings.Autocomplete || !(typed == '.' || wordChar))) return step;
+
+        var list = model.CompletionAtCursor();
+        if (list is null) return (model with { Completion = null }, cmd);
+        var line = model.Editor.Text.Lines[list.Row];
+        var afterDot = list.StartCol > 0 && line[list.StartCol - 1] == '.';
+        var bracketed = list.StartCol < line.Length && line[list.StartCol] == '[';
+
+        bool show;
+        if (typed == '.') show = true;
+        else if (wasOpen) show = list.StartCol == startBefore && (list.Prefix.Length > 0 || afterDot || bracketed);
+        else show = list.Prefix.Length >= 2;
+        return (model with { Completion = show ? list : null }, cmd);
+    }
+}

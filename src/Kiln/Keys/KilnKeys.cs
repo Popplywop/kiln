@@ -35,11 +35,12 @@ internal enum Pane
 /// <param name="OnPlan">The Plan tab is in front of the results pane.</param>
 /// <param name="MissingIndex">The statement the Plan tab's cursor is in has a missing index suggestion.</param>
 /// <param name="ActualPlan">Runs include their actual plan.</param>
+/// <param name="Completing">The completion list is open, so Up, Down, Enter, Tab and Esc are its.</param>
 internal readonly record struct KeyContext(
     Pane Focus, bool Running, bool HasSelection, bool HasRows, bool CanUndo = false, bool CanRedo = false,
     bool Finding = false, bool Replacing = false, VimMode? Vim = null, bool VimBusy = false,
     bool ExplorerShown = false, Explorer.ExplorerKind? Node = null, bool ExplorerFiltering = false,
-    bool HasPlan = false, bool OnPlan = false, bool MissingIndex = false, bool ActualPlan = false)
+    bool HasPlan = false, bool OnPlan = false, bool MissingIndex = false, bool ActualPlan = false, bool Completing = false)
 {
     /// <summary>The editor has the keyboard and Vim reads its keys.</summary>
     public bool VimEditing => Vim is not null && Focus == Pane.Editor && !Finding;
@@ -187,6 +188,25 @@ internal static class KilnKeys
     // Shown in the help bar only: the bar reads these keys itself.
     private static readonly KeyBinding EnterNext = new("enter", "next");
     private static readonly KeyBinding ShiftEnterPrevious = new("shift+enter", "previous");
+
+    /// <summary>
+    /// Open the completion list. A terminal sends Ctrl+Space as NUL (Ctrl+@), which the input decoder reports as
+    /// Ctrl+2, or as Ctrl+Space itself under the Kitty keyboard protocol; both are bound. Some desktops and input
+    /// methods take Ctrl+Space for themselves (switching input source), so Alt+/ does the same.
+    /// </summary>
+    public static readonly KeyBinding Complete = new("ctrl+space/alt+/", "complete",
+        KeyPattern.WithCtrl(ConsoleKey.Spacebar), KeyPattern.WithCtrl(ConsoleKey.D2), KeyPattern.WithAlt(ConsoleKey.Divide));
+
+    /// <summary>Read the schema of the buffer's database again; reachable from the palette only.</summary>
+    public static readonly KeyBinding RefreshSchema = new("", "Refresh IntelliSense cache");
+
+    /// <summary>The completion list opening by itself on or off; reachable from the palette only.</summary>
+    public static readonly KeyBinding ToggleAutocomplete = new("", "toggle autocomplete");
+
+    // Shown in the help bar while the list is open: it reads these keys itself.
+    private static readonly KeyBinding PickHelp = new("↑/↓", "choose");
+    private static readonly KeyBinding AcceptHelp = new("enter/tab", "accept");
+    private static readonly KeyBinding CloseListHelp = new("esc", "close list");
 
     /// <summary>Save the connection in use as a profile; reachable from the palette only.</summary>
     public static readonly KeyBinding SaveConnection = new("", "save connection as profile");
@@ -359,6 +379,10 @@ internal static class KilnKeys
             .On(ReplaceAll with { Enabled = c.Finding && c.Replacing }, () => new ReplaceAllMsg())
             .On(ReplaceOne with { Enabled = c.Finding && c.Replacing }, () => new ReplaceOneMsg())
             .On(CloseFind with { Enabled = c.Finding }, () => new CloseFindMsg())
+            // Insert mode only with Vim: elsewhere in Vim these keys are not typing.
+            .On(Complete with { Enabled = c.Focus == Pane.Editor && !c.Finding && (c.Vim is null || c.Vim == VimMode.Insert) }, () => new CompleteMsg())
+            .On(RefreshSchema, () => new RefreshSchemaMsg())
+            .On(ToggleAutocomplete, () => new ToggleAutocompleteMsg())
             .On(ToggleVim, () => new ToggleVimMsg())
             .On(ToggleVimClipboard, () => new ToggleVimClipboardMsg())
             .On(Palette, () => new OpenPaletteMsg())
@@ -395,6 +419,7 @@ internal static class KilnKeys
                 CloseFind with { HelpDescription = "close" },
             ];
         }
+        if (c.Completing && !results) return [PickHelp, AcceptHelp, CloseListHelp];
         if (c.VimEditing) return VimHelp(c);
         if (c.Focus == Pane.Explorer) return ExplorerHelp(c);
         return
