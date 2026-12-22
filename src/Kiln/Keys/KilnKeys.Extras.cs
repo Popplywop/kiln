@@ -14,8 +14,28 @@ internal static partial class KilnKeys
     /// <summary>Export the result set in view as CSV, TSV, JSON or INSERT statements, to the clipboard or a file. Alt+E: Ctrl+E is run.</summary>
     public static readonly KeyBinding Export = new("alt+e", "export results…", KeyPattern.WithAlt(ConsoleKey.E));
 
+    // The grid's copy keys are bare letters, so they exist as keys only while the grid has the keyboard; from
+    // anywhere else (and in the palette) they are the same commands without one.
+    private static readonly KeyBinding CopyCell = new("y", "grid: copy cell", KeyPattern.OfChar('y'));
+    private static readonly KeyBinding CopyRowWithHeaders = new("Y", "grid: copy row with headers", KeyPattern.OfChar('Y'));
+    private static readonly KeyBinding CopyColumn = new("c", "grid: copy column", KeyPattern.OfChar('c'));
+    private static readonly KeyBinding CopyColumnWithHeader = new("C", "grid: copy column with header", KeyPattern.OfChar('C'));
+
+    private static readonly KeyBinding CopyAll = new("", "grid: copy all rows with headers (TSV)");
+
+    private static KeyBinding InGrid(KeyBinding b, KeyContext c)
+    {
+        var keys = c.Focus == Pane.Results;
+        return b with { Enabled = c.HasRows && !c.OnPlan, Patterns = keys ? b.Patterns : [], HelpKey = keys ? b.HelpKey : "" };
+    }
+
     private static void ExtraBindings(KeyMap map, KeyContext c)
     {
+        map.On(InGrid(CopyCell, c), () => new CopyCellMsg());
+        map.On(InGrid(CopyRowWithHeaders, c), () => new CopyRowMsg(true));
+        map.On(InGrid(CopyColumn, c), () => new CopyColumnMsg(false));
+        map.On(InGrid(CopyColumnWithHeader, c), () => new CopyColumnMsg(true));
+        map.On(CopyAll with { Enabled = c.HasRows && !c.OnPlan }, () => new ExportChosenMsg(Data.Export.ExportFormat.Tsv, ToFile: false));
         map.On(History, () => new HistoryMsg());
         map.On(Export with { Enabled = c.HasRows && !c.OnPlan }, () => new ExportMsg());
     }

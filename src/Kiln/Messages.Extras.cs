@@ -25,3 +25,14 @@ internal sealed record ExportExistsMsg(string Path) : IMsg;
 
 /// <summary>The export could not be written.</summary>
 internal sealed record ExportFailedMsg(string Error) : IMsg;
+
+// ── Copying from the grid ────────────────────────────────────────────────────
+
+/// <summary>Copy the grid's current cell.</summary>
+internal sealed record CopyCellMsg : IMsg;
+
+/// <summary>Copy the grid's current row, with the column names above it when <paramref name="WithHeaders"/>.</summary>
+internal sealed record CopyRowMsg(bool WithHeaders) : IMsg;
+
+/// <summary>Copy the grid's current column, with its name first when <paramref name="WithHeader"/>.</summary>
+internal sealed record CopyColumnMsg(bool WithHeader) : IMsg;

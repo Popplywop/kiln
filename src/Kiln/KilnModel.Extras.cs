@@ -19,6 +19,12 @@ internal sealed partial record KilnModel
                 return OnHistoryLoaded(loaded);
             case HistoryWriteFailedMsg failed:
                 return Say("Could not write history: " + failed.Error, error: true);
+            case CopyCellMsg:
+                return CopyFromGrid(GridPart.Cell);
+            case CopyRowMsg row:
+                return CopyFromGrid(row.WithHeaders ? GridPart.RowWithHeaders : GridPart.Row);
+            case CopyColumnMsg column:
+                return CopyFromGrid(column.WithHeader ? GridPart.ColumnWithHeader : GridPart.Column);
             case ExportMsg:
                 return OpenExport();
             case ExportChosenMsg chosen:
