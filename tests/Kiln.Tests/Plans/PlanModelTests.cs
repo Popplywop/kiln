@@ -301,6 +301,39 @@ public class PlanModelTests
     }
 
     [Fact]
+    public async Task SavedPlansGoNextToTheScriptAndNeverOverwriteAnEarlierOne()
+    {
+        var dir = Directory.CreateTempSubdirectory("kiln-plans-").FullName;
+        try
+        {
+            var xml = PlanFixtures.Xml("scan");
+            var first = Assert.IsType<PlanSavedMsg>(await Commands.SavePlan(dir, "report", xml, 3)());
+            var second = Assert.IsType<PlanSavedMsg>(await Commands.SavePlan(dir, "report", xml, 3)());
+
+            Assert.Equal(Path.Combine(dir, "report.sqlplan"), first.Path);
+            Assert.Equal(Path.Combine(dir, "report-2.sqlplan"), second.Path);
+            Assert.Equal(3, first.BufferId);
+            Assert.Equal(xml, await File.ReadAllTextAsync(first.Path, TestContext.Current.CancellationToken));
+            Assert.True(ShowPlanParser.TryParse(await File.ReadAllTextAsync(second.Path, TestContext.Current.CancellationToken), out _));
+
+            var failed = Assert.IsType<PlanSaveFailedMsg>(await Commands.SavePlan(Path.Combine(dir, "missing", "deeper"), "x", xml)());
+            Assert.NotEmpty(failed.Error);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ThePlanOfAFileBufferIsSavedBesideTheFile()
+    {
+        var m = WithEstimatedPlan(from: InMain() with { Editor = EditorState.Open("/tmp/some/dir/report.sql", "select 1") });
+        var (_, cmd) = m.Update(new SavePlanMsg());
+        Assert.NotNull(cmd);
+    }
+
+    [Fact]
     public void PlanEntriesAreOnlyEnabledWhenThereIsAPlan()
     {
         bool Enabled(KilnModel m, string description) => KilnKeys.For(m.KeyContext).Bindings.Any(b => b.HelpDescription == description);
