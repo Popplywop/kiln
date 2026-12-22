@@ -20,6 +20,8 @@ internal sealed partial record KilnModel
 
     private Step Route(IMsg msg)
     {
+        if (Retargeted(msg) is { } elsewhere) return elsewhere;
+
         switch (msg)
         {
             case WindowResizeMsg r:
@@ -37,7 +39,7 @@ internal sealed partial record KilnModel
             // Colouring starts at launch, while the connect screen is still up, so the file is
             // already highlighted when the editor appears.
             case HighlightDueMsg:
-                return (this, Highlighting.Run(Editor.FullText, Editor.Version));
+                return (this, Highlighting.Run(Editor.FullText, Editor.Version, ActiveId));
             case HighlightedMsg h:
                 return this with { Editor = Editor.WithHighlight(h.Version, h.Lines) };
             case DiagnosticsMsg d when d.Version == Editor.Version:
@@ -73,8 +75,12 @@ internal sealed partial record KilnModel
                 return Cancel();
             case RunStartedMsg s when Run?.Id == s.RunId:
                 return this with { Run = Run with { Started = s.At, Now = s.At } };
-            case ClockMsg c when Run is not null:
-                return this with { Run = Run with { Now = c.Now } };
+            case ClockMsg c:
+                return Ticked(c.Now);
+            case BufferConnectedMsg ok:
+                return OnBufferConnected(ok);
+            case BufferConnectFailedMsg bad:
+                return OnBufferConnectFailed(bad);
             case QueryEventMsg e when Run?.Id == e.RunId:
                 return OnQueryEvent(e.Event);
             case RunFailedMsg f when Run?.Id == f.RunId:
@@ -171,7 +177,7 @@ internal sealed partial record KilnModel
             case OpenPaletteMsg:
                 return this with { Overlay = new PaletteOverlay(CommandPaletteState.From(KilnKeys.For(KeyContext))) };
             case QuitRequestedMsg:
-                return Editor.IsDirty ? this with { Overlay = new ConfirmUnsavedOverlay(new QuitAction()) } : Perform(new QuitAction());
+                return QuitRequested();
             case OpenFileMsg:
                 return OpenPrompt();
             case SaveConnectionMsg:
@@ -186,8 +192,16 @@ internal sealed partial record KilnModel
                 return SetVimClipboard(!Editor.VimClipboard);
             case ProfilesSaveFailedMsg bad:
                 return Say("Could not save connections: " + bad.Error, error: true);
-            case NewFileMsg:
-                return Editor.IsDirty ? this with { Overlay = new ConfirmUnsavedOverlay(new NewFileAction()) } : Perform(new NewFileAction());
+            case NewBufferMsg:
+                return NewBuffer(notice: "New buffer");
+            case CloseBufferMsg:
+                return CloseRequested();
+            case MoveBufferMsg m:
+                return MoveBuffer(m.Delta);
+            case SwitchBufferMsg to:
+                return to.Index >= Buffers.Count ? Say($"No buffer {to.Index + 1}.") : SwitchTo(to.Index);
+            case BuffersMsg:
+                return this with { Overlay = new BuffersOverlay(new ListState(Buffers.Count, ActiveIndex, 0, Math.Min(Buffers.Count, BuffersOverlay.Rows))) };
             case DirectoryListedMsg listed:
                 return OnDirectoryListed(listed);
             case FileReadMsg read:
@@ -250,7 +264,7 @@ internal sealed partial record KilnModel
         // Colours and parse errors are recomputed once typing pauses, not per keystroke; until then
         // the editor draws the lines that changed plain. Matches are found again at once: they
         // would otherwise point at text that is no longer there.
-        ((this with { Editor = next }).Refound(), changed ? Cmd.Batch(also, Highlighting.Schedule(next.Version)) : also);
+        ((this with { Editor = next }).Refound(), changed ? Cmd.Batch(also, Highlighting.Schedule(next.Version, ActiveId)) : also);
 
     // ── Results pane ─────────────────────────────────────────────────────────
 
@@ -311,9 +325,11 @@ internal sealed partial record KilnModel
 
     private Step StartRun(string script, int startLine, int lastLine)
     {
-        if (Session is null) return Say("Not connected.", error: true);
+        if (Session is null && Opener is null) return Say("Not connected.", error: true);
         if (Run is not null) return Say("A query is already running.", error: true);
         if (string.IsNullOrWhiteSpace(script)) return Say("Nothing to run.");
+        // Every buffer after the first connects on its first run, not when it is opened.
+        if (Session is null) return ConnectThenRun(new RunRequest(script, startLine, lastLine));
         // The handle is a fresh cancellation source: allocation, not I/O. Nothing runs until the
         // subscription it keys is started by the loop.
         var run = new Running.RunState { Id = NextRunId, Handle = new Running.RunHandle(), Script = script, StartLine = startLine };
@@ -328,6 +344,7 @@ internal sealed partial record KilnModel
 
     private Step Cancel()
     {
+        if (Run is null && PendingRun is not null) return (this with { PendingRun = null }).Say("Cancelled.");
         if (Run is not { Cancelling: false } run) return this;
         return (this with { Run = run with { Cancelling = true } }, Commands.CancelRun(run.Handle));
     }
@@ -354,12 +371,38 @@ internal sealed partial record KilnModel
         };
     }
 
+    // ── Quitting ─────────────────────────────────────────────────────────────
+
+    private Step QuitRequested()
+    {
+        var dirty = AllBuffers.Where(b => b.Editor.IsDirty).Select(b => b.Id).ToList();
+        if (dirty.Count == 0) return Perform(new QuitAction());
+        // One unsaved buffer, the one in front, is asked about as a file is; more are listed in one question.
+        return this with { Overlay = new ConfirmUnsavedOverlay(new QuitAction(), dirty is [var only] && only == ActiveId ? null : dirty) };
+    }
+
+    /// <summary>
+    /// Saves the buffers with unsaved changes one after another, each switched to as its turn comes (a buffer
+    /// with no file asks for a path), then does <paramref name="then"/>. Each save's reply carries on with the next.
+    /// </summary>
+    private Step SaveAll(PendingAction? then)
+    {
+        var all = AllBuffers;
+        var i = all.FindIndex(b => b.Editor.IsDirty);
+        if (i < 0) return then is null ? (this with { Overlay = null }).Say("All buffers are saved.") : Perform(then);
+
+        var model = (this with { Overlay = null }).SwitchTo(i);
+        var next = new SaveAllAction(then);
+        if (model.Editor.Path is null) return model with { Overlay = new SaveAsOverlay(new TextInputState(), next) };
+        return (model with { AfterSave = next }, Commands.Save(model.Editor.Path, model.Editor.FileText, model.Editor.Version, model.ActiveId));
+    }
+
     // ── Files ────────────────────────────────────────────────────────────────
 
     private Step Save()
     {
         if (Editor.Path is null) return this with { Overlay = new SaveAsOverlay(new TextInputState()) };
-        return (this, Commands.Save(Editor.Path, Editor.FileText, Editor.Version));
+        return (this, Commands.Save(Editor.Path, Editor.FileText, Editor.Version, ActiveId));
     }
 
     private Step OnSaved(SavedMsg saved)
@@ -375,9 +418,11 @@ internal sealed partial record KilnModel
         switch (action)
         {
             case QuitAction:
-                return (next, Commands.Shutdown(Session, Run?.Handle));
-            case NewFileAction:
-                return next.Replaced(null, "", "New file");
+                return (next, Commands.Shutdown(next.AllBuffers));
+            case CloseBufferAction close:
+                return next.CloseBuffer(close.BufferId);
+            case SaveAllAction all:
+                return next.SaveAll(all.Then);
             case OpenFileAction open:
                 return next.Replaced(open.Path, open.Text, "Opened " + Path.GetFileName(open.Path));
         }
@@ -393,7 +438,7 @@ internal sealed partial record KilnModel
         var editor = Editor.Replaced(path, text);
         // The find bar's matches belong to the old text, so it closes.
         var next = (this with { Editor = editor, Focus = Pane.Editor, Find = null }).Relayout().Say(notice);
-        return (next, text.Length > 0 ? Cmd.Msg(new HighlightDueMsg(editor.Version)) : null);
+        return (next, text.Length > 0 ? Cmd.Msg(new HighlightDueMsg(editor.Version, ActiveId)) : null);
     }
 
     // ── Overlays ─────────────────────────────────────────────────────────────
@@ -410,14 +455,33 @@ internal sealed partial record KilnModel
                 switch (k.Character?.ToString().ToLowerInvariant())
                 {
                     case "s" or "y":
+                        // With several buffers to save each is switched to in turn, so one without a file can ask for a path.
+                        if (confirm.Dirty is not null) return SaveAll(confirm.Then);
                         if (Editor.Path is null) return this with { Overlay = new SaveAsOverlay(new TextInputState(), confirm.Then) };
-                        return (this with { Overlay = null, AfterSave = confirm.Then }, Commands.Save(Editor.Path, Editor.FileText, Editor.Version));
+                        return (this with { Overlay = null, AfterSave = confirm.Then }, Commands.Save(Editor.Path, Editor.FileText, Editor.Version, ActiveId));
                     case "d" or "n":
                         return Perform(confirm.Then);
                     case "c":
                         return this with { Overlay = null };
                 }
                 return k.Key == ConsoleKey.Escape ? this with { Overlay = null } : this;
+
+            case ConfirmRunningOverlay running when msg is KeyMsg k:
+                if (k.Character?.ToString().ToLowerInvariant() is "y" or "c") return (this with { Overlay = null }).CloseUnlessDirty();
+                return k.Key == ConsoleKey.Escape || k.Character?.ToString().ToLowerInvariant() is "n" ? this with { Overlay = null } : this;
+
+            case BuffersOverlay list when msg is KeyMsg k:
+                switch (k.Key)
+                {
+                    case ConsoleKey.Escape:
+                        return this with { Overlay = null };
+                    case ConsoleKey.Enter:
+                        return (this with { Overlay = null }).SwitchTo(list.Selection.SelectedIndex);
+                }
+                // A digit goes straight to that buffer, as Alt+digit does.
+                if (k.Character is { } digit and >= '1' and <= '9' && digit - '1' < Buffers.Count)
+                    return (this with { Overlay = null }).SwitchTo(digit - '1');
+                return this with { Overlay = list with { Selection = list.Selection.HandleKey(k) } };
 
             case SaveAsOverlay a:
                 switch (msg)
@@ -427,7 +491,7 @@ internal sealed partial record KilnModel
                     case KeyMsg { Key: ConsoleKey.Enter }:
                         var path = a.Path.Value.Trim();
                         if (path.Length == 0) return this;
-                        return (this with { Overlay = null, AfterSave = a.Then }, Commands.Save(path, Editor.FileText, Editor.Version));
+                        return (this with { Overlay = null, AfterSave = a.Then }, Commands.Save(path, Editor.FileText, Editor.Version, ActiveId));
                     case KeyMsg k:
                         return this with { Overlay = a with { Path = a.Path.HandleKey(k) } };
                     case PasteMsg p:

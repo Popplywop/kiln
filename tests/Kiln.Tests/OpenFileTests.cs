@@ -154,8 +154,15 @@ public class OpenFileTests
     private static KilnModel Reading(KilnModel m, string name = "a.sql") =>
         Send(Type(Opened(m), name), Key(ConsoleKey.Enter, '\r'));
 
+    // What `:e` asks for: the file goes into the buffer in front instead of a new one.
+    private static KilnModel ReadingInPlace(KilnModel m, string name = "a.sql")
+    {
+        m = Reading(m, name);
+        return m with { Overlay = Prompt(m) with { InPlace = true } };
+    }
+
     [Fact]
-    public void A_read_file_replaces_the_buffer_and_resets_what_belonged_to_the_old_one()
+    public void An_in_place_read_replaces_the_buffer_and_resets_what_belonged_to_the_old_one()
     {
         var m = InMain("old\ntext", "/work/old.sql");
         m = Send(Send(m, Key(ConsoleKey.A, 'x')), new SavedMsg("/work/old.sql", 1)); // typed once, then saved
@@ -168,7 +175,7 @@ public class OpenFileTests
         Assert.True(m.Editor.CanUndo);
 
         // Dirty (the "y"): ask first, then discard.
-        var asked = Send(Reading(m), new FileReadMsg("/work/a.sql", "select 1\nfrom t"));
+        var asked = Send(ReadingInPlace(m), new FileReadMsg("/work/a.sql", "select 1\nfrom t"));
         Assert.IsType<ConfirmUnsavedOverlay>(asked.Overlay);
         Assert.Equal("old\ntext", m.Editor.FullText.Replace("xy", ""));
 
@@ -191,9 +198,9 @@ public class OpenFileTests
     }
 
     [Fact]
-    public void A_clean_buffer_is_replaced_without_asking()
+    public void With_in_place_a_clean_buffer_is_replaced_without_asking()
     {
-        var m = Send(Reading(InMain("x", "/work/old.sql")), new FileReadMsg("/work/a.sql", "select 1"));
+        var m = Send(ReadingInPlace(InMain("x", "/work/old.sql")), new FileReadMsg("/work/a.sql", "select 1"));
         Assert.Null(m.Overlay);
         Assert.Equal("select 1", m.Editor.FullText);
         Assert.Equal("a.sql", m.Editor.DisplayName);
@@ -204,7 +211,7 @@ public class OpenFileTests
     {
         var m = Send(InMain("old", "/work/old.sql"), Key(ConsoleKey.A, 'x'));
         var oldVersion = m.Editor.Version;
-        m = Send(Send(Reading(m), new FileReadMsg("/work/a.sql", "new")), Key(ConsoleKey.D, 'd'));
+        m = Send(Send(ReadingInPlace(m), new FileReadMsg("/work/a.sql", "new")), Key(ConsoleKey.D, 'd'));
         m = Send(m, new HighlightedMsg(oldVersion, [new(["old"])]));
         Assert.Null(m.Editor.Highlight);
         m = Send(m, new HighlightedMsg(m.Editor.Version, [new(["new"])]));
@@ -214,7 +221,7 @@ public class OpenFileTests
     [Fact]
     public void Cancelling_the_confirmation_keeps_the_buffer()
     {
-        var m = Send(Send(Reading(Send(InMain("old", "/work/old.sql"), Key(ConsoleKey.A, 'x'))), new FileReadMsg("/work/a.sql", "new")), Key(ConsoleKey.C, 'c'));
+        var m = Send(Send(ReadingInPlace(Send(InMain("old", "/work/old.sql"), Key(ConsoleKey.A, 'x'))), new FileReadMsg("/work/a.sql", "new")), Key(ConsoleKey.C, 'c'));
         Assert.Null(m.Overlay);
         Assert.Equal("xold", m.Editor.FullText);
     }
@@ -222,7 +229,7 @@ public class OpenFileTests
     [Fact]
     public void Saving_first_writes_the_old_buffer_then_opens_the_file()
     {
-        var m = Send(Reading(Send(InMain("old", "/work/old.sql"), Key(ConsoleKey.A, 'x'))), new FileReadMsg("/work/a.sql", "new"));
+        var m = Send(ReadingInPlace(Send(InMain("old", "/work/old.sql"), Key(ConsoleKey.A, 'x'))), new FileReadMsg("/work/a.sql", "new"));
         var (saving, save) = Step(m, Key(ConsoleKey.S, 's'));
         Assert.NotNull(save);
         Assert.Equal("xold", saving.Editor.FullText); // not replaced yet
@@ -235,7 +242,7 @@ public class OpenFileTests
     [Fact]
     public void A_buffer_with_no_file_asks_for_a_path_before_opening_and_a_failed_save_opens_nothing()
     {
-        var m = Send(Reading(Send(InMain("old"), Key(ConsoleKey.A, 'x'))), new FileReadMsg("/work/a.sql", "new"));
+        var m = Send(ReadingInPlace(Send(InMain("old"), Key(ConsoleKey.A, 'x'))), new FileReadMsg("/work/a.sql", "new"));
         var ask = Send(m, Key(ConsoleKey.S, 's'));
         Assert.IsType<OpenFileAction>(Assert.IsType<SaveAsOverlay>(ask.Overlay).Then);
 
@@ -260,10 +267,10 @@ public class OpenFileTests
         Assert.Null(Prompt(Send(m, Key(ConsoleKey.Backspace, '\b'))).Error);
     }
 
-    // ── New file ─────────────────────────────────────────────────────────────
+    // ── New buffer ───────────────────────────────────────────────────────────
 
     [Fact]
-    public void New_file_empties_a_clean_buffer_and_asks_about_a_dirty_one()
+    public void New_opens_an_empty_buffer_beside_the_current_one_whether_it_is_clean_or_dirty()
     {
         var clean = Send(InMain("select 1", "/work/a.sql"), Key(ConsoleKey.N, 'n', ctrl: true));
         Assert.Null(clean.Overlay);
@@ -271,12 +278,15 @@ public class OpenFileTests
         Assert.Null(clean.Editor.Path);
         Assert.False(clean.Editor.IsDirty);
         Assert.Equal("[No Name]", clean.Editor.DisplayName);
+        Assert.Equal(2, clean.Buffers.Count);
+        Assert.Equal("select 1", clean.Buffers[0].Editor.FullText);
 
+        // A dirty buffer needs no question: it stays open, unsaved, in its own tab.
         var dirty = Send(Send(InMain("select 1", "/work/a.sql"), Key(ConsoleKey.A, 'x')), Key(ConsoleKey.N, 'n', ctrl: true));
-        Assert.IsType<NewFileAction>(Assert.IsType<ConfirmUnsavedOverlay>(dirty.Overlay).Then);
-        Assert.Equal("xselect 1", dirty.Editor.FullText);
-        Assert.Equal("", Send(dirty, Key(ConsoleKey.D, 'd')).Editor.FullText);
-        Assert.Equal("xselect 1", Send(dirty, Key(ConsoleKey.C, 'c')).Editor.FullText);
+        Assert.Null(dirty.Overlay);
+        Assert.Equal("", dirty.Editor.FullText);
+        Assert.True(dirty.AllBuffers[0].Editor.IsDirty);
+        Assert.Equal("xselect 1", dirty.AllBuffers[0].Editor.FullText);
     }
 
     [Fact]
@@ -284,6 +294,6 @@ public class OpenFileTests
     {
         var entries = Assert.IsType<PaletteOverlay>(Send(InMain(), new OpenPaletteMsg()).Overlay).State.Entries;
         Assert.Contains(entries, e => e.Key == "ctrl+o" && e.Description == "open file");
-        Assert.Contains(entries, e => e.Key == "ctrl+n" && e.Description == "new file");
+        Assert.Contains(entries, e => e.Key == "ctrl+n/ctrl+t" && e.Description == "new buffer");
     }
 }

@@ -503,17 +503,40 @@ public class KilnModelExplorerTests
     }
 
     [Fact]
-    public void AViewScriptAfterOtherTextStartsItsOwnBatchButATableOrAnEmptyBufferDoesNot()
+    public void AScriptGoesToANewBufferWhenTheEditorHasText()
     {
         var after = WithTable(text: "select 1;", kind: "view");
         var view = after.Explorer.Selected!;
-        Assert.Equal("select 1;\n\nGO\nCREATE VIEW v AS SELECT 1", Send(after, new ScriptReadyMsg(view, "CREATE VIEW v AS SELECT 1")).Editor.FullText.TrimEnd('\n'));
+        var done = Send(after, new ScriptReadyMsg(view, "CREATE VIEW v AS SELECT 1"));
 
-        var empty = WithTable(kind: "view");
-        Assert.Equal("CREATE VIEW v AS SELECT 1", Send(empty, new ScriptReadyMsg(empty.Explorer.Selected!, "CREATE VIEW v AS SELECT 1")).Editor.FullText.TrimEnd('\n'));
+        // The query being written is left alone; the definition has a tab of its own, so it needs no GO.
+        Assert.Equal(2, done.Buffers.Count);
+        Assert.Equal(1, done.ActiveIndex);
+        Assert.Equal("CREATE VIEW v AS SELECT 1", done.Editor.FullText.TrimEnd((char)10));
+        Assert.Null(done.Editor.Path);
+        Assert.Equal("select 1;", done.AllBuffers[0].Editor.FullText);
+        Assert.Equal(Pane.Editor, done.Focus);
+        Assert.Contains("Scripted", done.Notice);
+    }
 
-        var table = WithTable(text: "select 1;");
-        Assert.DoesNotContain("GO", Send(table, new ScriptReadyMsg(table.Explorer.Selected!, "CREATE TABLE t (a int);")).Editor.FullText);
+    [Fact]
+    public void AScriptGoesInPlaceOfAnEmptyUntouchedBuffer()
+    {
+        var empty = WithTable(kind: "view") with { Editor = new Kiln.Editor.EditorState() };
+        var done = Send(empty, new ScriptReadyMsg(empty.Explorer.Selected!, "CREATE VIEW v AS SELECT 1"));
+        Assert.Single(done.Buffers);
+        Assert.Equal("CREATE VIEW v AS SELECT 1", done.Editor.FullText.TrimEnd('\n'));
+    }
+
+    [Fact]
+    public void SelectGoesToTheBufferInFrontAndTheOthersAreLeftAlone()
+    {
+        var m = WithTable(text: "select 1;");
+        m = Send(m, new NewBufferMsg());
+        m = Send(m, new SwitchBufferMsg(0));
+        m = Send(m, new ExplorerSelectMsg(false));
+        Assert.Contains("[Order]", m.Editor.FullText);
+        Assert.Equal("", m.AllBuffers[1].Editor.FullText);
     }
 
     [Fact]

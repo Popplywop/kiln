@@ -104,11 +104,29 @@ internal sealed partial record KilnModel
     private Step OnFileRead(FileReadMsg read)
     {
         if (Overlay is not OpenFileOverlay { Reading: { } reading } o || reading != read.Path) return this;
-        var open = new OpenFileAction(read.Path, read.Text);
-        // Reading before asking means a path that does not exist never interrupts with a question.
-        return Editor.IsDirty && !o.Discard
-            ? this with { Overlay = new ConfirmUnsavedOverlay(open) }
-            : Perform(open);
+        var name = Path.GetFileName(read.Path);
+
+        // A file that is open already is switched to, not opened twice. `:e` of the file in front is the
+        // exception: it reloads it, as Vim's does.
+        var existing = IndexOfPath(read.Path);
+        if (existing >= 0 && !(o.InPlace && existing == ActiveIndex))
+        {
+            var shown = (this with { Overlay = null }).SwitchTo(existing);
+            return shown.Say(existing == ActiveIndex ? name + " is already open" : "Switched to " + name);
+        }
+
+        // `:e` puts the file in the buffer in front, as in Vim, and so does opening one into a buffer that
+        // has never been used: a fresh start would otherwise leave an empty tab behind.
+        if (o.InPlace || Capture().IsUntouched)
+        {
+            var open = new OpenFileAction(read.Path, read.Text);
+            // Reading before asking means a path that does not exist never interrupts with a question.
+            return Editor.IsDirty && !o.Discard
+                ? this with { Overlay = new ConfirmUnsavedOverlay(open) }
+                : Perform(open);
+        }
+
+        return (this with { Overlay = null }).NewBuffer(read.Path, read.Text, "Opened " + name);
     }
 
     private Step OnFileReadFailed(FileReadFailedMsg failed)

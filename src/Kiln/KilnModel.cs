@@ -24,7 +24,9 @@ internal enum Screen
 /// The whole application state. Immutable; <c>Update</c> is the only place it changes. I/O (connecting,
 /// saving, running queries) happens in the commands and the run subscription it asks for, and
 /// comes back as messages. The live <see cref="SqlSession"/> and the run's <see cref="RunHandle"/> are
-/// held by reference, as handles to the outside world rather than state.
+/// held by reference, as handles to the outside world rather than state. Several script buffers can be
+/// open; <see cref="Editor"/>, <see cref="Results"/>, <see cref="Run"/>, <see cref="Session"/> and the like are
+/// the active buffer's (see <see cref="Buffers"/>).
 /// </summary>
 internal sealed partial record KilnModel : Model, IHasSubscriptions
 {
@@ -121,7 +123,7 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
     /// <summary>What decides which keys are active.</summary>
     public KeyContext KeyContext => new(
         Focus,
-        Run is not null,
+        Run is not null || PendingRun is not null,
         Editor.Text.HasSelection,
         Results.CurrentSet is { Rows.Count: > 0 },
         Editor.CanUndo,
@@ -167,14 +169,19 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         Editor.FullText.Length > 0 ? Cmd.Msg(new HighlightDueMsg(Editor.Version)) : null);
 
     /// <summary>A query's stream, and a clock for its elapsed time, for as long as the model holds a run.</summary>
-    public IReadOnlyList<(string Key, ISub Sub)> Subscriptions() =>
-        Run is { } run && Session is { } session
-            ?
-            [
-                (RunSubscription.Key(run.Id), RunSubscription.Create(session, run.Script, run.StartLine, run.Id, run.Handle)),
-                ("kiln/clock", Sub.Interval(ClockInterval, now => new ClockMsg(now))),
-            ]
-            : [];
+    public IReadOnlyList<(string Key, ISub Sub)> Subscriptions()
+    {
+        // Every buffer's run keeps streaming into it while another buffer is in front: the key is the
+        // run's id, which is unique across buffers.
+        var subs = new List<(string Key, ISub Sub)>();
+        foreach (var buffer in AllBuffers)
+        {
+            if (buffer.Run is { } run && buffer.Session is { } session)
+                subs.Add((RunSubscription.Key(run.Id), RunSubscription.Create(session, run.Script, run.StartLine, run.Id, run.Handle)));
+        }
+        if (subs.Count > 0) subs.Add(("kiln/clock", Sub.Interval(ClockInterval, now => new ClockMsg(now))));
+        return subs;
+    }
 
     private ConnectionTarget PasswordApplied(ConnectionTarget target) =>
         target.NeedsPassword ? target.WithPassword(Connect.Password.Value) : target;

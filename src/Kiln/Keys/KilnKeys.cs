@@ -80,8 +80,26 @@ internal static class KilnKeys
     /// <summary>Open a file.</summary>
     public static readonly KeyBinding OpenFile = new("ctrl+o", "open file", KeyPattern.WithCtrl(ConsoleKey.O));
 
-    /// <summary>Start an empty buffer.</summary>
-    public static readonly KeyBinding NewFile = new("ctrl+n", "new file", KeyPattern.WithCtrl(ConsoleKey.N));
+    /// <summary>Open a new, empty buffer. Ctrl+T is the same, as in a browser.</summary>
+    public static readonly KeyBinding NewBuffer = new("ctrl+n/ctrl+t", "new buffer", KeyPattern.WithCtrl(ConsoleKey.N), KeyPattern.WithCtrl(ConsoleKey.T));
+
+    /// <summary>
+    /// Close the buffer. Ctrl+W is a browser's key for it; Vim's own Ctrl+W (the window prefix) has nothing to do
+    /// here, since Kiln has no splits.
+    /// </summary>
+    public static readonly KeyBinding CloseBuffer = new("ctrl+w", "close buffer", KeyPattern.WithCtrl(ConsoleKey.W));
+
+    /// <summary>
+    /// The next buffer. Ctrl+PageDown arrives in every terminal that sends modified keys; Ctrl+Tab only in one
+    /// speaking the Kitty keyboard protocol (or xterm's modifyOtherKeys), so it is a bonus, not the way.
+    /// </summary>
+    public static readonly KeyBinding NextBuffer = new("ctrl+pgdn", "next buffer", KeyPattern.WithCtrl(ConsoleKey.PageDown), new KeyPattern(ConsoleKey.Tab, Shift: false, Alt: false, Ctrl: true));
+
+    /// <summary>The previous buffer; Ctrl+Shift+Tab has the same caveat as Ctrl+Tab.</summary>
+    public static readonly KeyBinding PreviousBuffer = new("ctrl+pgup", "previous buffer", KeyPattern.WithCtrl(ConsoleKey.PageUp), new KeyPattern(ConsoleKey.Tab, Shift: true, Alt: false, Ctrl: true));
+
+    /// <summary>The list of buffers. Alt+1 to Alt+9 go straight to one; they are not listed, since nine entries would fill the palette.</summary>
+    public static readonly KeyBinding Buffers = new("alt+b", "buffers…", KeyPattern.WithAlt(ConsoleKey.B));
 
     /// <summary>
     /// Format the selection, or the whole script when nothing is selected. Shift+Alt+F is VS Code's key and
@@ -246,7 +264,11 @@ internal static class KilnKeys
             .On(Save, () => new SaveMsg())
             .On(SaveConnection, () => new SaveConnectionMsg())
             .On(OpenFile, () => new OpenFileMsg())
-            .On(NewFile, () => new NewFileMsg())
+            .On(NewBuffer, () => new NewBufferMsg())
+            .On(CloseBuffer, () => new CloseBufferMsg())
+            .On(NextBuffer, () => new MoveBufferMsg(1))
+            .On(PreviousBuffer, () => new MoveBufferMsg(-1))
+            .On(Buffers, () => new BuffersMsg())
             .On(SwitchFocus, () => new SwitchFocusMsg())
             .On(c.VimPaging ? ToggleExplorer with { Patterns = [KeyPattern.Of(ConsoleKey.F2)], HelpKey = "F2" } : ToggleExplorer, () => new ToggleExplorerMsg())
             .On(NarrowExplorer with { Enabled = c.Focus == Pane.Explorer }, () => new ResizeExplorerMsg(-ExplorerResizeStep))
@@ -287,6 +309,13 @@ internal static class KilnKeys
             .On(ToggleVimClipboard, () => new ToggleVimClipboardMsg())
             .On(Palette, () => new OpenPaletteMsg())
             .On(Quit, () => new QuitRequestedMsg());
+
+        // Alt+1 to Alt+9: the buffer at that position. Unlisted, like the other families of keys.
+        for (var i = 0; i < 9; i++)
+        {
+            var index = i;
+            map.On(new KeyPattern(ConsoleKey.D1 + i, Shift: false, Alt: true, Ctrl: false), () => new SwitchBufferMsg(index));
+        }
 
         // Unlisted: in the grid Tab is the way back to the editor; in the editor it indents.
         if (c.Focus is Pane.Results or Pane.Explorer)

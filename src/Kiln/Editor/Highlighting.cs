@@ -20,13 +20,14 @@ internal static class Highlighting
 
     /// <summary>
     /// A debounced request to re-highlight. Keyed, so every keystroke supersedes the last and one
-    /// message arrives after typing pauses.
+    /// message arrives after typing pauses. Keyed per buffer: typing in one must not swallow the
+    /// pending colouring of another.
     /// </summary>
-    public static ICmd Schedule(int version) =>
-        Cmd.Debounce("kiln/highlight", Delay, _ => new HighlightDueMsg(version));
+    public static ICmd Schedule(int version, int bufferId = 0) =>
+        Cmd.Debounce("kiln/highlight/" + bufferId, Delay, _ => new HighlightDueMsg(version, bufferId));
 
     /// <summary>Tokenizes and parses <paramref name="text"/> on the thread pool; two replies, so colours do not wait for the parser.</summary>
-    public static ICmd? Run(string text, int version) => Cmd.Batch(
-        Cmd.Run(ct => Task.Run(() => (IMsg)new HighlightedMsg(version, Compute(text)), ct)),
-        Cmd.Run(ct => Task.Run(() => (IMsg)new DiagnosticsMsg(version, ScriptAnalyzer.GetErrors(text)), ct)));
+    public static ICmd? Run(string text, int version, int bufferId = 0) => Cmd.Batch(
+        Cmd.Run(ct => Task.Run(() => (IMsg)new HighlightedMsg(version, Compute(text), bufferId), ct)),
+        Cmd.Run(ct => Task.Run(() => (IMsg)new DiagnosticsMsg(version, ScriptAnalyzer.GetErrors(text), bufferId), ct)));
 }

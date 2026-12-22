@@ -13,6 +13,7 @@ A terminal IDE for SQL Server and T-SQL, built on
 - Optional Vim editing in the editor (`--vim`, or "toggle Vim mode" in the palette), see [Vim mode](#vim-mode)
 - Find and replace in the editor, with whole-word and case options
 - Format the document or the selection through Microsoft's T-SQL parser, comments kept, in one undo step: see [Formatting](#formatting)
+- Several buffers, like SSMS query tabs: each has its own file, undo history, results and connection, so a long query in one does not hold up another; see [Buffers](#buffers)
 - A T-SQL editor with syntax highlighting and parse errors marked in the gutter, open (with path completion), new and save files
 - Run the whole script or selection (F5), or the statement under the cursor (F8), with results streaming in
   while you keep working, and cancel with Esc
@@ -42,8 +43,12 @@ is used when no option names a server.
 | F8, Ctrl+Enter | Run the statement under the cursor (Ctrl+Enter needs a terminal with the Kitty keyboard protocol) |
 | Esc, Ctrl+C | Cancel the running query (Ctrl+C copies when idle) |
 | Ctrl+S | Save (asks for a path if the buffer has none) |
-| Ctrl+O | Open a file: type a path, Tab completes, Up/Down pick an entry, Enter opens (asks first if the buffer has unsaved changes; relative paths start at the current file's directory, else where Kiln was started; files over 10 MB and binary files are refused) |
-| Ctrl+N | New empty buffer (asks first if there are unsaved changes) |
+| Ctrl+O | Open a file: type a path, Tab completes, Up/Down pick an entry, Enter opens it in a new buffer (or in the current one if that is empty and never used; a file that is open already is switched to; relative paths start at the current file's directory, else where Kiln was started; files over 10 MB and binary files are refused) |
+| Ctrl+N, Ctrl+T | New empty buffer |
+| Ctrl+W | Close the buffer (asks about unsaved changes and about a running query; the last buffer becomes an empty one) |
+| Ctrl+PageDown / Ctrl+PageUp, Ctrl+Tab / Ctrl+Shift+Tab | Next / previous buffer, wrapping round (Ctrl+Tab needs a terminal with the Kitty keyboard protocol or xterm's modifyOtherKeys) |
+| Alt+1 to Alt+9 | Go to that buffer |
+| Alt+B | List the buffers (Enter or 1-9 switches) |
 | Shift+Alt+F, F4 | Format the selection (whole statements), or the script when nothing is selected; see [Formatting](#formatting). F4 is for terminals and multiplexers that swallow Alt chords. "format document" in the palette formats everything even with a selection |
 | Ctrl+F | Find in the editor (in Vim's Normal and Visual mode it pages instead; use F3 or the palette): a bar under it, matches highlighted as you type (over the syntax colours), `3 of 17`. A selection on one line seeds the query |
 | Enter, Shift+Enter, F3, Shift+F3 | Next / previous match, wrapping round (`↻` shows when it did); F3 with the bar closed reopens the last search |
@@ -61,7 +66,35 @@ is used when no option names a server.
 | Arrows, PgUp/PgDn, Home/End | In the grid: move the cell cursor (scrolls sideways too) |
 | Ctrl+C | In the grid: copy the row, tab separated |
 | Ctrl+P, F1 | Command palette: every command with its key |
-| Ctrl+Q | Quit (asks if there are unsaved changes) |
+| Ctrl+Q | Quit (one question listing every buffer with unsaved changes: save all, discard all, cancel) |
+
+## Buffers
+
+Each buffer is a script with everything that goes with it: its text and undo history, its file, its find bar,
+its results and messages, its run, and **its own connection to the server**. That is how SSMS works, and it is
+why a `WAITFOR` or a big `SELECT` in one buffer leaves the others free, and why `USE`, `SET` options, temp
+tables and open transactions stay in the buffer that made them. The first buffer uses the connection Kiln
+opened at start; each later one opens its own on its first run (the status bar says "connects on run" until
+then) in the database the buffer it was made from is in, and closes it with the buffer.
+
+- **Tabs** are drawn in the editor's top edge when more than one buffer is open: `1 a.sql ● │ 2 [No Name] ▶`,
+  the one in front as a reversed chip, `●` for unsaved changes, `▶` for a running query, the database of the
+  buffer in front at the right-hand end. With more tabs than room the strip scrolls around the active one and
+  shows how many are hidden at each end (`‹3 … 5›`). Windows too small for boxes show `buffer 2/3` in the
+  status bar instead; the status bar also says when queries run in buffers that are not in front.
+- **Running in the background**: switch away from a running buffer and its rows keep streaming into it. Esc
+  cancels the query of the buffer in front only.
+- **Opening**: Ctrl+O puts the file in a new buffer, unless the current one is empty and has never been used.
+  A file that is already open is switched to, not opened twice. `:e` is Vim's: it replaces the buffer in front.
+- **Closing**: Ctrl+W (or `:q` when more than one is open, as `:q` closes a window in Vim). A buffer with
+  unsaved changes asks; one with a running query asks first whether to cancel it. Closing the last buffer
+  leaves an empty one on the same connection.
+- **Quitting** with unsaved changes in several buffers asks once, listing them. Save all writes them one after
+  another, switching to each; one with no file asks for a path.
+- **Explorer** actions work on the buffer in front. `s` and `S` put their `SELECT` there; `c` (script CREATE)
+  opens the definition in a new buffer, since it is something to read and change rather than to append to a
+  query (an empty unused buffer is used as it is). `u` changes the database of that buffer's connection only.
+- Vim keys and the clipboard setting are the same in every buffer. Vim's registers belong to the buffer.
 
 ## Object explorer
 
@@ -181,9 +214,16 @@ Ex commands:
 | Command | Does |
 |---|---|
 | `:w`, `:w <path>` | Save (to the path given, which then becomes the buffer's file); without a file, asks for one. `!` changes nothing |
-| `:q` | Quit; asks first if there are unsaved changes. `:q!` discards them |
-| `:wq`, `:x` | Save and quit |
-| `:e <path>` | Open a file as Ctrl+O does: asks first if there are unsaved changes; `:e! <path>` discards them. `:e!` alone reloads the current file |
+| `:q` | Close the buffer when more than one is open, else quit; asks first if there are unsaved changes. `:q!` discards them |
+| `:wq`, `:x` | Save, then close the buffer (or quit, with one) |
+| `:qa`, `:qa!` | Quit from every buffer: one question listing the unsaved ones; `!` discards them |
+| `:wa`, `:wqa`, `:xa` | Save every buffer with changes (a buffer with no file asks for a path); `:wqa` and `:xa` then quit |
+| `:e <path>` | Open a file in the buffer in front, as Vim does: asks first if there are unsaved changes; `:e! <path>` discards them; `:e!` alone reloads the current file. A file open in another buffer is switched to. Ctrl+O is the way to open into a new buffer |
+| `:enew`, `:tabnew` | New empty buffer |
+| `:bn`, `:bp`, `:bf`, `:bl` | Next, previous, first, last buffer (`:bnext`, `:bprevious`, `:bNext`, `:bfirst`, `:blast`) |
+| `:b <n>`, `:b <name>`, `:b#` | Go to buffer *n* (its number in the tab strip), the one whose file name matches, or the one before. Plain `:b` says which buffer this is |
+| `:bd`, `:bd!`, `:bd <n>` | Close the buffer (`:bw` and `:bun` are the same); `!` discards changes and cancels a running query; with a number it closes that buffer if it is clean and idle |
+| `:ls`, `:buffers`, `:files` | The list of buffers |
 | `:run` | Run the script, like F5 |
 | `:fmt`, `:format`, `:Format` | Format the script, like "format document" (no range: select and press Shift+Alt+F to format part) |
 | `:set vim`, `:set novim` | Vim keys on or off, remembered |
@@ -192,7 +232,7 @@ Ex commands:
 
 Anything else says `Not an editor command: foo`.
 
-Kiln's own keys keep working in every mode: F5/F8 run, F6/F9, Ctrl+P, Ctrl+S, Ctrl+O, Ctrl+N, Ctrl+Q. Where they
+Kiln's own keys keep working in every mode: F5/F8 run, F6/F9, Ctrl+P, Ctrl+S, Ctrl+O, Ctrl+N, Ctrl+T, Ctrl+W, Ctrl+PageUp/PageDown, Alt+1 to Alt+9, Ctrl+Q. Where they
 overlap Vim's:
 
 - **Esc** leaves Insert, Visual and the `:` line, and drops half a command, before anything else. It cancels a running
@@ -211,7 +251,6 @@ overlap Vim's:
 
 ## Planned
 
-- Several buffers
 - Execution plans drawn as a tree, with the expensive operators marked
 - An object explorer that scripts tables, views and procedures
 - Completion from the schema

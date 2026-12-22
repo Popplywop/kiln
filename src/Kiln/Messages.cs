@@ -11,8 +11,8 @@ namespace Kiln;
 /// <summary>What the connect command learned about a new session, read where I/O is allowed.</summary>
 internal sealed record SessionInfo(string Server, string Database, int Spid);
 
-/// <summary>A connection attempt succeeded; <paramref name="Catalog"/> reads the server's catalog for the explorer, on connections of its own.</summary>
-internal sealed record ConnectedMsg(int Attempt, SqlSession Session, SessionInfo Info, Data.Catalog.CatalogClient? Catalog = null) : IMsg;
+/// <summary>A connection attempt succeeded; <paramref name="Catalog"/> reads the server's catalog for the explorer, on connections of its own, and <paramref name="Opener"/> opens the sessions the other buffers get.</summary>
+internal sealed record ConnectedMsg(int Attempt, SqlSession Session, SessionInfo Info, Data.Catalog.CatalogClient? Catalog = null, Connection.SessionOpener? Opener = null) : IMsg;
 
 /// <summary>A connection attempt failed; <paramref name="Error"/> is the server's or driver's message.</summary>
 internal sealed record ConnectFailedMsg(int Attempt, string Error) : IMsg;
@@ -29,13 +29,13 @@ internal sealed record SaveConnectionMsg : IMsg;
 // ── Editing and highlighting ─────────────────────────────────────────────────
 
 /// <summary>Typing paused: tokenize and parse the buffer as it was at <paramref name="Version"/>.</summary>
-internal sealed record HighlightDueMsg(int Version) : IMsg;
+internal sealed record HighlightDueMsg(int Version, int BufferId = 0) : IMsg;
 
 /// <summary>Styled lines for the buffer at <paramref name="Version"/>.</summary>
-internal sealed record HighlightedMsg(int Version, IReadOnlyList<StyledText> Lines) : IMsg;
+internal sealed record HighlightedMsg(int Version, IReadOnlyList<StyledText> Lines, int BufferId = 0) : IMsg;
 
 /// <summary>Parse errors of the buffer at <paramref name="Version"/>.</summary>
-internal sealed record DiagnosticsMsg(int Version, IReadOnlyList<ScriptError> Errors) : IMsg;
+internal sealed record DiagnosticsMsg(int Version, IReadOnlyList<ScriptError> Errors, int BufferId = 0) : IMsg;
 
 /// <summary>Format the selection when there is one, the whole buffer otherwise.</summary>
 internal sealed record FormatMsg : IMsg;
@@ -49,7 +49,7 @@ internal sealed record FormatDocumentMsg : IMsg;
 /// touched). <paramref name="Problem"/> is set instead of <paramref name="Result"/> when there was
 /// nothing to format.
 /// </summary>
-internal sealed record FormattedMsg(int Version, int Start, int End, int StartLine, int StartColumn, FormatResult? Result, string? Problem = null) : IMsg;
+internal sealed record FormattedMsg(int Version, int Start, int End, int StartLine, int StartColumn, FormatResult? Result, string? Problem = null, int BufferId = 0) : IMsg;
 
 // ── Running ──────────────────────────────────────────────────────────────────
 
@@ -83,16 +83,16 @@ internal sealed record ClockMsg(DateTimeOffset Now) : IMsg;
 internal sealed record SaveMsg : IMsg;
 
 /// <summary>The buffer as it was at <paramref name="Version"/> is on disk at <paramref name="Path"/>.</summary>
-internal sealed record SavedMsg(string Path, int Version) : IMsg;
+internal sealed record SavedMsg(string Path, int Version, int BufferId = 0) : IMsg;
 
 /// <summary>Writing failed.</summary>
-internal sealed record SaveFailedMsg(string Error) : IMsg;
+internal sealed record SaveFailedMsg(string Error, int BufferId = 0) : IMsg;
 
 /// <summary>Open the open-file prompt.</summary>
 internal sealed record OpenFileMsg : IMsg;
 
-/// <summary>Start an empty buffer.</summary>
-internal sealed record NewFileMsg : IMsg;
+/// <summary>Open a new, empty buffer and switch to it.</summary>
+internal sealed record NewBufferMsg : IMsg;
 
 /// <summary>What a directory holds, read for the open-file prompt; <paramref name="Error"/> says why it could not be listed.</summary>
 internal sealed record DirectoryListedMsg(string Directory, IReadOnlyList<Files.DirEntry> Entries, string? Error) : IMsg;
@@ -102,6 +102,31 @@ internal sealed record FileReadMsg(string Path, string Text) : IMsg;
 
 /// <summary>The file asked for cannot be opened.</summary>
 internal sealed record FileReadFailedMsg(string Path, string Error) : IMsg;
+
+// ── Buffers ──────────────────────────────────────────────────────────────────
+//
+// Replies to asynchronous work started from a buffer (highlighting, saving, formatting, switching
+// database, connecting) carry the buffer's BufferId, so one that arrives after the user has moved to
+// another buffer still lands in the right one; 0 means whichever is active. A run's messages are
+// found by their RunId, which is unique across buffers.
+
+/// <summary>Close the active buffer, asking first when it has unsaved changes or a running query.</summary>
+internal sealed record CloseBufferMsg : IMsg;
+
+/// <summary>Switch to the next buffer, wrapping round; <paramref name="Delta"/> -1 goes to the previous.</summary>
+internal sealed record MoveBufferMsg(int Delta) : IMsg;
+
+/// <summary>Switch to the buffer at <paramref name="Index"/> (0-based, in tab order).</summary>
+internal sealed record SwitchBufferMsg(int Index) : IMsg;
+
+/// <summary>Open the list of buffers.</summary>
+internal sealed record BuffersMsg : IMsg;
+
+/// <summary>Buffer <paramref name="BufferId"/>'s own session is open (opened on its first run).</summary>
+internal sealed record BufferConnectedMsg(int BufferId, SqlSession Session, SessionInfo Info) : IMsg;
+
+/// <summary>Buffer <paramref name="BufferId"/>'s session could not be opened.</summary>
+internal sealed record BufferConnectFailedMsg(int BufferId, string Error) : IMsg;
 
 // ── Find and replace ─────────────────────────────────────────────────────────
 
@@ -232,7 +257,7 @@ internal sealed record ScriptReadyMsg(Explorer.ExplorerNodeInfo Node, string Def
 internal sealed record ScriptFailedMsg(string Error) : IMsg;
 
 /// <summary>The session's database is now <paramref name="Database"/>.</summary>
-internal sealed record DatabaseChangedMsg(string Database) : IMsg;
+internal sealed record DatabaseChangedMsg(string Database, int BufferId = 0) : IMsg;
 
 /// <summary>Switching database failed.</summary>
-internal sealed record UseFailedMsg(string Error) : IMsg;
+internal sealed record UseFailedMsg(string Error, int BufferId = 0) : IMsg;

@@ -36,6 +36,12 @@ Same rules as ConsoleForge, applied to an app:
   `IAsyncEnumerable` streams; `src/Kiln` turns them into messages.
 - **Cancellation is a first-class path.** A running query can always be cancelled, and
   the UI keeps responding while results stream in.
+- **Buffers.** `KilnModel`'s `Editor`, `Results`, `Run`, `Last`, `Session`, `Info`, `Find` and `PendingRun` are the
+  *active* buffer's, so editing, running and results code never mentions buffers; `Buffers` holds the rest
+  (the active slot is stale until `Synced`). A reply to async work started from a buffer carries a `BufferId`
+  (a run's messages are found by their `RunId`, unique across buffers) and is handled in that buffer by
+  `Retargeted`/`InBuffer`. A new message type for such work needs a `BufferId`. One session per buffer, opened
+  lazily by `SessionOpener` on the buffer's first run.
 - **T-SQL is parsed with ScriptDom**, not regexes: `GO` batches, the statement under the
   cursor, and later formatting and validation.
 

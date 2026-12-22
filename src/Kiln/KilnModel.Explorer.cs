@@ -118,9 +118,12 @@ internal sealed partial record KilnModel
     private Step ExplorerUse()
     {
         if (Explorer.Selected?.Database is not { } database) return Say("Select a database, or something inside one, first.");
-        if (Session is not { } session) return Say("Not connected.", error: true);
         if (Run is not null) return Say("A query is running; cancel it or wait before changing database.", error: true);
-        return (Say($"Using {database}…"), Commands.UseDatabase(session, database));
+        // A buffer that has not connected yet opens in the database it is set to.
+        if (Session is null && Opener is not null && Info is { } pending)
+            return (this with { Info = pending with { Database = database }, Explorer = Explorer.WithCurrent(database) }).Say($"Using {database}");
+        if (Session is not { } session) return Say("Not connected.", error: true);
+        return (Say($"Using {database}…"), Commands.UseDatabase(session, database, ActiveId));
     }
 
     private Step ExplorerRefresh()
@@ -165,10 +168,10 @@ internal sealed partial record KilnModel
     private Step OnScriptReady(ScriptReadyMsg ready)
     {
         var script = ExplorerText.CreateScript(ready.Node, ready.Definition, Info?.Database);
-        // CREATE VIEW, PROCEDURE and FUNCTION must be the first statement of their batch, so after other text they
-        // need a GO of their own (a USE header already ends the batch with its own).
-        if (ready.Node.Kind != ExplorerKind.Table && !string.IsNullOrWhiteSpace(Editor.FullText) && !script.StartsWith("USE ", StringComparison.Ordinal))
-            script = "GO\n" + script;
+        // A definition is something to read and change, not something to append to the query being written,
+        // so it gets a buffer of its own; an untouched empty one is the exception, it is already that.
+        if (!Capture().IsUntouched) return NewBuffer(text: script, notice: $"Scripted {ready.Node.Label}");
+
         var (model, cmd) = PutInEditor(script, run: false);
         return (((KilnModel)model).Say($"Scripted {ready.Node.Label}"), cmd);
     }

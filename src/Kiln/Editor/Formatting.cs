@@ -19,8 +19,8 @@ internal readonly record struct FormatRequest(int Version, string Text, int? Fro
 /// <summary>The formatter, as a command.</summary>
 internal static class Formatting
 {
-    /// <summary>Formats on the thread pool; replies with a <see cref="FormattedMsg"/>.</summary>
-    public static ICmd Run(FormatRequest request) => Cmd.Run(ct => Task.Run(() => (IMsg)Compute(request), ct));
+    /// <summary>Formats on the thread pool; replies with a <see cref="FormattedMsg"/> for buffer <paramref name="bufferId"/>.</summary>
+    public static ICmd Run(FormatRequest request, int bufferId = 0) => Cmd.Run(ct => Task.Run(() => (IMsg)(Compute(request) with { BufferId = bufferId }), ct));
 
     /// <summary>
     /// The answer for <paramref name="request"/>. A selection stands for the statements it touches, whole,

@@ -12,14 +12,24 @@ internal static class OverlayView
     public static IWidget Render(KilnModel m) => m.Overlay switch
     {
         PaletteOverlay p => Dialog(m, "Commands", new CommandPalette(p.State), 60, p.State.Selection.ViewportHeight + 3),
+        ConfirmUnsavedOverlay { Dirty: { } dirty } c => ConfirmMany(m, dirty, c.Then),
         ConfirmUnsavedOverlay c => Dialog(m,
             "Unsaved changes",
             new Container(Axis.Vertical,
             [
                 new TextBlock($"{m.Editor.DisplayName} has unsaved changes."),
-                new TextBlock($"[s] save and {Verb(c.Then)}   [d] discard   [c] cancel", Theming.Muted),
+                new TextBlock($"[s] save and {Verb(c.Then)}   [d] discard   [c] cancel", Theming.Muted) { Wrap = false },
             ]),
-            56, 5),
+            62, 5, dim: true),
+        ConfirmRunningOverlay => Dialog(m,
+            "Query running",
+            new Container(Axis.Vertical,
+            [
+                new TextBlock($"A query is running in {m.Editor.DisplayName}."),
+                new TextBlock("[y] cancel it and close   [n] keep the buffer", Theming.Muted) { Wrap = false },
+            ]),
+            62, 5, dim: true),
+        BuffersOverlay b => Buffers(m, b),
         OpenFileOverlay o => OpenFile(o, m),
         SaveProfileOverlay p => Dialog(m,
             "Save connection",
@@ -47,13 +57,44 @@ internal static class OverlayView
     /// A dialog in the same rounded box as the panes, in the focus colour: it has the keys while it is open.
     /// It keeps a column of margin on each side of a narrow window, and does not grow past what it asked for.
     /// </summary>
-    private static IWidget Dialog(KilnModel m, string title, IWidget body, int width, int height) =>
-        new Modal($" {title} ", body, Math.Min(width, Math.Max(20, m.Width - 2)), Math.Min(height, Math.Max(3, m.Height - 2)), style: Theming.Border(true));
+    private static IWidget Dialog(KilnModel m, string title, IWidget body, int width, int height, bool dim = false) =>
+        new Modal($" {title} ", body, Math.Min(width, Math.Max(20, m.Width - 2)), Math.Min(height, Math.Max(3, m.Height - 2)), style: Theming.Border(true))
+        {
+            // The questions about what would be lost dim the screen behind them, so what they are about is the one
+            // thing at full strength; the palette and prompts leave it as it is.
+            Backdrop = dim ? ModalBackdrop.Dim : ModalBackdrop.None,
+        };
+
+    // One question for every buffer with unsaved changes, named so the user can see what would be lost.
+    private static IWidget ConfirmMany(KilnModel m, IReadOnlyList<int> dirty, PendingAction then)
+    {
+        var names = m.AllBuffers.Select((b, i) => (b, i)).Where(x => dirty.Contains(x.b.Id)).Select(x => $" {x.i + 1}  {x.b.Editor.DisplayName}").ToList();
+        const int Shown = 8;
+        var lines = new List<IWidget> { new TextBlock($"{dirty.Count} buffers have unsaved changes:") };
+        lines.AddRange(names.Take(Shown).Select(n => (IWidget)new TextBlock(n, Theming.Warning) { Wrap = false }));
+        if (names.Count > Shown) lines.Add(new TextBlock($" … and {names.Count - Shown} more", Theming.Muted));
+        lines.Add(new TextBlock($"[s] save all and {Verb(then)}   [d] discard all   [c] cancel", Theming.Muted) { Wrap = false });
+        return Dialog(m, "Unsaved changes", new Container(Axis.Vertical, [.. lines]), 64, lines.Count + 2, dim: true);
+    }
+
+    private static IWidget Buffers(KilnModel m, BuffersOverlay overlay)
+    {
+        var tabs = m.Tabs;
+        var items = tabs.Select(t => $"{t.Number,2}  {t.Name}{(t.Dirty ? " ●" : "")}{(t.Running ? " ▶" : "")}{(t.Database is { } db ? "   " + db : "")}").ToList();
+        var rows = Math.Min(items.Count, BuffersOverlay.Rows);
+        return Dialog(m, "Buffers",
+            new Container(Axis.Vertical,
+            [
+                new List(items, overlay.Selection, selectedItemStyle: Style.Default.Reverse(true)) { Height = SizeConstraint.Fixed(rows) },
+                new TextBlock("enter or 1-9 switches · esc cancels", Theming.Muted) { Wrap = false },
+            ]),
+            56, rows + 4, dim: true);
+    }
 
     private static string Verb(PendingAction then) => then switch
     {
         QuitAction => "quit",
-        NewFileAction => "start new file",
+        CloseBufferAction => "close the buffer",
         _ => "open",
     };
 

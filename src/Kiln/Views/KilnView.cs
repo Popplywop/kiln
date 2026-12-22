@@ -91,9 +91,19 @@ internal static class KilnView
             body = new Container(Axis.Vertical, [text, .. FindBar.Render(find, e, focused, bar)]) { Height = SizeConstraint.Fixed(inner) };
         if (!boxed) return body;
 
-        // The box is the pane's chrome: file name and dirty marker in the top edge, the border colour
-        // says where the keys go. The database is in the status bar; BorderBox has no right-aligned title.
-        return new BorderBox($" {e.DisplayName}{(e.IsDirty ? " ●" : "")} ", body, Theming.Border(focused)) { Height = SizeConstraint.Fixed(rows) };
+        // The box is the pane's chrome: the border colour says where the keys go, and the top edge says
+        // what is in it. One buffer shows its file name and dirty marker; several show a strip of tabs
+        // with the database of the one in front at the right-hand end.
+        var box = new BorderBox($" {e.DisplayName}{(e.IsDirty ? " ●" : "")} ", body, Theming.Border(focused)) { Height = SizeConstraint.Fixed(rows) };
+        if (m.Buffers.Count < 2) return box;
+
+        var database = m.Info?.Database is { Length: > 0 } db ? $" {db} " : "";
+        var paneWidth = m.Width - (m.ExplorerShown ? m.ExplorerWidth : 0);
+        // Between the corners, a border cell each side; the database keeps a cell of its own and gives way when tabs need the room.
+        var room = paneWidth - 4;
+        if (database.Length > 0 && room - database.Length - 1 < Math.Min(room, 24)) database = "";
+        var budget = room - (database.Length > 0 ? database.Length + 1 : 0);
+        return box with { Title = "", StyledTitle = BufferStrip.Build(m.Tabs, budget), TitleRight = database };
     }
 
     /// <summary>The lines as the editor draws them: syntax colours, with the find matches laid over when the bar has any for this text.</summary>
