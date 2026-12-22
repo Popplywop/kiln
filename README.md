@@ -23,6 +23,8 @@ A terminal IDE for SQL Server and T-SQL, built on
 - Panes in rounded boxes: the focused one has the accent border; windows under 60 columns or 16 rows drop the boxes to keep room for text
 - Execution plans, estimated (Ctrl+L) or actual (Alt+M), as a tree in a Plan tab with the costly operators, bad estimates, warnings and missing indexes marked; see [Execution plans](#execution-plans)
 - Go from an error in the Messages tab to its line in the editor (Enter, a click, Alt+. and Alt+, between errors, `:cn`/`:cp`), with the failed lines marked in the gutter; see [Going to an error](#going-to-an-error)
+- Snippets (`sel` then Tab) with tab stops and mirrors, built in and your own in `settings.json`: see [Snippets](#snippets)
+- A query timeout and a row cap per result set, set in `settings.json`, per saved connection or per buffer: see [Query timeout and row limit](#query-timeout-and-row-limit)
 - Your buffers come back at the next launch, with their cursors, connections and unsaved text; see [Session restore](#session-restore)
 - Results as a scrollable grid (several result sets, sideways scrolling) and a Messages tab with `PRINT`
   output, errors with their line, and row counts
@@ -68,6 +70,7 @@ is used when no option names a server.
 | Ctrl+Z | Undo in the editor (a run of typing is one step, up to 100 steps; undoing back to the saved text clears the `[+]` marker) |
 | Ctrl+Y, Ctrl+Shift+Z | Redo (Ctrl+Shift+Z needs a terminal with the Kitty keyboard protocol) |
 | Ctrl+Space, Alt+/ | Open the completion list at the cursor (see [Autocomplete](#autocomplete)); while it is open Up/Down/PgUp/PgDn choose, Enter or Tab accept, Esc closes it. Terminals that send Ctrl+Space as NUL work too; Alt+/ is for terminals, input methods and multiplexers that swallow Ctrl+Space |
+| Tab, Shift+Tab | In the editor: expand a snippet name typed in full (`sel` Tab); inside a snippet, next / previous tab stop (see [Snippets](#snippets)). Otherwise Tab indents. "insert snippet…", "set query timeout…" and "set max rows…" are in the palette |
 | F6 | Cycle explorer (when shown), editor, results (Tab also leaves the results and the explorer for the editor; in the editor Tab indents) |
 | F2, Ctrl+B | Show or hide the object explorer; the help bar at the bottom lists it as `F2 explorer` (or `F2 hide explorer`) whenever the window is wide enough for it, and the palette lists it as "toggle object explorer". With Vim keys on, Ctrl+B is Vim's page-up in Normal and Visual mode: use F2 there; see [Object explorer](#object-explorer) |
 | F9 | Maximize the focused pane, or restore the split |
@@ -517,6 +520,56 @@ With [Vim mode](#vim-mode) on, the list works in Insert mode only and **the firs
 leaves Insert mode. It never opens in Normal or Visual mode. The find bar, the palette and dialogs close it and
 take the keys while they are open.
 
+## Snippets
+
+Type a snippet's name and press Tab (or pick it from the completion list, where it has the kind `snippet`) and it expands
+in place, indented like the line it lands on, as **one undo step**. The completion list offers snippets where a statement
+can start, and for a word that starts a line after a finished statement.
+
+Tab only expands when the word before the cursor is exactly a snippet name, so ordinary Tab indenting is untouched. If the
+completion list is open, Tab expands a full name first; Enter always accepts the list's top choice. Inside a snippet,
+**Tab** moves to the next tab stop and **Shift+Tab** to the previous one; typing replaces the selected placeholder. Stops
+that share a number are mirrors and change together as you type. `$0` is where the cursor ends; Tab there (or moving the
+cursor out of the snippet, or leaving Vim's Insert mode) ends the session. Works in Vim's Insert mode too, and
+"insert snippet…" in the palette (or `:snippet [name]`) lists them.
+
+Built in (keywords follow `format.keywordCase`): `sel`, `selc`, `ift`, `ifo`, `cte`, `tran`, `tc`, `proc`, `fn`, `cur`,
+`ins`, `upd`, `del`, `tmp`, `decl`.
+
+Your own go in `settings.json` and win over a built-in of the same name (names are case-insensitive); an empty body removes
+a built-in. A body is a string or an array of lines:
+
+```json
+{
+  "snippets": {
+    "sel1": { "body": ["SELECT TOP (1) ${1:*}", "FROM ${2:table}", "$0"], "description": "first row" },
+    "tc": { "body": "" }
+  }
+}
+```
+
+Syntax is VS Code's: `$1`, `${1}`, `${1:default}`, `$0`; write `\$`, `\\` and `\}` for a literal `$`, backslash and `}`;
+`\t` is one indent level (`format.indent`). Placeholders cannot nest (the default ends at the first unescaped `}`). A
+user snippet is inserted as written: keyword case is only applied to the built-ins.
+
+## Query timeout and row limit
+
+| Setting (`settings.json`) | Does |
+|---|---|
+| `queryTimeoutSeconds` | Seconds a batch may run before it is cancelled: `Query timed out after N s.` in the Messages tab. `0` (the default) is no limit |
+| `maxRows` | Rows kept of each result set. `0` (the default) is no limit |
+
+Both can be overridden for one saved connection with `queryTimeoutSeconds` and `maxRows` in its entry in
+`connections.json`, and for one buffer with `:set timeout=N` and `:set maxrows=N` ("set query timeout…" and "set max
+rows…" in the palette). The buffer beats the connection, which beats `settings.json`; `0` at a nearer level means no
+limit even if a farther one sets one. `:set timeout?` shows the value and whose it is; `:set timeout&` (or an empty answer
+in the palette prompt) goes back to the default. A change made while a query runs applies from the next run.
+
+When a result set is cut, the Messages tab says `Showing first N rows of result set k (maxRows); the rest were not
+loaded.`. The rows past the cap are read and dropped, **not** cancelled: later statements in the batch still run, and the
+server still sends everything, so press Esc to stop a huge scan. `(N rows affected)` shows the server's true count. A
+limit like `"maxRows": 100000` also keeps a stray `SELECT *` from filling memory.
+
 ## Vim mode
 
 Off by default. Turn it on with `kiln --vim` (this run only), with "toggle Vim mode" in the command palette
@@ -565,6 +618,8 @@ Ex commands:
 | `:fmt`, `:format`, `:Format` | Format the script, like "format document" (no range: select and press Shift+Alt+F to format part) |
 | `:set vim`, `:set novim` | Vim keys on or off, remembered |
 | `:set clipboard=unnamedplus`, `:set clipboard=` (or `:set noclipboard`) | Yanks and deletes mirrored to the system clipboard or not, remembered (`vimClipboard` in `settings.json`, on when missing) |
+| `:snippet <name>`, `:snip`, `:snippet` | Insert a snippet by name, or pick one from a list; see [Snippets](#snippets) |
+| `:set timeout=N`, `:set maxrows=N` | This buffer's query timeout (seconds) and row cap; `?` shows the value and whose it is, `&` goes back to the default; see [Query timeout and row limit](#query-timeout-and-row-limit) |
 | `:<n>`, `:$` | Go to a line |
 
 Anything else says `Not an editor command: foo`.
