@@ -52,16 +52,25 @@ public sealed partial class CatalogClient
     public async Task<IReadOnlyList<SchemaColumn>> ListLinkedColumnsAsync(string linkedServer, string catalog, string schema, string table, CancellationToken ct = default)
     {
         var rows = await CallAsync("sp_columns_ex",
-            r => (Column: r.GetString(3), Type: r.GetString(5), Size: r.IsDBNull(6) ? (int?)null : r.GetInt32(6), Scale: r.IsDBNull(8) ? (short?)null : r.GetInt16(8),
-                  Nullable: !r.IsDBNull(17) && string.Equals(r.GetString(17), "YES", StringComparison.OrdinalIgnoreCase), Position: r.GetInt32(16)),
+            r => (Schema: r.IsDBNull(1) ? "" : r.GetString(1), Table: r.GetString(2), Column: r.GetString(3), Type: r.GetString(5),
+                  Size: Number(r, 6), Scale: Number(r, 8),
+                  Nullable: !r.IsDBNull(17) && string.Equals(r.GetString(17), "YES", StringComparison.OrdinalIgnoreCase), Position: Number(r, 16) ?? 0),
             ct,
             ("@table_server", SqlDbType.NVarChar, linkedServer),
-            ("@table_name", SqlDbType.NVarChar, table),
-            ("@table_schema", SqlDbType.NVarChar, schema),
-            ("@table_catalog", SqlDbType.NVarChar, catalog),
-            ("@fUsePattern", SqlDbType.Bit, false)).ConfigureAwait(false);
-        return [.. rows.OrderBy(r => r.Position).Select(r => new SchemaColumn(r.Column, LinkedTypeOf(r.Type, r.Size, r.Scale), r.Nullable))];
+            ("@table_name", SqlDbType.NVarChar, EscapePattern(table)),
+            ("@table_schema", SqlDbType.NVarChar, EscapePattern(schema)),
+            ("@table_catalog", SqlDbType.NVarChar, catalog)).ConfigureAwait(false);
+        // The names are LIKE patterns to the procedure, escaped above; a table that still matches more than itself is cut down to the one asked for.
+        return [.. rows.Where(r => string.Equals(r.Table, table, StringComparison.OrdinalIgnoreCase) && string.Equals(r.Schema, schema, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(r => r.Position).Select(r => new SchemaColumn(r.Column, LinkedTypeOf(r.Type, r.Size, (short?)r.Scale), r.Nullable))];
     }
+
+    // The numbers come as int or smallint by the provider's mood; either way, one int.
+    private static int? Number(SqlDataReader r, int ordinal) => r.IsDBNull(ordinal) ? null : Convert.ToInt32(r.GetValue(ordinal), System.Globalization.CultureInfo.InvariantCulture);
+
+    // sp_columns_ex takes its table and schema as LIKE patterns, with no switch to turn that off: the characters that mean something there are bracketed.
+    private static string EscapePattern(string name) =>
+        name.Replace("[", "[[]", StringComparison.Ordinal).Replace("%", "[%]", StringComparison.Ordinal).Replace("_", "[_]", StringComparison.Ordinal);
 
     // sp_columns_ex reports ODBC's view of a type: the name (with " identity" on those that have it), a size and a scale.
     internal static string LinkedTypeOf(string typeName, int? size, short? scale)

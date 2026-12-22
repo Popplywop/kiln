@@ -532,11 +532,11 @@ public static class SqlCompleter
             // db.schema.table and linked.db.schema.table start with these.
             foreach (var d in DatabaseItems()) yield return d;
             foreach (var l in _schema.LinkedServers.Where(l => !_schema.HasDatabase(l)))
-                yield return new CompletionItem(l, CompletionKind.LinkedServer, Quote(l) + ".", "linked server") { Rank = 3 };
+                yield return new CompletionItem(l, CompletionKind.LinkedServer, Quote(l) + ".", "linked server") { Rank = 0 };
         }
 
         private IEnumerable<CompletionItem> DatabaseItems() =>
-            _schema.Databases.Select(d => new CompletionItem(d, CompletionKind.Database, Quote(d) + ".", "database") { Rank = 3 });
+            _schema.Databases.Select(d => new CompletionItem(d, CompletionKind.Database, Quote(d) + ".", "database") { Rank = 0 });
 
         // The schemas of <snapshot> that hold what a table (or a procedure) is wanted: the ones worth offering after FROM (or EXEC).
         private static IEnumerable<string> SchemasWith(SchemaSnapshot snapshot, Ctx around) => around == Ctx.Procedure
