@@ -23,6 +23,12 @@ internal sealed class Source
     /// <summary>Whether it was looked for in another database or on a linked server: its columns are then what that answered, and the connected database is not asked.</summary>
     public bool Remote { get; init; }
 
+    /// <summary>The database a name with a database in front pointed at (the connected one too, when it was named); null for a name with none.</summary>
+    public string? Database { get; init; }
+
+    /// <summary>The linked server of a four-part name.</summary>
+    public string? Linked { get; init; }
+
     /// <summary>Anything but <see cref="RemoteStatus.Ready"/> means the columns have not arrived (or could not be read).</summary>
     public RemoteStatus Status { get; init; } = RemoteStatus.Ready;
 
@@ -298,6 +304,8 @@ internal sealed class ScopeBuilder
             Table = pivoted ? null : source.Table,
             Columns = pivoted ? [] : source.Columns,
             Remote = source.Remote,
+            Database = source.Database,
+            Linked = source.Linked,
             Status = pivoted ? RemoteStatus.Ready : source.Status,
             Error = source.Error,
         });
@@ -366,7 +374,7 @@ internal sealed class ScopeBuilder
     // ── Names ────────────────────────────────────────────────────────────────
 
     private readonly record struct Resolution(string Display, string? Schema, SchemaObject? Table, IReadOnlyList<SchemaColumn> Columns,
-        bool Remote = false, RemoteStatus Status = RemoteStatus.Ready, string? Error = null);
+        bool Remote = false, RemoteStatus Status = RemoteStatus.Ready, string? Error = null, string? Database = null, string? Linked = null);
 
     private Resolution Resolve(List<string> parts, Scope scope)
     {
@@ -403,17 +411,17 @@ internal sealed class ScopeBuilder
             if (_remote.IsCurrent(parts[0]))
             {
                 var here = _schema.FindObject(schema, parts[2]);
-                return here is null ? new Resolution(display, schema, null, [], Remote: true) : new Resolution($"{here.Schema}.{here.Name}", here.Schema, here, here.Columns, Remote: true);
+                return here is null ? new Resolution(display, schema, null, [], Remote: true, Database: parts[0]) : new Resolution($"{here.Schema}.{here.Name}", here.Schema, here, here.Columns, Remote: true, Database: parts[0]);
             }
             var answer = _remote.Database(parts[0]);
-            if (answer.Status != RemoteStatus.Ready) return new Resolution(display, schema, null, [], true, answer.Status, answer.Error);
+            if (answer.Status != RemoteStatus.Ready) return new Resolution(display, schema, null, [], true, answer.Status, answer.Error, parts[0]);
             var there = answer.Value!.FindObject(schema, parts[2]);
-            return there is null ? new Resolution(display, schema, null, [], Remote: true) : new Resolution(display, there.Schema, there, there.Columns, Remote: true);
+            return there is null ? new Resolution(display, schema, null, [], Remote: true, Database: parts[0]) : new Resolution(display, there.Schema, there, there.Columns, Remote: true, Database: parts[0]);
         }
         if (parts.Count == 4 && _remote.IsLinked(parts[0]))
         {
             var answer = _remote.Columns(parts[0], parts[1], parts[2].Length == 0 ? SchemaSnapshot.DefaultSchema : parts[2], parts[3]);
-            return new Resolution(display, parts[2], null, answer.Status == RemoteStatus.Ready ? answer.Value! : [], true, answer.Status, answer.Error);
+            return new Resolution(display, parts[2], null, answer.Status == RemoteStatus.Ready ? answer.Value! : [], true, answer.Status, answer.Error, parts[1], parts[0]);
         }
         return null;
     }
@@ -421,7 +429,7 @@ internal sealed class ScopeBuilder
     /// <summary>The columns of a table named with three or four parts, as <see cref="Resolve"/> finds them; null when the name is not one.</summary>
     public Source? ResolveFar(List<string> parts) =>
         ResolveRemote(parts) is { } r
-            ? new Source { Display = r.Display, Schema = r.Schema, Table = r.Table, Columns = r.Columns, Remote = true, Status = r.Status, Error = r.Error }
+            ? new Source { Display = r.Display, Schema = r.Schema, Table = r.Table, Columns = r.Columns, Remote = true, Status = r.Status, Error = r.Error, Database = r.Database, Linked = r.Linked }
             : null;
 
     /// <summary>
