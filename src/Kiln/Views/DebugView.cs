@@ -1,0 +1,197 @@
+using ConsoleForge.Layout;
+using ConsoleForge.Styling;
+using ConsoleForge.Widgets;
+
+using Kiln.Data.Connections;
+using Kiln.Data.Debugging;
+using Kiln.Data.Execution;
+using Kiln.Debugging;
+using Kiln.Editor;
+
+namespace Kiln.Views;
+
+/// <summary>What the debugger draws: the Locals and Watch tabs, the gutter and current-statement marks, its dialogs.</summary>
+internal static class DebugView
+{
+    private static readonly StyledText BreakpointMarker = new([new StyledSpan("●", Theming.Error)]);
+    private static readonly StyledText CurrentMarker = new([new StyledSpan("▶", Theming.Warning.Bold())]);
+    private static readonly StyledText CurrentOnBreakpointMarker = new([new StyledSpan("▶", Theming.Error.Bold())]);
+
+    /// <summary>The background of the statement the debugger is paused on.</summary>
+    public static readonly Style Current = Style.Default.Background(Color.Adaptive(Color.FromHex("#CFE8FF"), Color.FromHex("#1E3A5F")));
+
+    /// <summary>The statement the debugger is paused on, or null when it is not paused on one.</summary>
+    public static SourceSpan? PausedOn(KilnModel m) =>
+        m.Debugger.Session is { State: { Status: DebugStatus.Paused } state } ? state.CurrentSpan : null;
+
+    /// <summary>
+    /// The current statement as find-style matches, one per line it covers, so <see cref="MatchHighlight"/> can lay a background
+    /// over the syntax colours. Only the lines in <paramref name="from"/>..<paramref name="to"/> (0-based rows) are built.
+    /// </summary>
+    public static IReadOnlyList<Match> StatementMatches(SourceSpan span, IReadOnlyList<string> lines)
+    {
+        var matches = new List<Match>();
+        for (var line = span.StartLine; line <= span.EndLine && line <= lines.Count; line++)
+        {
+            var row = line - 1;
+            var text = lines[row];
+            var start = line == span.StartLine ? Math.Min(span.StartColumn, text.Length) : Indent(text);
+            var end = line == span.EndLine ? Math.Min(span.EndColumn, text.Length) : text.Length;
+            if (end > start) matches.Add(new Match(row, start, end - start));
+        }
+        return matches;
+    }
+
+    private static int Indent(string text)
+    {
+        var i = 0;
+        while (i < text.Length && char.IsWhiteSpace(text[i])) i++;
+        return i;
+    }
+
+    /// <summary>Adds the breakpoints and the current statement to the gutter markers of the rows in view.</summary>
+    public static void AddMarkers(KilnModel m, Dictionary<int, StyledText> markers, int firstRow, int lastRow)
+    {
+        var breakpoints = m.Debugger.Breakpoints;
+        var current = PausedOn(m);
+        if (breakpoints.IsEmpty && current is null) return;
+        for (var row = firstRow; row < lastRow; row++)
+        {
+            var line = row + 1;
+            var onBreakpoint = breakpoints.Contains(line);
+            if (current is { } c && c.StartLine == line) markers[row] = onBreakpoint ? CurrentOnBreakpointMarker : CurrentMarker;
+            else if (onBreakpoint && !markers.ContainsKey(row)) markers[row] = BreakpointMarker;
+        }
+    }
+
+    /// <summary>The Locals tab: each variable with its type and value, then the values the server keeps for the script.</summary>
+    public static IWidget Locals(KilnModel m, bool focused)
+    {
+        if (m.Debugger.Session is not { } session) return new TextBlock("Not debugging. Alt+F5 starts.", Theming.Muted);
+        var state = session.State;
+        var variables = state.Frame.Variables;
+        var rows = new List<StyledText>();
+        var nameWidth = Math.Clamp(variables.Count == 0 ? 0 : variables.Max(v => v.Name.Length), 8, 32);
+        var typeWidth = Math.Clamp(variables.Count == 0 ? 0 : variables.Max(v => v.Type.Length), 6, 24);
+        for (var i = 0; i < variables.Count; i++)
+        {
+            var v = variables[i];
+            var value = v.IsTable ? "(table: SELECT * FROM " + v.Name + " in a watch)" : Value(v.Value, v.Type);
+            var selected = focused && i == m.Debugger.Locals.SelectedIndex;
+            var line = new StyledText(
+            [
+                new StyledSpan(" " + Fit(v.Name, nameWidth) + "  ", Theming.Accent),
+                new StyledSpan(Fit(v.Type, typeWidth) + "  ", Theming.Muted),
+                new StyledSpan(value, v.Value is null && !v.IsTable ? Theming.Muted : Style.Default),
+            ]);
+            rows.Add(selected ? Reversed(line) : line);
+        }
+        if (variables.Count == 0) rows.Add(new StyledText([new StyledSpan(" No variables declared yet.", Theming.Muted)]));
+
+        var s = state.System;
+        rows.Add(StyledText.Empty);
+        rows.Add(new StyledText([new StyledSpan(
+            $" @@ROWCOUNT {s.RowCount} · @@ERROR {s.Error} · SCOPE_IDENTITY() {Value(s.ScopeIdentity, "")} · @@TRANCOUNT {s.ScriptTranCount} (plus the debugger's) · XACT_STATE() {s.XactState} · @@FETCH_STATUS {s.FetchStatus}",
+            Theming.Muted)]));
+        if (state.Frame.Caught.LastOrDefault() is { } caught)
+            rows.Add(new StyledText([new StyledSpan($" In CATCH: error {caught.Number}, line {caught.Line}: {caught.Message}", Theming.Warning)]));
+        if (state.Error is { } error && state.Status == DebugStatus.Paused)
+            rows.Add(new StyledText([new StyledSpan($" Stopped on error {error.Number}: {error.Message} (F10 goes on after it)", Theming.Error)]));
+        return Rows(rows, m.Debugger.Locals.ScrollOffset);
+    }
+
+    /// <summary>The Watch tab: each expression and its value at the last pause.</summary>
+    public static IWidget Watch(KilnModel m, bool focused)
+    {
+        var watches = m.Debugger.Watches;
+        var values = m.Debugger.Session?.WatchValues ?? [];
+        var rows = new List<StyledText>();
+        var width = Math.Clamp(watches.Count == 0 ? 0 : watches.Max(w => w.Length), 10, 40);
+        for (var i = 0; i < watches.Count; i++)
+        {
+            var value = i < values.Count && values[i].Expression == watches[i] ? values[i] : null;
+            var shown = value switch
+            {
+                null => new StyledSpan(m.Debugger.Session is null ? "" : "…", Theming.Muted),
+                { Error: { } e } => new StyledSpan(e, Theming.Error),
+                _ => new StyledSpan(Value(value.Value, value.Type) + (value.Type.Length > 0 ? "  " : ""), value.Value is null ? Theming.Muted : Style.Default),
+            };
+            var line = new StyledText(
+            [
+                new StyledSpan($" {i + 1,2}  " + Fit(watches[i], width) + "  ", Theming.Accent),
+                shown,
+                new StyledSpan(value is { Error: null, Type.Length: > 0 } ? value.Type : "", Theming.Muted),
+            ]);
+            rows.Add(focused && i == m.Debugger.WatchList.SelectedIndex ? Reversed(line) : line);
+        }
+        if (watches.Count == 0) rows.Add(new StyledText([new StyledSpan(" No watches. Shift+F9 (or a here) adds a T-SQL expression, such as @total * 2 or (SELECT COUNT(*) FROM #t).", Theming.Muted)]));
+        else rows.Add(new StyledText([new StyledSpan(" a adds · d removes · evaluated on the server after each step", Theming.Muted)]));
+        return Rows(rows, m.Debugger.WatchList.ScrollOffset);
+    }
+
+    private static IWidget Rows(List<StyledText> rows, int scroll)
+    {
+        var spans = new List<StyledSpan>();
+        for (var i = Math.Min(scroll, Math.Max(0, rows.Count - 1)); i < rows.Count; i++)
+        {
+            spans.AddRange(rows[i].Spans);
+            if (i < rows.Count - 1) spans.Add(new StyledSpan("\n"));
+        }
+        return new TextBlock(new StyledText(spans)) { Wrap = false };
+    }
+
+    private static StyledText Reversed(StyledText line) => new([.. line.Spans.Select(s => new StyledSpan(s.Text, s.Style.Reverse(true)))]);
+
+    private static string Fit(string text, int width) => text.Length > width ? text[..(width - 1)] + "…" : text.PadRight(width);
+
+    private static string Value(object? value, string type)
+    {
+        if (value is null or DBNull) return CellFormatter.Null;
+        if (value is SqlVariant variant) return Value(variant.Value, variant.BaseType) + "  (" + variant.BaseType + ")";
+        var paren = type.IndexOf('(');
+        var text = CellFormatter.Format(value, (paren < 0 ? type : type[..paren]).Trim());
+        if (value is string or System.Data.SqlTypes.SqlString) text = "'" + text + "'";
+        return text.ReplaceLineEndings(" ");
+    }
+
+    /// <summary>The status bar's debug chip: where the session is.</summary>
+    public static string? Status(KilnModel m)
+    {
+        if (m.Debugger.Session is not { } s) return null;
+        if (s.Ending) return " DEBUG ending ";
+        var state = s.State;
+        return state.Status switch
+        {
+            DebugStatus.Finished => " DEBUG finished ",
+            DebugStatus.Running => " DEBUG running ",
+            _ when state.CurrentSpan is { } span => $" DEBUG line {span.StartLine}{(state.Error is null ? "" : " error")} ",
+            _ => " DEBUG paused ",
+        };
+    }
+
+    /// <summary>"Commit or roll back?" at the end of a debug session.</summary>
+    public static IWidget End(KilnModel m, DebugEndOverlay o)
+    {
+        var tran = m.OpenTransactions;
+        var lines = new List<IWidget>
+        {
+            new TextBlock(o.Finished ? "The script has finished." : "Stop debugging.") { Wrap = false },
+            new TextBlock("Everything it changed is in the debugger's transaction" + (tran > 1 ? $" (and {tran - 1} the script left open)." : "."), Theming.Muted) { Wrap = false },
+            new TextBlock(o.RollbackByDefault
+                ? "[r] roll back (enter)   [c] commit   [esc] keep debugging"
+                : "[c] commit (enter)   [r] roll back   [esc] keep debugging", Theming.Muted) { Wrap = false },
+        };
+        if (o.RollbackByDefault) lines.Insert(2, new TextBlock($"This is a {m.Env.Label()} connection: Enter rolls back.", Theming.Env(m.Env).Bold()) { Wrap = false });
+        return OverlayView.Dialog(m, "End debugging", new Container(Axis.Vertical, [.. lines]), 72, lines.Count + 2, dim: true);
+    }
+
+    /// <summary>The watch expression being typed.</summary>
+    public static IWidget WatchPrompt(KilnModel m, WatchPromptOverlay o) => OverlayView.Dialog(m,
+        "Add watch",
+        new Container(Axis.Vertical,
+        [
+            new TextInput(o.Input, "a T-SQL expression: @total, @a + @b, (SELECT COUNT(*) FROM #t)") { HasFocus = true },
+            new TextBlock("enter to add · esc to cancel", Theming.Muted),
+        ]),
+        72, 4);
+}

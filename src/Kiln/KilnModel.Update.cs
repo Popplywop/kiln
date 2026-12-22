@@ -60,8 +60,9 @@ internal sealed partial record KilnModel
 
     private Step UpdateMain(IMsg msg)
     {
-        if (Overlay is not null && msg is KeyMsg or PasteMsg) return UpdateAssistOverlay(msg) ?? UpdateExtraOverlay(msg) ?? UpdateOverlay(msg);
+        if (Overlay is not null && msg is KeyMsg or PasteMsg) return UpdateAssistOverlay(msg) ?? UpdateExtraOverlay(msg) ?? UpdateDebugOverlay(msg) ?? UpdateOverlay(msg);
 
+        if (UpdateDebug(msg) is { } debug) return debug;
         if (UpdateExtras(msg) is { } extra) return extra;
         if (UpdateAssist(msg) is { } assist) return assist;
         if (UpdateWorkflow(msg) is { } workflow) return workflow;
@@ -340,16 +341,23 @@ internal sealed partial record KilnModel
 
     private Step Edited(EditorState next, bool changed, ICmd? also = null) => EditedWith(next, changed, also);
 
-    private (KilnModel Model, ICmd? Cmd) EditedWith(EditorState next, bool changed, ICmd? also = null) =>
+    private (KilnModel Model, ICmd? Cmd) EditedWith(EditorState next, bool changed, ICmd? also = null)
+    {
+        // The debugger's statements point at lines of the text it compiled, so the text stays as it is until the session ends.
+        if (changed && Debugging) return (Say(ReadOnlyWhileDebugging), null);
+        var model = changed ? this with { Editor = next, Debugger = Debugger.Shifted(Editor.Text, next.Text) } : this with { Editor = next };
         // Colours and parse errors are recomputed once typing pauses, not per keystroke; until then
         // the editor draws the lines that changed plain. Matches are found again at once: they
         // would otherwise point at text that is no longer there.
-        ((this with { Editor = next }).Refound(), changed ? Cmd.Batch(also, Highlighting.Schedule(next.Version, ActiveId)) : also);
+        return (model.Refound(), changed ? Cmd.Batch(also, Highlighting.Schedule(next.Version, ActiveId)) : also);
+    }
 
     // ── Results pane ─────────────────────────────────────────────────────────
 
     private Step ResultsKey(KeyMsg key)
     {
+        if (Results.Tab is ResultsTab.Locals or ResultsTab.Watch) return DebugTabKey(key);
+
         if (Results.Tab == ResultsTab.Plan)
         {
             var plan = Results.Plan.HandleKey(key);
@@ -387,7 +395,8 @@ internal sealed partial record KilnModel
     // ── Running ──────────────────────────────────────────────────────────────
 
     /// <summary>What a run would execute: the text, and the script lines it covers.</summary>
-    internal readonly record struct RunRequest(string Script, int StartLine, int LastLine, PlanMode? Plan = null, bool? Statistics = null);
+    /// <remarks><paramref name="Debug"/> marks a request to debug rather than run; <paramref name="StartColumn"/> is where a selection starts on its first line.</remarks>
+    internal readonly record struct RunRequest(string Script, int StartLine, int LastLine, PlanMode? Plan = null, bool? Statistics = null, bool Debug = false, int StartColumn = 0);
 
     /// <summary>The selection, or the whole script when nothing is selected.</summary>
     internal RunRequest PlanScript()
@@ -422,6 +431,7 @@ internal sealed partial record KilnModel
         var mode = plan ?? (IncludeActualPlan ? PlanMode.Actual : PlanMode.None);
         // An estimated plan executes nothing, so there is nothing to count.
         var counting = mode != PlanMode.Estimated && (statistics ?? IncludeStatistics);
+        if (Debugging) return Say("Debugging: F5 continues, Shift+F5 stops.");
         if (Session is null && Opener is null && Deferred is { } restored) return RunOnDeferred(restored, new RunRequest(script, startLine, lastLine, mode, counting));
         if (Session is null && Opener is null) return Say("Not connected.", error: true);
         if (Run is not null) return Say("A query is already running.", error: true);
@@ -550,9 +560,11 @@ internal sealed partial record KilnModel
     /// </summary>
     private Step Replaced(string? path, string text, string notice)
     {
+        if (Debugging) return Say("Stop debugging first (Shift+F5).", error: true);
         var editor = Editor.Replaced(path, text);
         // The find bar's matches belong to the old text, so it closes.
-        var next = (this with { Editor = editor, Focus = Pane.Editor, Find = null }).Relayout().Say(notice);
+        // Breakpoints belong to the old text's lines.
+        var next = (this with { Editor = editor, Focus = Pane.Editor, Find = null, Debugger = Debugger with { Breakpoints = [] } }).Relayout().Say(notice);
         return (next, text.Length > 0 ? Cmd.Msg(new HighlightDueMsg(editor.Version, ActiveId)) : null);
     }
 

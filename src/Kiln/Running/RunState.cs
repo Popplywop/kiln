@@ -29,6 +29,9 @@ internal sealed record RunState
     /// <summary>Whether the run asks the server for STATISTICS IO and TIME.</summary>
     public bool Statistics { get; init; }
 
+    /// <summary>For a debug step or the watches: what to send in place of <see cref="Script"/>; null for a run of the script.</summary>
+    public Debugging.DebugWork? Debug { get; init; }
+
     /// <summary>When the subscription began, once it has told us.</summary>
     public DateTimeOffset? Started { get; init; }
 

@@ -43,13 +43,14 @@ internal enum Pane
 /// <param name="ExplorerAvailable">The window has room for the object explorer, shown or not, so the help bar can say how to toggle it.</param>
 /// <param name="OnGrid">The Results tab (the grid) is in front of the results pane, so the grid's letter keys and Enter are its.</param>
 /// <param name="GridFiltered">The result grid in view has a filter set, which Esc takes off.</param>
+/// <param name="Debugging">A debug session is open, so F5 continues and Shift+F5 stops.</param>
 internal readonly record struct KeyContext(
     Pane Focus, bool Running, bool HasSelection, bool HasRows, bool CanUndo = false, bool CanRedo = false,
     bool Finding = false, bool Replacing = false, VimMode? Vim = null, bool VimBusy = false,
     bool ExplorerShown = false, Explorer.ExplorerKind? Node = null, bool ExplorerFiltering = false,
     bool HasPlan = false, bool OnPlan = false, bool MissingIndex = false, bool ActualPlan = false, bool Completing = false,
     bool ExplorerAvailable = false, bool Errors = false, bool ErrorSelected = false, bool GridFiltered = false, bool OnGrid = false,
-    bool Statistics = false, bool HasStats = false)
+    bool Statistics = false, bool HasStats = false, bool Debugging = false)
 {
     /// <summary>The editor has the keyboard and Vim reads its keys.</summary>
     public bool VimEditing => Vim is not null && Focus == Pane.Editor && !Finding;
@@ -223,8 +224,11 @@ internal static partial class KilnKeys
     /// <summary>Move focus between editor and results.</summary>
     public static readonly KeyBinding SwitchFocus = new("F6", "switch pane", KeyPattern.Of(ConsoleKey.F6));
 
-    /// <summary>Maximize the focused pane.</summary>
-    public static readonly KeyBinding Maximize = new("F9", "maximize pane", KeyPattern.Of(ConsoleKey.F9));
+    /// <summary>
+    /// Maximize the focused pane. Plain F9 is the debugger's breakpoint while the editor has the keys; Ctrl+F9 (any F9 with a
+    /// modifier but Shift) maximizes from anywhere.
+    /// </summary>
+    public static readonly KeyBinding Maximize = new("F9/ctrl+F9", "maximize pane", KeyPattern.Of(ConsoleKey.F9));
 
     /// <summary>Rows the divider moves per press.</summary>
     public const int ResizeStep = 2;
@@ -321,7 +325,8 @@ internal static partial class KilnKeys
     /// <summary>The keymap for <paramref name="c"/>, listing everything the palette offers.</summary>
     public static KeyMap For(KeyContext c)
     {
-        var map = new KeyMap()
+        // The debugger's keys come first: F5, Shift+F5 and F9 have other meanings further down (run, maximize).
+        var map = DebugBindings(new KeyMap(), c)
             // Cancel is disabled when idle, so Ctrl+C then reaches Copy.
             .On((c.VimEditing && c.VimBusy ? CancelWithCtrlC : Cancel) with { Enabled = c.Running }, () => new CancelRunMsg())
             // Ctrl+E is Vim's scroll-by-line in Normal and Visual mode; F5 and :run still run.
@@ -440,6 +445,7 @@ internal static partial class KilnKeys
             ];
         }
         if (c.Completing && !results) return [PickHelp, AcceptHelp, CloseListHelp];
+        if (c.Debugging) return DebugHelp(c);
         if (c.VimEditing) return VimHelp(c);
         if (c.Focus == Pane.Explorer) return ExplorerHelp(c);
         return
@@ -457,7 +463,7 @@ internal static partial class KilnKeys
                 MissingIndexScript with { Enabled = results && c.OnPlan && c.MissingIndex, HelpDescription = "index script" },
                 JumpToError with { Enabled = results && c.ErrorSelected, HelpDescription = "go to line" },
                 NextError with { Enabled = c.Errors && !results, HelpDescription = "next error" },
-                results ? ToggleTab with { HelpDescription = c.OnPlan ? "tab" : "messages" } : Maximize with { HelpDescription = "maximize" },
+                results ? ToggleTab with { HelpDescription = c.OnPlan ? "tab" : "messages" } : Maximize with { HelpKey = "ctrl+F9", HelpDescription = "maximize" },
                 results ? PreviousSet(c.Focus) with { HelpKey = "[ ]", HelpDescription = "set" } : Palette,
                 results ? Palette : Quit,
                 Quit,

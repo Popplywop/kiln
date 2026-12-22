@@ -20,6 +20,8 @@ A terminal IDE for SQL Server and T-SQL, built on
 - A T-SQL editor with syntax highlighting and parse errors marked in the gutter, open (with path completion), new and save files
 - Run the whole script or selection (F5), or the statement under the cursor (F8), with results streaming in
   while you keep working, and cancel with Esc
+- Step through a script in a debugger (Alt+F5): breakpoints (F9), step (F10), continue (F5), the variables in a Locals tab
+  and T-SQL watch expressions, all inside a transaction you commit or roll back at the end; see [Debugger](#debugger)
 - An object explorer on the left (Ctrl+B or F2; the help bar says "F2 explorer" while it is hidden): a root for each server in use, with databases, tables, views, procedures and functions with their columns, indexes and parameters, loaded as you open them; see [Object explorer](#object-explorer)
 - Panes in rounded boxes: the focused one has the accent border; windows under 60 columns or 16 rows drop the boxes to keep room for text
 - Execution plans, estimated (Ctrl+L) or actual (Alt+M), as a tree in a Plan tab with the costly operators, bad estimates, warnings and missing indexes marked; see [Execution plans](#execution-plans)
@@ -75,7 +77,13 @@ is used when no option names a server.
 | Tab, Shift+Tab | In the editor: expand a snippet name typed in full (`sel` Tab); inside a snippet, next / previous tab stop (see [Snippets](#snippets)). Otherwise Tab indents. "insert snippet…", "set query timeout…" and "set max rows…" are in the palette |
 | F6 | Cycle explorer (when shown), editor, results (Tab also leaves the results and the explorer for the editor; in the editor Tab indents) |
 | F2, Ctrl+B | Show or hide the object explorer; the help bar at the bottom lists it as `F2 explorer` (or `F2 hide explorer`) whenever the window is wide enough for it, and the palette lists it as "toggle object explorer". With Vim keys on, Ctrl+B is Vim's page-up in Normal and Visual mode: use F2 there; see [Object explorer](#object-explorer) |
-| F9 | Maximize the focused pane, or restore the split |
+| Ctrl+F9, F9 | Maximize the focused pane, or restore the split. In the editor plain F9 is the debugger's breakpoint, so it is Ctrl+F9 there; in the results and the explorer F9 still works |
+| Alt+F5, Alt+D | Debug the selection, or the whole script; see [Debugger](#debugger) |
+| F9 | In the editor: set or clear a breakpoint on the cursor's line |
+| F10, Alt+N / F11, Alt+I | Debugger: step over / step into (the same until procedures can be stepped into); outside a session they start one |
+| Shift+F11, Alt+O | Debugger: run to the end |
+| F5 / Shift+F5 | While debugging: continue to the next breakpoint / stop (asks whether to commit or roll back) |
+| Shift+F9 | Debugger: add a watch expression |
 | Ctrl+Down / Ctrl+Up, Alt+Down / Alt+Up | Give the editor / the results two more rows (each pane keeps at least 3; kept for the session; "reset pane sizes" in the palette). Some terminals swallow one of the two families (Ctrl+Arrow in macOS Mission Control, Alt+Arrow in some multiplexers), so both are bound |
 | Ctrl+L | Show the estimated execution plan of the selection, or the whole script, without running it; see [Execution plans](#execution-plans) |
 | Alt+M | Include the actual execution plan with every run, or stop (SSMS's Ctrl+M is the same byte as Enter in a terminal) |
@@ -681,6 +689,69 @@ parameters are shown without defaults.
 
 F12 is also ConsoleForge's inspector key when the environment variable `CONSOLEFORGE_INSPECT=1` is set; with that set use Alt+G.
 
+## Debugger
+
+Alt+F5 (or Alt+D, `:debug`, "debug script or selection" in the palette) steps through the selection, or the whole
+script, a statement at a time. SQL Server has had no debugger since SSMS 18, so Kiln runs the control flow itself:
+it reads the script with Microsoft's T-SQL parser, keeps the variables, decides `IF`, `WHILE`, `BREAK`, `CONTINUE`,
+`GOTO`, `RETURN`, `TRY`/`CATCH` and `GO` on its own, and sends each statement to the buffer's session with the
+variables it uses declared in front of it. Expressions are always evaluated by the server, so every built-in function
+behaves as it does in a normal run. The session stops on the first statement.
+
+| Key | Does |
+|---|---|
+| F9 | Breakpoint on the cursor's line (the gutter shows `●`; Ctrl+F9 maximizes in the editor) |
+| F10, Alt+N | Step over: run the statement, stop at the next one |
+| F11, Alt+I | Step into: the same as step over for now (procedures, functions and triggers run as one step) |
+| Shift+F11, Alt+O | Run to the end |
+| F5 | Continue to the next breakpoint, or the end |
+| Shift+F5 | Stop; asks whether to commit or roll back |
+| Shift+F9 | Add a watch: any T-SQL expression, `@total * 2`, `(SELECT COUNT(*) FROM #t)`, `(SELECT TOP 1 id FROM @t)` |
+| Esc | Cancel the statement that is running; the session stays on it and F10 runs it again |
+
+While a session is open the statement it stopped on has a coloured background and `▶` in the gutter (red when
+there is a breakpoint on it too), the status bar says `DEBUG line n`, and the results pane has two more tabs:
+**Locals** (every variable declared so far with its type and value, then `@@ROWCOUNT`, `@@ERROR`, `SCOPE_IDENTITY()`,
+`@@TRANCOUNT`, `XACT_STATE()`, `@@FETCH_STATUS`, and the error being handled in a `CATCH`) and **Watch** (each watch
+with its value after the last step; `a` adds one, `d` removes the selected one, `:watch` and `:unwatch` too). Result
+sets, `PRINT`, `RAISERROR` and errors go to Results and Messages as in a normal run. The editor is read-only until the
+session ends; breakpoints and watches belong to the buffer and stay for the next session, and breakpoints move with
+lines added or removed above them.
+
+**The transaction.** The session runs inside a transaction Kiln opens, so nothing the script does is kept unless you
+say so. When the script ends, or on Shift+F5, Kiln asks: **c** commits, **r** rolls back, Esc goes on debugging.
+Enter commits, except on a connection tagged prod (see [Safety](#safety)), where Enter rolls back. The status bar shows
+`TRAN n` throughout, counting Kiln's transaction; Locals shows the script's own `@@TRANCOUNT`, without it. Debugging
+will not start while the buffer already has a transaction open (commit or roll it back first), `:commit` and
+`:rollback` are refused during a session, and the dangerous-statement question is asked before a session starts as it
+is before a run.
+
+**Errors.** An error inside `TRY` goes to its `CATCH`, where `ERROR_MESSAGE()`, `ERROR_NUMBER()`, `ERROR_LINE()` (the
+line in the script's batch) and the rest work, and a bare `THROW` rethrows to the next `CATCH` out. An error outside
+`TRY` stops the session on the statement, with the error in Messages and the line marked; F10 goes on after it as SQL
+Server would (the next statement after a statement-level error, the next batch after one that aborts the batch).
+
+Where it differs from running the script:
+
+- Each statement is its own batch. Temp tables, cursors, `SET` options and transactions carry over (it is one
+  session), but anything scoped to a batch does not: a variable is re-declared with its value each time.
+- Table variables are replaced by temp tables (`#kiln_dbg_t_…`), so they take part in transactions: a rollback empties
+  them, which a real table variable would not do. Kiln drops them, and its cursors, when the session ends.
+- Cursors are made `GLOBAL` (a `LOCAL` cursor would be deallocated at the end of each statement's batch). Cursor
+  variables (`DECLARE @c CURSOR`) are not supported.
+- `@@ROWCOUNT`, `@@ERROR`, `SCOPE_IDENTITY()` and `@@IDENTITY` are read after each statement and passed to the next;
+  conditions (`IF`, `WHILE`) do not change them, where in a real run evaluating a condition resets `@@ROWCOUNT`.
+- The script's `COMMIT` does not make anything permanent until you commit at the end, and `@@TRANCOUNT` leaves out
+  Kiln's transaction. A `COMMIT` or `ROLLBACK` with no transaction of the script's open is refused as SQL Server refuses
+  it (errors 3902 and 3903) rather than ending Kiln's. A `ROLLBACK` of the script's own transaction, or an error under
+  `XACT_ABORT`, rolls back Kiln's too; Kiln says so in Messages and opens a new one for the rest. A procedure that
+  commits a transaction it did not begin could commit Kiln's.
+- Committing at the end commits everything, including a transaction the script left open.
+- `EXEC` of a procedure, a function call, a trigger and dynamic SQL (`EXEC('…')`, `sp_executesql`) are one step.
+- `CREATE PROCEDURE`, `VIEW`, `FUNCTION`, `TRIGGER` and `SCHEMA` are sent alone, as they must be.
+- Not supported: cursor variables, `BEGIN ATOMIC`, stepping into procedures and dynamic SQL. A script with one of
+  these, or that does not parse, says why in Messages and does not start.
+
 ## Vim mode
 
 Off by default. Turn it on with `kiln --vim` (this run only), with "toggle Vim mode" in the command palette
@@ -735,11 +806,15 @@ Ex commands:
 | `:set clipboard=unnamedplus`, `:set clipboard=` (or `:set noclipboard`) | Yanks and deletes mirrored to the system clipboard or not, remembered (`vimClipboard` in `settings.json`, on when missing) |
 | `:snippet <name>`, `:snip`, `:snippet` | Insert a snippet by name, or pick one from a list; see [Snippets](#snippets) |
 | `:set timeout=N`, `:set maxrows=N` | This buffer's query timeout (seconds) and row cap; `?` shows the value and whose it is, `&` goes back to the default; see [Query timeout and row limit](#query-timeout-and-row-limit) |
+| `:debug` | Debug the script or selection, like Alt+F5; see [Debugger](#debugger) |
+| `:break [line]`, `:breakpoint [line]`, `:break clear` | Set or clear a breakpoint on the cursor's line (or the line given), or clear them all. (`:bp` is `:bprevious`, as in Vim) |
+| `:step`, `:stepin`, `:stepout` (`:finish`), `:continue` (`:cont`), `:stop` | Debugger: step over, step into, run to the end, continue, stop |
+| `:watch [expr]`, `:unwatch [n \| *]` | Add a watch (without an expression: the prompt), remove watch *n* or all of them |
 | `:<n>`, `:$` | Go to a line |
 
 Anything else says `Not an editor command: foo`.
 
-Kiln's own keys keep working in every mode: F5/F8 run, F6/F9, Ctrl+P, Ctrl+S, Ctrl+O, Ctrl+N, Ctrl+T, Ctrl+W, Ctrl+PageUp/PageDown, Alt+1 to Alt+9, Ctrl+Q. Where they
+Kiln's own keys keep working in every mode: F5/F8 run, F6/Ctrl+F9, the debugger's (Alt+F5, F9, F10, F11, Shift+F5), Ctrl+P, Ctrl+S, Ctrl+O, Ctrl+N, Ctrl+T, Ctrl+W, Ctrl+PageUp/PageDown, Alt+1 to Alt+9, Ctrl+Q. Where they
 overlap Vim's:
 
 - **Esc** leaves Insert, Visual and the `:` line, and drops half a command, before anything else. It cancels a running

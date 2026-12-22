@@ -14,6 +14,7 @@ internal static class ResultTabs
         ResultsTab.Messages,
         .. r.Plan.HasPlan ? [ResultsTab.Plan] : Array.Empty<ResultsTab>(),
         .. r.Stats.HasData ? [ResultsTab.Stats] : Array.Empty<ResultsTab>(),
+        .. r.Debugging ? [ResultsTab.Locals, ResultsTab.Watch] : Array.Empty<ResultsTab>(),
     ];
 
     /// <summary>The labels in the order of <see cref="Order"/>.</summary>
@@ -22,6 +23,8 @@ internal static class ResultTabs
         ResultsTab.Results => r.Sets.Count > 0 ? $"Results ({r.Sets.Count})" : "Results",
         ResultsTab.Messages => r.ErrorCount > 0 ? $"Messages ({r.ErrorCount} error{(r.ErrorCount == 1 ? "" : "s")})" : "Messages",
         ResultsTab.Plan => "Plan",
+        ResultsTab.Locals => "Locals",
+        ResultsTab.Watch => "Watch",
         _ => "Stats",
     })];
 

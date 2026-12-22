@@ -1,0 +1,394 @@
+using System.Collections.Immutable;
+
+using ConsoleForge.Core;
+
+using Kiln.Connection;
+using Kiln.Data.Connections;
+using Kiln.Data.Debugging;
+using Kiln.Debugging;
+using Kiln.Editor;
+using Kiln.Keys;
+using Kiln.Results;
+using Kiln.Settings;
+using Kiln.Tests.Views;
+
+using static Kiln.Tests.Buffers.BufferTests;
+using static Kiln.Tests.Connections.BufferConnectionTests;
+using static Kiln.Tests.Connections.ChangeConnectionTests;
+
+namespace Kiln.Tests.Debugging;
+
+/// <summary>The debugger in the model: its keys, tabs, gutter, the read-only editor, and the commit or rollback question.</summary>
+public class DebuggerModelTests
+{
+    private const string Script = "DECLARE @i int = 1;\nSET @i = @i + 1;\nSELECT @i AS i;";
+
+    private static KilnModel On(string text = Script, ConnectionEnvironment env = ConnectionEnvironment.None)
+    {
+        var m = WithSession(out _);
+        return m with
+        {
+            Editor = EditorState.Open(null, text),
+            Opener = new SessionOpener(Local, "local", env),
+            StoredSettings = new KilnSettings { Autocomplete = false },
+            Width = 120,
+            Height = 30,
+        };
+    }
+
+    private static KeyMsg AltF5 => Key(ConsoleKey.F5, null, alt: true);
+    private static KeyMsg ShiftF5 => Key(ConsoleKey.F5, null, shift: true);
+
+    private static string Screen(KilnModel m) => string.Join('\n', TextScreen.Draw(m.View(), m.Width, m.Height));
+
+    private static KilnModel Ex(KilnModel m, string command) =>
+        Send(Type(Send(m with { Editor = m.Editor.WithVim(true) }, Key(ConsoleKey.Oem1, ':')), command[1..]), Key(ConsoleKey.Enter, '\r'));
+
+    private static DebugStepWork StepWork(KilnModel m) => Assert.IsType<DebugStepWork>(Assert.IsType<Running.RunState>(m.Run).Debug);
+
+    // The server's answer to the step in flight: it ran, and these are the variables' values afterwards.
+    private static KilnModel Answer(KilnModel m, params (string Name, object? Value)[] values) =>
+        Send(m, new DebugStepDoneMsg(m.Run!.Id, new DebugOutcome(true,
+            values.ToImmutableDictionary(v => v.Name.ToLowerInvariant(), v => v.Value), new SystemValues(RowCount: 1))));
+
+    private static int? PausedLine(KilnModel m) => m.Debugger.Session?.State.CurrentSpan?.StartLine;
+
+    // ── Starting ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void Alt_F5_starts_paused_on_the_first_statement_with_the_locals_tab_in_front()
+    {
+        var m = Send(On(), AltF5);
+        Assert.True(m.Debugging);
+        Assert.Null(m.Run);
+        Assert.Equal(1, PausedLine(m));
+        Assert.True(m.Results.Debugging);
+        Assert.Equal(ResultsTab.Locals, m.Results.Tab);
+        Assert.Contains("DEBUG line 1", Screen(m));
+        Assert.Contains("Locals", Screen(m));
+        Assert.Contains("Watch", Screen(m));
+    }
+
+    [Fact]
+    public void Alt_D_and_the_debug_ex_command_start_it_too()
+    {
+        Assert.True(Send(On(), Key(ConsoleKey.D, 'd', alt: true)).Debugging);
+        Assert.True(Ex(On(), ":debug").Debugging);
+    }
+
+    [Fact]
+    public void A_script_that_cannot_be_debugged_says_why_in_the_messages()
+    {
+        var m = Send(On("WHILE 1 = 1 BEGIN BREAK; END\nBREAK;"), AltF5);
+        Assert.False(m.Debugging);
+        Assert.Equal(ResultsTab.Messages, m.Results.Tab);
+        Assert.Contains(m.Results.Log, l => l.Text.Contains("Cannot debug: Line 2", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void An_open_transaction_refuses_to_start_because_the_debugger_needs_the_outermost_one()
+    {
+        var m = Send(On() with { OpenTransactions = 1 }, AltF5);
+        Assert.False(m.Debugging);
+        Assert.True(m.NoticeIsError);
+    }
+
+    [Fact]
+    public void On_prod_a_dangerous_statement_asks_first_and_r_starts_debugging()
+    {
+        var m = Send(On("DELETE FROM dbo.Orders;", ConnectionEnvironment.Prod), AltF5);
+        Assert.IsType<ConfirmDangerousOverlay>(m.Overlay);
+        Assert.False(m.Debugging);
+        var go = Send(m, Key(ConsoleKey.R, 'r'));
+        Assert.Null(go.Overlay);
+        Assert.True(go.Debugging);
+    }
+
+    // ── Stepping ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void F10_sends_the_statement_and_the_answer_moves_to_the_next_one_with_the_value_in_locals()
+    {
+        var m = Send(On(), Key(ConsoleKey.F10));
+        Assert.True(m.Debugging);
+        m = Send(m, Key(ConsoleKey.F10));
+        var work = StepWork(m);
+        Assert.Contains("@i", work.Request.Sql, StringComparison.Ordinal);
+        Assert.Equal((1, 1), m.Editor.RunLines);
+
+        m = Answer(m, ("@i", 1));
+        Assert.Null(m.Run);
+        Assert.Equal(2, PausedLine(m));
+        Assert.Equal(1, m.Debugger.Session!.State.Frame.Find("@i")!.Value);
+        Assert.Contains("@i", Screen(m));
+        Assert.Contains("▶", Screen(m));
+    }
+
+    [Fact]
+    public void F5_continues_to_a_breakpoint_rather_than_running_the_script()
+    {
+        var m = Send(Send(On(), AltF5), Key(ConsoleKey.F9));
+        // The cursor is on line 1: move it to line 3 and set the breakpoint there.
+        m = m with { Debugger = m.Debugger.Toggled(1).Toggled(3) };
+        m = Send(m, Key(ConsoleKey.F5));
+        StepWork(m);
+        m = Answer(m, ("@i", 1));
+        StepWork(m);
+        m = Answer(m, ("@i", 2));
+        Assert.Equal(3, PausedLine(m));
+        Assert.Null(m.Run);
+    }
+
+    [Fact]
+    public void Shift_F11_runs_to_the_end_and_the_question_opens()
+    {
+        var m = Send(Send(On(), AltF5), Key(ConsoleKey.F11, null, shift: true));
+        m = Answer(m, ("@i", 1));
+        m = Answer(m, ("@i", 2));
+        m = Answer(m);
+        Assert.Equal(DebugStatus.Finished, m.Debugger.Session!.State.Status);
+        var end = Assert.IsType<DebugEndOverlay>(m.Overlay);
+        Assert.True(end.Finished);
+        Assert.Contains("The script has finished.", Screen(m));
+    }
+
+    [Fact]
+    public void Outside_a_session_F5_runs_and_shift_F11_does_nothing()
+    {
+        var run = Send(On(), Key(ConsoleKey.F5));
+        Assert.NotNull(run.Run);
+        Assert.Null(run.Run!.Debug);
+        Assert.False(run.Debugging);
+        var nothing = Send(On(), Key(ConsoleKey.F11, null, shift: true));
+        Assert.False(nothing.Debugging);
+        Assert.Null(nothing.Run);
+    }
+
+    [Fact]
+    public void Esc_cancels_the_step_in_flight_and_the_session_stays_paused()
+    {
+        var m = Send(Send(On(), AltF5), Key(ConsoleKey.F10));
+        var (cancelling, cmd) = Step(m, Key(ConsoleKey.Escape));
+        Assert.NotNull(cmd);
+        Assert.True(cancelling.Run!.Cancelling);
+        var after = Send(cancelling, new DebugStepDoneMsg(m.Run!.Id, new DebugOutcome(false, ImmutableDictionary<string, object?>.Empty, Cancelled: true)));
+        Assert.True(after.Debugging);
+        Assert.Equal(1, PausedLine(after));
+        Assert.Contains(after.Results.Log, l => l.Text.Contains("Cancelled", StringComparison.Ordinal));
+    }
+
+    // ── Breakpoints ──────────────────────────────────────────────────────────
+
+    [Fact]
+    public void F9_in_the_editor_toggles_a_breakpoint_and_the_gutter_shows_it()
+    {
+        var m = Send(On(), Key(ConsoleKey.F9));
+        Assert.Equal([1], m.Debugger.Breakpoints);
+        Assert.Null(m.Maximized);
+        Assert.Contains("●", Screen(m));
+        Assert.Empty(Send(m, Key(ConsoleKey.F9)).Debugger.Breakpoints);
+    }
+
+    [Fact]
+    public void Ctrl_F9_still_maximizes_and_F9_outside_the_editor_too()
+    {
+        Assert.Equal(Pane.Editor, Send(On(), Key(ConsoleKey.F9, null, ctrl: true)).Maximized);
+        var results = Send(On() with { Focus = Pane.Results }, Key(ConsoleKey.F9));
+        Assert.Equal(Pane.Results, results.Maximized);
+        Assert.Empty(results.Debugger.Breakpoints);
+    }
+
+    [Fact]
+    public void The_break_ex_command_takes_a_line_or_clears_them_all()
+    {
+        var m = Ex(On(), ":break 3");
+        Assert.Equal([3], m.Debugger.Breakpoints);
+        m = Ex(m, ":breakpoint 2");
+        Assert.Equal([2, 3], m.Debugger.Breakpoints);
+        Assert.Empty(Ex(m, ":break clear").Debugger.Breakpoints);
+        Assert.True(Ex(m, ":break 99").NoticeIsError);
+    }
+
+    [Fact]
+    public void Breakpoints_move_with_lines_added_or_removed_above_them()
+    {
+        var m = On() with { Debugger = new DebuggerState().Toggled(2).Toggled(3) };
+        // A new line at the top pushes both down.
+        var added = Send(m, Key(ConsoleKey.Enter, '\r'));
+        Assert.Equal([3, 4], added.Debugger.Breakpoints);
+        // And taking it away brings them back.
+        var removed = Send(added, Key(ConsoleKey.Backspace, '\b'));
+        Assert.Equal([2, 3], removed.Debugger.Breakpoints);
+    }
+
+    // ── Read-only while debugging ────────────────────────────────────────────
+
+    [Fact]
+    public void The_editor_is_read_only_while_debugging()
+    {
+        var m = Send(On(), AltF5);
+        var typed = Send(m, Key(ConsoleKey.X, 'x'));
+        Assert.Equal(m.Editor.FullText, typed.Editor.FullText);
+        Assert.Contains("read-only", typed.Notice, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Format_is_refused_while_debugging_and_the_text_stays()
+    {
+        const string messy = "select a,b from t where x=1;\nselect 2;";
+        var m = Send(On(messy), AltF5);
+        var (refused, cmd) = Step(m, new FormatMsg());
+        Assert.Null(cmd);
+        Assert.Equal(KilnModel.ReadOnlyWhileDebugging, refused.Notice);
+        Assert.Equal(messy, refused.Editor.FullText);
+    }
+
+    [Fact]
+    public void A_format_asked_for_before_the_session_does_not_land_in_it()
+    {
+        const string messy = "select a,b from t where x=1;\nselect 2;";
+        var before = On(messy);
+        var formatted = Formatting.Compute(before.PlanFormat(false));
+        var m = Send(Send(before, AltF5), formatted);
+        Assert.Equal(KilnModel.ReadOnlyWhileDebugging, m.Notice);
+        Assert.DoesNotContain("Formatted", m.Notice, StringComparison.Ordinal);
+        Assert.Equal(messy, m.Editor.FullText);
+        Assert.True(m.Debugging);
+    }
+
+    [Fact]
+    public void Commit_and_rollback_commands_are_refused_while_the_debugger_owns_the_transaction()
+    {
+        var m = Send(On(), AltF5) with { OpenTransactions = 1 };
+        var refused = Send(m, new CommitMsg());
+        Assert.True(refused.NoticeIsError);
+        Assert.True(refused.Debugging);
+    }
+
+    // ── Ending ───────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void Shift_F5_asks_and_on_a_prod_connection_enter_rolls_back()
+    {
+        var m = Send(Send(On(env: ConnectionEnvironment.Prod), AltF5), ShiftF5);
+        var end = Assert.IsType<DebugEndOverlay>(m.Overlay);
+        Assert.True(end.RollbackByDefault);
+        Assert.Contains("Enter rolls back", Screen(m));
+        var (ending, cmd) = Step(m, Key(ConsoleKey.Enter, '\r'));
+        Assert.NotNull(cmd);
+        Assert.Null(ending.Overlay);
+        Assert.True(ending.Debugger.Session!.Ending);
+        Assert.Equal("Rolling back…", ending.Notice);
+
+        var done = Send(ending, new DebugEndedMsg(ending.ActiveId, Commit: false, Remaining: 0, Error: null));
+        Assert.False(done.Debugging);
+        Assert.False(done.Results.Debugging);
+        Assert.Equal(ResultsTab.Messages, done.Results.Tab);
+        Assert.Equal(0, done.OpenTransactions);
+        Assert.Contains(done.Results.Log, l => l.Text.Contains("rolled back", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Elsewhere_enter_commits_and_r_still_rolls_back()
+    {
+        var m = Send(Send(On(), AltF5), ShiftF5);
+        Assert.False(Assert.IsType<DebugEndOverlay>(m.Overlay).RollbackByDefault);
+        Assert.Equal("Committing…", Send(m, Key(ConsoleKey.Enter, '\r')).Notice);
+        Assert.Equal("Rolling back…", Send(m, Key(ConsoleKey.R, 'r')).Notice);
+        Assert.Equal("Committing…", Send(m, Key(ConsoleKey.C, 'c')).Notice);
+    }
+
+    [Fact]
+    public void Esc_in_the_question_goes_on_debugging()
+    {
+        var m = Send(Send(Send(On(), AltF5), ShiftF5), Key(ConsoleKey.Escape));
+        Assert.Null(m.Overlay);
+        Assert.True(m.Debugging);
+        Assert.False(m.Debugger.Session!.Ending);
+    }
+
+    [Fact]
+    public void A_failed_commit_keeps_the_session_so_it_can_be_tried_again()
+    {
+        var m = Send(Send(Send(On(), AltF5), ShiftF5), Key(ConsoleKey.C, 'c'));
+        var failed = Send(m, new DebugEndedMsg(m.ActiveId, Commit: true, Remaining: null, Error: "broken"));
+        Assert.True(failed.Debugging);
+        Assert.False(failed.Debugger.Session!.Ending);
+        Assert.True(failed.NoticeIsError);
+    }
+
+    [Fact]
+    public void Stop_while_a_step_runs_cancels_it_and_asks_when_it_has_stopped()
+    {
+        var m = Send(Send(On(), AltF5), Key(ConsoleKey.F10));
+        var (stopping, cmd) = Step(m, ShiftF5);
+        Assert.NotNull(cmd);
+        Assert.Null(stopping.Overlay);
+        var stopped = Send(stopping, new DebugStepDoneMsg(m.Run!.Id, new DebugOutcome(false, ImmutableDictionary<string, object?>.Empty, Cancelled: true)));
+        Assert.IsType<DebugEndOverlay>(stopped.Overlay);
+    }
+
+    // ── Watches ──────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void Shift_F9_asks_for_an_expression_and_a_paused_session_evaluates_it()
+    {
+        var m = Send(Send(On(), AltF5), Key(ConsoleKey.F9, null, shift: true));
+        Assert.IsType<WatchPromptOverlay>(m.Overlay);
+        m = Send(Type(m, "@i * 2"), Key(ConsoleKey.Enter, '\r'));
+        Assert.Null(m.Overlay);
+        Assert.Equal(["@i * 2"], m.Debugger.Watches);
+        Assert.Equal(ResultsTab.Watch, m.Results.Tab);
+        var work = Assert.IsType<DebugWatchWork>(m.Run!.Debug);
+        Assert.Equal("@i * 2", Assert.Single(work.Watches).Expression);
+
+        m = Send(m, new WatchesEvaluatedMsg(m.Run!.Id, [new WatchValue("@i * 2", 4, "int", null)]));
+        Assert.Null(m.Run);
+        Assert.Contains("@i * 2", Screen(m));
+        Assert.Contains("4", Screen(m));
+    }
+
+    [Fact]
+    public void After_a_step_the_watches_are_evaluated_again()
+    {
+        var m = Ex(On(), ":watch @i");
+        Assert.Equal(["@i"], m.Debugger.Watches);
+        m = Send(Send(m, AltF5), Key(ConsoleKey.F10));
+        m = Answer(m, ("@i", 1));
+        Assert.IsType<DebugWatchWork>(m.Run!.Debug);
+    }
+
+    [Fact]
+    public void In_the_watch_tab_d_removes_the_selected_watch_and_unwatch_clears_them()
+    {
+        var m = Ex(Ex(On(), ":watch @a"), ":watch @b") with { Focus = Pane.Results };
+        m = m with { Results = m.Results with { Debugging = true } };
+        m = m with { Results = m.Results.WithTab(ResultsTab.Watch) };
+        m = Send(m, Key(ConsoleKey.D, 'd'));
+        Assert.Single(m.Debugger.Watches);
+        Assert.Empty(Ex(m with { Focus = Pane.Editor }, ":unwatch").Debugger.Watches);
+    }
+
+    // ── Buffers ──────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void Each_buffer_keeps_its_own_breakpoints()
+    {
+        var m = Send(On(), Key(ConsoleKey.F9));
+        var other = NewBuffer(m);
+        Assert.Empty(other.Debugger.Breakpoints);
+        var back = Send(other, new SwitchBufferMsg(0));
+        Assert.Equal([1], back.Debugger.Breakpoints);
+    }
+
+    [Fact]
+    public void The_palette_lists_the_debugger_commands()
+    {
+        var bindings = KilnKeys.For(On().KeyContext).Bindings.Select(b => b.HelpDescription).ToList();
+        Assert.Contains("debug script or selection", bindings);
+        Assert.Contains("toggle breakpoint", bindings);
+        Assert.Contains("debug: step over", bindings);
+        Assert.Contains("debug: add watch…", bindings);
+        Assert.Contains("debug: clear all breakpoints", bindings);
+    }
+}
