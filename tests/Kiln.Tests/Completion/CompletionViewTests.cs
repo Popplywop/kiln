@@ -118,4 +118,18 @@ public class CompletionViewTests
         var palette = Send(m, new OpenPaletteMsg());
         Assert.DoesNotContain(Draw(palette), l => l.Contains("Sales · table"));
     }
+
+    [Fact]
+    public void A_loading_row_and_a_database_are_drawn_with_their_markers()
+    {
+        var m = Typed("SELECT * FROM ");
+        m = m with { Schemas = m.Schemas.SetItem(KilnModel.SchemaKey("srv", "master"), new Kiln.Completion.SchemaEntry(MultiPartCompletionTests.Local)) };
+        var (opened, _) = Step(m, Key(ConsoleKey.Spacebar, ' ', ctrl: true));
+        Assert.Contains(Draw(Frame.Settle(opened)), l => l.Contains("d AdventureWorks2022") && l.Contains("database"));
+        Assert.Contains(Draw(Frame.Settle(opened)), l => l.Contains("l LS1") && l.Contains("linked server"));
+
+        var waiting = Frame.Settle(Type(m, "AdventureWorks2022."));
+        Assert.Equal(["loading…"], waiting.ActiveCompletion!.Items.Select(i => i.Label));
+        Assert.Contains(Draw(waiting), l => l.Contains("… loading…"));
+    }
 }

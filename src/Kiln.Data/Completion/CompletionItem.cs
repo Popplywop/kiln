@@ -31,6 +31,18 @@ public enum CompletionKind
 
     /// <summary>A longer piece of text, such as <c>SELECT TOP (100) * FROM</c>.</summary>
     Snippet,
+
+    /// <summary>A database of the server.</summary>
+    Database,
+
+    /// <summary>A linked server.</summary>
+    LinkedServer,
+
+    /// <summary>
+    /// Not a candidate but a word about the list: a read in progress, or why one failed. It has nothing to insert,
+    /// is shown dimmed after the candidates and is never picked.
+    /// </summary>
+    Status,
 }
 
 /// <summary>One thing the user can pick.</summary>
@@ -57,11 +69,23 @@ public sealed record CompletionItem(string Label, CompletionKind Kind, string In
 /// <param name="Items">The candidates, best first. Empty when there is nothing to offer.</param>
 public sealed record CompletionResult(int Start, int End, string Prefix, IReadOnlyList<CompletionItem> Items)
 {
+    /// <summary>
+    /// What the list is waiting for: answers from <see cref="CompletionOptions.Remote"/> that were not there yet
+    /// (<see cref="RemoteStatus.Missing"/>), each shown as a <see cref="CompletionKind.Status"/> row until it is. The caller reads them and completes again when they arrive.
+    /// </summary>
+    public IReadOnlyList<RemoteKey> Requests { get; init; } = [];
+
+    /// <summary>Every answer the list shows a row for, asked for yet or not: the list is worth completing again when one of these arrives.</summary>
+    public IReadOnlyList<RemoteKey> Needs { get; init; } = [];
+
     /// <summary>Nothing to offer at <paramref name="at"/>.</summary>
     public static CompletionResult None(int at) => new(at, at, "", []);
 
     /// <summary>Whether there is anything to pick.</summary>
     public bool HasItems => Items.Count > 0;
+
+    /// <summary>Whether there is anything to pick: a list of nothing but <see cref="CompletionKind.Status"/> rows has not.</summary>
+    public bool HasChoices => Items.Any(i => i.Kind != CompletionKind.Status);
 }
 
 /// <summary>Choices for <see cref="SqlCompleter"/>.</summary>
@@ -69,6 +93,9 @@ public sealed record CompletionOptions
 {
     /// <summary>How keywords are written when inserted; <see cref="KeywordCase.Upper"/> by default, as the formatter's.</summary>
     public KeywordCase KeywordCase { get; init; } = KeywordCase.Upper;
+
+    /// <summary>Where the names of other databases and of linked servers come from, or null when only the connected database is completed.</summary>
+    public IRemoteSchemas? Remote { get; init; }
 
     /// <summary>The most candidates returned.</summary>
     public int MaxItems { get; init; } = 300;

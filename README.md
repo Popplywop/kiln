@@ -12,7 +12,7 @@ A terminal IDE for SQL Server and T-SQL, built on
 - Connect from the command line, a saved connection or `KILN_CONNECTION`; a SQL login's password is asked for
 - Optional Vim editing in the editor (`--vim`, or "toggle Vim mode" in the palette), see [Vim mode](#vim-mode)
 - Find and replace in the editor, with whole-word and case options
-- Autocomplete from the connected database: tables, views, columns (aliases resolved), procedures, functions and keywords; see [Autocomplete](#autocomplete)
+- Autocomplete from the connected database: tables, views, columns (aliases resolved), procedures, functions and keywords, and `db.schema.table` and linked-server `server.db.schema.table` names; see [Autocomplete](#autocomplete)
 - Format the document or the selection through Microsoft's T-SQL parser, comments kept, in one undo step: see [Formatting](#formatting)
 - Several buffers, like SSMS query tabs: each has its own file, undo history, results and connection, so a long query in one does not hold up another; a buffer can be pointed at another server (Alt+C) and the object explorer shows every server in use; see [Buffers](#buffers) and [Connections per buffer](#connections-per-buffer)
 - A T-SQL editor with syntax highlighting and parse errors marked in the gutter, open (with path completion), new and save files
@@ -338,12 +338,13 @@ What is offered depends on where the cursor is:
 - After `EXEC`: procedures; after the name, its parameters
 - After `INSERT INTO t (`: the columns of `t`. After `AS`, `CAST(x AS`, a column name in `CREATE TABLE`: data types
 - Anywhere else: keywords, with a few statement snippets (`SELECT * FROM`, `INSERT INTO`) at the start of a statement
+- Names with more parts, see [Other databases and linked servers](#other-databases-and-linked-servers)
 
 Nothing is offered inside comments or string literals. Matching ignores case and ranks an exact match first,
 then a prefix, then the start of a word (`soh` finds `SalesOrderHeader`, `order_id` finds `OrderID`), then anything
 containing it. Names that need them are bracketed (`[Order Details]`); keywords follow `format.keywordCase`
-(see [Formatting](#formatting)). Each row shows a marker (`k` keyword, `s` schema, `t` table, `v` view,
-`c` column, `f` function, `p` procedure, `a` alias), the name, and the type or owner dimmed.
+(see [Formatting](#formatting)). Each row shows a marker (`k` keyword, `s` schema, `d` database, `l` linked server,
+`t` table, `v` view, `c` column, `f` function, `p` procedure, `a` alias), the name, and the type or owner dimmed.
 
 The names come from one read of the catalog per server and database, made in the background when a buffer connects
 or changes database; until it arrives only keywords are offered. The result is cached for the session and shared by
@@ -351,6 +352,33 @@ the buffers on that database. It is read again after a script that runs `CREATE`
 you choose "Refresh IntelliSense cache" in the palette. Only names you can see are listed (the server's own
 metadata visibility rules apply). If the read fails the error is shown once and the list stays keyword-only until
 you refresh.
+
+### Other databases and linked servers
+
+After `FROM`, `JOIN`, `INTO`, `UPDATE` and the like the list also offers the server's **databases** (`d`) and its **linked
+servers** (`l`, from `sys.servers`), which come with the schema. A name is then completed part by part, brackets or none,
+any case; only the last part is replaced, and a name that needs brackets (`[Order Details]`, `[we]]ird]`, `[a.b]`) is
+inserted with them:
+
+| You type | The list holds |
+|---|---|
+| `db.` | that database's schemas (a name that is also a schema of the connected database is the schema, as in T-SQL) |
+| `db.schema.` | its tables and views (after `EXEC`, its procedures); `db..` is the same for `dbo` |
+| `db.schema.table.`, or an alias of it (`FROM db.sch.T t WHERE t.`) | the table's columns; so do `SELECT` lists and `INSERT INTO db.sch.T (` |
+| `linked.` | that linked server's databases |
+| `linked.db.` | the schemas in it |
+| `linked.db.schema.` | its tables and views; `linked.db..` is the same for `dbo` |
+| `linked.db.schema.table.`, or an alias of it | the table's columns |
+
+The connected database is read from the schema already here. Anything else is **read on demand, in the background, the
+first time it is wanted**: another database of the server with the same read as the connected one (30 s limit), a linked
+server through its own `sp_catalogs`, `sp_tables_ex` and `sp_columns_ex` (parameterised; 10 s limit). Meanwhile the list
+shows a dimmed `loading…` row after the candidates, which fills in when the answer arrives if the list is still open at
+the same place; a failure or timeout is a dimmed `could not read: …` row. The rows are never picked, and a list with only
+them leaves Enter and Tab to the editor. Each answer is asked for once per server and name, however many keystrokes or
+buffers want it, and is kept (a failed one too, so a dead linked server costs one timeout) until "Refresh IntelliSense
+cache", which forgets the other databases and linked servers along with re-reading the connected database. The read uses
+the buffer's own connection settings. Procedures of a linked server (`EXEC linked.db.schema.`) are not completed.
 
 Turn the automatic opening off with `"autocomplete": false` in `~/.config/kiln/settings.json` or "toggle
 autocomplete" in the palette; Ctrl+Space still works, and loads the names the first time it is used.

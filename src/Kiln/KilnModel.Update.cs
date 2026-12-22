@@ -295,6 +295,10 @@ internal sealed partial record KilnModel
                 return OnSchemaLoaded(loaded);
             case SchemaLoadFailedMsg failed:
                 return OnSchemaLoadFailed(failed);
+            case RemoteLoadedMsg remote:
+                return OnRemoteLoaded(remote);
+            case RemoteLoadFailedMsg remoteFailed:
+                return OnRemoteLoadFailed(remoteFailed);
         }
         return this;
     }

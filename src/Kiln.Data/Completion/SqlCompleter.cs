@@ -65,6 +65,7 @@ public static class SqlCompleter
         private bool _bracketed;
         private TableKinds _tableKinds = TableKinds.All;
         private Dictionary<string, IReadOnlyList<SchemaColumn>>? _temps;
+        private readonly RemoteAccess _remote;
 
         public Run(string text, int cursor, SchemaSnapshot schema, CompletionOptions options)
         {
@@ -73,6 +74,7 @@ public static class SqlCompleter
             _schema = schema;
             _options = options;
             _case = options.KeywordCase;
+            _remote = new RemoteAccess(options.Remote, schema);
         }
 
         public CompletionResult Execute()
@@ -87,7 +89,7 @@ public static class SqlCompleter
             var end = _bracketed && _cursor < _text.Length && _text[_cursor] == ']' ? _cursor + 1 : _cursor;
 
             _w = SqlWindow.Lex(_text, _probe.WindowStart, _probe.WindowEnd, _probe.BracketStart, _cursor);
-            _builder = new ScopeBuilder(_w, _schema, TempColumns);
+            _builder = new ScopeBuilder(_w, _schema, TempColumns, _remote);
             var p = _w.LastEndingBy(_wordStart);
 
             var starts = _builder.StatementStarts();
@@ -103,7 +105,8 @@ public static class SqlCompleter
             _scope = ScopeBuilder.Innermost(_root, p + 1);
 
             var items = Candidates(p, prefix);
-            return new CompletionResult(_wordStart, end, prefix, Ranked(items, prefix));
+            var ranked = Ranked(items, prefix);
+            return new CompletionResult(_wordStart, end, prefix, ranked) { Requests = _remote.Requests, Needs = _remote.Needs };
         }
 
         private static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || c is '_' or '@' or '#' or '$';
@@ -121,8 +124,15 @@ public static class SqlCompleter
         {
             var scored = new List<(CompletionItem Item, int Score)>();
             var seen = new HashSet<(string, CompletionKind, string)>();
+            var statuses = new List<CompletionItem>();
             foreach (var item in items)
             {
+                // What a list says about itself ("loading…") is not matched against what was typed, and comes last.
+                if (item.Kind == CompletionKind.Status)
+                {
+                    if (!statuses.Contains(item)) statuses.Add(item);
+                    continue;
+                }
                 var score = NameMatcher.Score(item.Filter ?? item.Label, prefix);
                 if (score < 0) continue;
                 // A prefix that is the whole of a keyword is no suggestion: what is typed is already what would be inserted.
@@ -137,7 +147,8 @@ public static class SqlCompleter
                 .ThenBy(s => s.Item.Label, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(s => s.Item.Detail, StringComparer.OrdinalIgnoreCase)
                 .Take(_options.MaxItems)
-                .Select(s => s.Item)];
+                .Select(s => s.Item)
+                .Concat(statuses)];
         }
 
         // ── What goes here ───────────────────────────────────────────────────
@@ -304,33 +315,129 @@ public static class SqlCompleter
 
         private IEnumerable<CompletionItem> Qualified(int dot)
         {
-            // x.y. : the names before the dot, read backwards.
+            // x.y. : the names before the dot, read backwards. Two dots in a row (db..t) leave the schema out: an empty part.
             var parts = new List<string>();
             var i = dot;
-            while (_w.IsPunct(i, '.') && _w.IsName(i - 1) && i - 1 >= _stmtFrom)
+            while (_w.IsPunct(i, '.') && i >= _stmtFrom)
             {
-                parts.Insert(0, _w.Name(i - 1));
-                i -= 2;
+                if (_w.IsName(i - 1) && i - 1 >= _stmtFrom)
+                {
+                    parts.Insert(0, _w.Name(i - 1));
+                    i -= 2;
+                }
+                else if (_w.IsPunct(i - 1, '.') && i - 1 >= _stmtFrom)
+                {
+                    parts.Insert(0, "");
+                    i -= 1;
+                }
+                else break;
             }
-            if (parts.Count == 0) return [];
+            if (parts.Count == 0 || parts[0].Length == 0 || parts.Count > 4) return [];
             // What the chain stands in the place of tells which kind of object is wanted after it.
             var around = Decide(i, "", out _);
 
             var tableLike = around is Ctx.Table;
-            if (parts.Count == 1)
+            var objects = around is Ctx.Table or Ctx.Procedure;
+            switch (parts.Count)
             {
-                var q = parts[0];
-                if (!tableLike && around != Ctx.Procedure && ColumnsOfSource(q) is { } viaSource) return viaSource;
-                if (_schema.HasSchema(q)) return InSchema(q, around);
-                if (around == Ctx.Table && SourceNamed(q) is { } cte) return Columns(cte.Columns, null);
-                if (_schema.FindObject(null, q) is { } bare) return Columns(bare.Columns, null);
-                return [];
+                case 1:
+                    {
+                        var q = parts[0];
+                        if (!tableLike && around != Ctx.Procedure && ColumnsOfSource(q) is { } viaSource) return viaSource;
+                        if (_schema.HasSchema(q)) return InSchema(_schema, q, around);
+                        // A name that is no schema here may be a database (its schemas) or a linked server (its databases).
+                        if (objects && _remote.IsDatabase(q)) return InDatabase(q, s => SchemaItems(SchemasWith(s, around)));
+                        if (tableLike && _remote.IsLinked(q)) return CatalogsOf(q);
+                        if (around == Ctx.Table && SourceNamed(q) is { } cte) return Columns(cte.Columns, null);
+                        if (_schema.FindObject(null, q) is { } bare) return Columns(bare.Columns, null);
+                        return [];
+                    }
+                case 2:
+                    {
+                        var (first, second) = (parts[0], parts[1]);
+                        if (_schema.FindObject(first, second) is { } obj) return Columns(obj.Columns, null);
+                        if (objects && _remote.IsLinked(first)) return SchemasOfLinked(first, second);
+                        // db.schema. and db.. (the schema left out, which is dbo for most)
+                        if (objects && _remote.IsDatabase(first)) return InDatabase(first, s => InSchema(s, second.Length == 0 ? SchemaSnapshot.DefaultSchema : second, around));
+                        if (_schema.HasSchema(second)) return InSchema(_schema, second, around);
+                        return [];
+                    }
+                case 3:
+                    {
+                        var (first, second, third) = (parts[0], parts[1], parts[2]);
+                        // linked.db.schema. : what is in the schema, over there
+                        if (_remote.IsLinked(first)) return objects ? TablesOfLinked(first, second, third) : [];
+                        // db.schema.table. : its columns, wherever the database is
+                        if (_remote.IsDatabase(first))
+                            return InDatabase(first, s => s.FindObject(second.Length == 0 ? null : second, third) is { } t ? Columns(t.Columns, null) : []);
+                        return LocalColumns(second, third, around);
+                    }
+                default:
+                    {
+                        // linked.db.schema.table. : its columns, over there
+                        if (_remote.IsLinked(parts[0])) return ColumnsOfLinked(parts[0], parts[1], parts[2], parts[3]);
+                        return LocalColumns(parts[2], parts[3], around);
+                    }
             }
-            var table = parts[^1];
-            var owner = parts[^2];
+        }
+
+        // The old reading of a name with more parts than it was ever looked into: by its last two, in the connected database.
+        private IEnumerable<CompletionItem> LocalColumns(string owner, string table, Ctx around)
+        {
             if (_schema.FindObject(owner, table) is { } obj) return Columns(obj.Columns, null);
-            if (_schema.HasSchema(table)) return InSchema(table, around);
+            if (_schema.HasSchema(table)) return InSchema(_schema, table, around);
             return [];
+        }
+
+        // ── Other databases and linked servers ───────────────────────────────
+
+        private static CompletionItem LoadingRow() => new("loading…", CompletionKind.Status, "") { Rank = 9 };
+
+        private static CompletionItem ErrorRow(string? error)
+        {
+            var line = (error ?? "").Split('\n', 2)[0].Trim();
+            return new CompletionItem(line.Length == 0 ? "could not read" : "could not read: " + line, CompletionKind.Status, "") { Rank = 9 };
+        }
+
+        // What to show for an answer that is not here: that it is coming, or why it will not.
+        private static IEnumerable<CompletionItem> NotReady(RemoteStatus status, string? error) =>
+            [status == RemoteStatus.Failed ? ErrorRow(error) : LoadingRow()];
+
+        // `from` over the names of database <db>: the connected one is already here, any other is read once when it is first wanted.
+        private IEnumerable<CompletionItem> InDatabase(string db, Func<SchemaSnapshot, IEnumerable<CompletionItem>> from)
+        {
+            if (_remote.IsCurrent(db)) return from(_schema);
+            var answer = _remote.Database(db);
+            return answer.Status == RemoteStatus.Ready ? from(answer.Value!) : NotReady(answer.Status, answer.Error);
+        }
+
+        private IEnumerable<CompletionItem> CatalogsOf(string linked)
+        {
+            var answer = _remote.Catalogs(linked);
+            if (answer.Status != RemoteStatus.Ready) return NotReady(answer.Status, answer.Error);
+            return answer.Value!.Select(d => new CompletionItem(d, CompletionKind.Database, Quote(d) + ".", "database") { Rank = 0 });
+        }
+
+        private IEnumerable<CompletionItem> SchemasOfLinked(string linked, string catalog)
+        {
+            var answer = _remote.Tables(linked, catalog);
+            if (answer.Status != RemoteStatus.Ready) return NotReady(answer.Status, answer.Error);
+            return SchemaItems(answer.Value!.Select(t => t.Schema).Where(s => s.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase));
+        }
+
+        private IEnumerable<CompletionItem> TablesOfLinked(string linked, string catalog, string schema)
+        {
+            var answer = _remote.Tables(linked, catalog);
+            if (answer.Status != RemoteStatus.Ready) return NotReady(answer.Status, answer.Error);
+            var want = schema.Length == 0 ? SchemaSnapshot.DefaultSchema : schema;
+            return Objects(answer.Value!.Where(t => string.Equals(t.Schema, want, StringComparison.OrdinalIgnoreCase))
+                .Select(t => new SchemaObject(t.Schema, t.Name, t.Kind, [])), qualify: false);
+        }
+
+        private IEnumerable<CompletionItem> ColumnsOfLinked(string linked, string catalog, string schema, string table)
+        {
+            var answer = _remote.Columns(linked, catalog, schema.Length == 0 ? SchemaSnapshot.DefaultSchema : schema, table);
+            return answer.Status == RemoteStatus.Ready ? Columns(answer.Value!, null) : NotReady(answer.Status, answer.Error);
         }
 
         private Source? SourceNamed(string qualifier)
@@ -349,18 +456,19 @@ public static class SqlCompleter
         {
             var source = SourceNamed(qualifier);
             if (source is null) return null;
+            if (source.Status != RemoteStatus.Ready) return NotReady(source.Status, source.Error);
             // A table named without a schema whose columns are unknown here may still be in the snapshot.
-            var columns = source.Columns.Count > 0 || source.Table is not null ? source.Columns : (_schema.FindObject(null, qualifier)?.Columns ?? []);
+            var columns = source.Columns.Count > 0 || source.Table is not null || source.Remote ? source.Columns : (_schema.FindObject(null, qualifier)?.Columns ?? []);
             return Columns(columns, null);
         }
 
         private IEnumerable<CompletionItem> Columns(IReadOnlyList<SchemaColumn> columns, string? qualifier) =>
             columns.Select(c => new CompletionItem(c.Name, CompletionKind.Column, Quote(c.Name), c.Type.Length == 0 ? qualifier : qualifier is null ? c.Type : qualifier + " · " + c.Type) { Rank = 0 });
 
-        private IEnumerable<CompletionItem> InSchema(string schema, Ctx around)
+        private IEnumerable<CompletionItem> InSchema(SchemaSnapshot snapshot, string schema, Ctx around)
         {
-            var objects = _schema.Objects.Where(o => string.Equals(o.Schema, schema, StringComparison.OrdinalIgnoreCase));
-            var routines = _schema.Routines.Where(r => string.Equals(r.Schema, schema, StringComparison.OrdinalIgnoreCase));
+            var objects = snapshot.Objects.Where(o => string.Equals(o.Schema, schema, StringComparison.OrdinalIgnoreCase));
+            var routines = snapshot.Routines.Where(r => string.Equals(r.Schema, schema, StringComparison.OrdinalIgnoreCase));
             return around switch
             {
                 Ctx.Table => Objects(objects, qualify: false).Concat(Routines(routines.Where(r => r.Kind == RoutineKind.TableFunction), qualify: false)),
@@ -407,7 +515,7 @@ public static class SqlCompleter
 
         private IEnumerable<CompletionItem> TableItems()
         {
-            foreach (var s in SchemaItems(_schema.Schemas.Where(s => _schema.Objects.Any(o => string.Equals(o.Schema, s, StringComparison.OrdinalIgnoreCase)) || _schema.Routines.Any(r => r.Kind == RoutineKind.TableFunction && string.Equals(r.Schema, s, StringComparison.OrdinalIgnoreCase)))))
+            foreach (var s in SchemaItems(SchemasWith(_schema, Ctx.Table)))
                 yield return s;
             foreach (var o in Objects(_schema.Objects, qualify: true)) yield return o;
             if (_tableKinds == TableKinds.All)
@@ -421,19 +529,34 @@ public static class SqlCompleter
             }
             foreach (var name in Temps().Keys.Where(n => n.StartsWith('#')))
                 yield return new CompletionItem(name, CompletionKind.Table, name, "temp table") { Rank = 0 };
+            // db.schema.table and linked.db.schema.table start with these.
+            foreach (var d in DatabaseItems()) yield return d;
+            foreach (var l in _schema.LinkedServers.Where(l => !_schema.HasDatabase(l)))
+                yield return new CompletionItem(l, CompletionKind.LinkedServer, Quote(l) + ".", "linked server") { Rank = 0 };
         }
+
+        private IEnumerable<CompletionItem> DatabaseItems() =>
+            _schema.Databases.Select(d => new CompletionItem(d, CompletionKind.Database, Quote(d) + ".", "database") { Rank = 0 });
+
+        // The schemas of <snapshot> that hold what a table (or a procedure) is wanted: the ones worth offering after FROM (or EXEC).
+        private static IEnumerable<string> SchemasWith(SchemaSnapshot snapshot, Ctx around) => around == Ctx.Procedure
+            ? snapshot.Schemas.Where(s => snapshot.Routines.Any(r => r.Kind == RoutineKind.Procedure && string.Equals(r.Schema, s, StringComparison.OrdinalIgnoreCase)))
+            : snapshot.Schemas.Where(s => snapshot.Objects.Any(o => string.Equals(o.Schema, s, StringComparison.OrdinalIgnoreCase)) || snapshot.Routines.Any(r => r.Kind == RoutineKind.TableFunction && string.Equals(r.Schema, s, StringComparison.OrdinalIgnoreCase)));
 
         private IEnumerable<CompletionItem> ProcedureItems()
         {
-            foreach (var s in SchemaItems(_schema.Schemas.Where(s => _schema.Routines.Any(r => r.Kind == RoutineKind.Procedure && string.Equals(r.Schema, s, StringComparison.OrdinalIgnoreCase)))))
+            foreach (var s in SchemaItems(SchemasWith(_schema, Ctx.Procedure)))
                 yield return s;
             foreach (var r in Routines(_schema.Routines.Where(r => r.Kind == RoutineKind.Procedure), qualify: true)) yield return r;
+            foreach (var d in DatabaseItems()) yield return d;
         }
 
         private IEnumerable<CompletionItem> InsertColumnItems()
         {
             var parts = _scope.IntoTarget;
             if (parts is null) return [];
+            if (parts.Count >= 3 && _builder.ResolveFar(parts) is { } far)
+                return far.Status == RemoteStatus.Ready ? Columns(far.Columns, null) : NotReady(far.Status, far.Error);
             var found = _schema.FindObject(parts.Count >= 2 ? parts[^2] : null, parts[^1])?.Columns
                 ?? (Temps().TryGetValue(parts[^1], out var t) ? t : []);
             return Columns(found, null);
@@ -463,6 +586,10 @@ public static class SqlCompleter
             }
             foreach (var source in chain.Where(s => s.Qualifier is not null))
                 yield return new CompletionItem(source.Qualifier!, CompletionKind.Alias, Quote(source.Qualifier!), source.Display) { Rank = 1 };
+
+            // A table from another database or server whose columns have not come yet.
+            foreach (var source in chain.Where(s => s.Status != RemoteStatus.Ready))
+                foreach (var row in NotReady(source.Status, source.Error)) yield return row;
 
             foreach (var f in SqlKeywords.FunctionWords(_case)) yield return f;
             foreach (var r in Routines(_schema.Routines.Where(r => r.Kind == RoutineKind.ScalarFunction), qualify: true)) yield return r;

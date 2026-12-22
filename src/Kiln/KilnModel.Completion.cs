@@ -21,11 +21,17 @@ internal sealed partial record KilnModel
     /// <summary>The schemas read so far, by <see cref="SchemaKey"/>. One per server and database, shared by every buffer.</summary>
     public ImmutableDictionary<string, SchemaEntry> Schemas { get; init; } = ImmutableDictionary<string, SchemaEntry>.Empty;
 
+    /// <summary>What linked servers have answered (their databases, tables, columns), by <see cref="RemoteCacheKey"/>. Cleared by "Refresh IntelliSense cache".</summary>
+    public ImmutableDictionary<string, RemoteEntry> Remotes { get; init; } = ImmutableDictionary<string, RemoteEntry>.Empty;
+
     /// <summary>The completion list last opened; see <see cref="ActiveCompletion"/> for whether it still is.</summary>
     public CompletionState? Completion { get; init; }
 
     /// <summary>The key of a schema in <see cref="Schemas"/>.</summary>
     internal static string SchemaKey(string server, string database) => server + "\n" + database;
+
+    /// <summary>The key of an answer from a linked server in <see cref="Remotes"/>: the server it was asked through, then what was asked.</summary>
+    internal static string RemoteCacheKey(string server, RemoteKey key) => server + "\n" + key.Id;
 
     // Where the active buffer's session is, or will be: what its completions are read from.
     private string? CompletionKey => Info is { } info ? SchemaKey(ServerKey ?? info.Server, Session?.Database ?? info.Database) : null;
@@ -61,8 +67,40 @@ internal sealed partial record KilnModel
         if (changedKey is not null && model.Schemas.TryGetValue(changedKey, out var old))
             model = model with { Schemas = model.Schemas.SetItem(changedKey, old with { Stale = true }) };
         var (next, load) = model.SchemaRequested(force: false, announce: false);
-        return ReferenceEquals(next, m) && load is null ? step : (next, Cmd.Batch(cmd, load));
+        // What an open list is waiting for from other databases and linked servers; once each, whoever asks.
+        var (asked, remote) = next.RemotesRequested();
+        return ReferenceEquals(asked, m) && load is null && remote is null ? step : (asked, Cmd.Batch(cmd, load, remote));
     }
+
+    // Reads what the open list showed "loading…" for and nobody has asked for yet. An entry that is in the cache in any state (reading,
+    // read, failed) is never asked for again: a failure stays until the cache is refreshed, so a dead linked server costs one timeout.
+    private (KilnModel Model, ICmd? Cmd) RemotesRequested()
+    {
+        if (ActiveCompletion is not { Needs: { Count: > 0 } needs } || Catalog is not { } catalog || ServerKey is not { } server) return (this, null);
+        var model = this;
+        var commands = new List<ICmd>();
+        foreach (var key in needs)
+        {
+            if (key.Kind == RemoteKind.Database)
+            {
+                var schemaKey = SchemaKey(server, key.Database!);
+                if (model.Schemas.ContainsKey(schemaKey)) continue;
+                model = model with { Schemas = model.Schemas.SetItem(schemaKey, new SchemaEntry(null, Loading: true)) };
+                commands.Add(CompletionCommands.LoadSchema(catalog, server, key.Database!, ActiveId, OtherDatabaseTimeoutSeconds));
+            }
+            else
+            {
+                var cacheKey = RemoteCacheKey(server, key);
+                if (model.Remotes.ContainsKey(cacheKey)) continue;
+                model = model with { Remotes = model.Remotes.SetItem(cacheKey, new RemoteEntry(null, Loading: true)) };
+                commands.Add(CompletionCommands.LoadRemote(catalog, server, key, ActiveId));
+            }
+        }
+        return commands.Count == 0 ? (this, null) : (model, Cmd.Batch([.. commands]));
+    }
+
+    // Another database of the server is read the way the connected one is, but while someone waits at a list: a minute is too long.
+    private const int OtherDatabaseTimeoutSeconds = 30;
 
     private (KilnModel Model, ICmd? Cmd) SchemaRequested(bool force, bool announce)
     {
@@ -97,25 +135,54 @@ internal sealed partial record KilnModel
         var announce = Schemas.TryGetValue(key, out var entry) && entry.Announce;
         var model = this with { Schemas = Schemas.SetItem(key, new SchemaEntry(m.Snapshot)) };
         if (announce && m.BufferId == ActiveId) model = model.Say("IntelliSense cache refreshed");
-        // An open list was made without it, or from the old one.
-        if (model.ActiveCompletion is { } open && model.CompletionKey == key) model = model.Recomputed(open);
+        // An open list was made without it, or from the old one, or was waiting for it as another database's.
+        if (model.ActiveCompletion is { } open && (model.CompletionKey == key || model.Awaits(open, m.Server, new RemoteKey(RemoteKind.Database, Database: m.Database)))) model = model.Recomputed(open);
         return model;
     }
+
+    // Whether the open list showed a row for <key> asked through <server>: it is worth computing again now that the answer is in.
+    private bool Awaits(CompletionState open, string server, RemoteKey key) =>
+        ServerKey == server && open.Needs is { } needs && needs.Any(n => n.Id == key.Id);
 
     private Step OnSchemaLoadFailed(SchemaLoadFailedMsg m)
     {
         var key = SchemaKey(m.Server, m.Database);
         var entry = (Schemas.TryGetValue(key, out var old) ? old : new SchemaEntry(null)) with { Loading = false, Error = m.Error, Stale = false };
         var model = this with { Schemas = Schemas.SetItem(key, entry) };
-        // Only the buffer that asked is told: the others never saw the attempt.
-        return m.BufferId == ActiveId ? model.Say($"IntelliSense: could not read the schema of {m.Database}: {m.Error}", error: true) : model;
+        // Another database asked for by a list that is open says why in the list; only the connected one is worth a notice, and only to the buffer that asked: the others never saw the attempt.
+        if (model.ActiveCompletion is { } open && model.Awaits(open, m.Server, new RemoteKey(RemoteKind.Database, Database: m.Database))) return model.Recomputed(open);
+        return m.BufferId == ActiveId && key == CompletionKey ? model.Say($"IntelliSense: could not read the schema of {m.Database}: {m.Error}", error: true) : model;
+    }
+
+    private Step OnRemoteLoaded(RemoteLoadedMsg m)
+    {
+        var model = this with { Remotes = Remotes.SetItem(RemoteCacheKey(m.Server, m.Key), new RemoteEntry(m.Value)) };
+        return model.ActiveCompletion is { } open && model.Awaits(open, m.Server, m.Key) ? model.Recomputed(open) : model;
+    }
+
+    private Step OnRemoteLoadFailed(RemoteLoadFailedMsg m)
+    {
+        var model = this with { Remotes = Remotes.SetItem(RemoteCacheKey(m.Server, m.Key), new RemoteEntry(null, Error: m.Error)) };
+        return model.ActiveCompletion is { } open && model.Awaits(open, m.Server, m.Key) ? model.Recomputed(open) : model;
     }
 
     private Step RefreshSchema()
     {
         if (Catalog is null || Info is null) return Say("Not connected.", error: true);
-        var (model, cmd) = SchemaRequested(force: true, announce: true);
+        var (model, cmd) = WithoutOtherSources().SchemaRequested(force: true, announce: true);
         return (model.Say("Reading the schema of " + (Session?.Database ?? Info.Database) + "…"), cmd);
+    }
+
+    // "Refresh IntelliSense cache" forgets what was read of the server's other databases and of its linked servers, so each is read again
+    // when next wanted (the connected database is read again straight away, keeping what it has until then). A read in flight is left
+    // alone, or it would be asked for twice.
+    private KilnModel WithoutOtherSources()
+    {
+        if (ServerKey is not { } server || CompletionKey is not { } current) return this;
+        var prefix = server + "\n";
+        var schemas = Schemas.Where(e => e.Key.StartsWith(prefix, StringComparison.Ordinal) && e.Key != current && e.Value is not { Loading: true }).Select(e => e.Key);
+        var remotes = Remotes.Where(e => e.Key.StartsWith(prefix, StringComparison.Ordinal) && e.Value is not { Loading: true }).Select(e => e.Key);
+        return this with { Schemas = Schemas.RemoveRange(schemas), Remotes = Remotes.RemoveRange(remotes) };
     }
 
     private Step ToggleAutocomplete()
@@ -135,13 +202,14 @@ internal sealed partial record KilnModel
     {
         var text = Editor.FullText;
         var offset = Editor.CursorOffset;
-        var result = SqlCompleter.Complete(text, offset, CurrentSchema, new CompletionOptions { KeywordCase = StoredSettings.Format.KeywordCase });
+        var remote = ServerKey is { } server ? new RemoteView(server, Schemas, Remotes) : null;
+        var result = SqlCompleter.Complete(text, offset, CurrentSchema, new CompletionOptions { KeywordCase = StoredSettings.Format.KeywordCase, Remote = remote });
         if (!result.HasItems) return null;
         var row = Editor.Text.CursorRow;
         var col = Editor.Text.CursorCol;
         var start = col - (offset - result.Start);
         return new CompletionState(ActiveId, Editor.Version, row, start, start + (result.End - result.Start), col, result.Prefix, result.Items,
-            new ListState(result.Items.Count, 0, 0, Math.Min(result.Items.Count, CompletionState.Rows)));
+            new ListState(result.Items.Count, 0, 0, Math.Min(result.Items.Count, CompletionState.Rows)), result.Needs);
     }
 
     // Ctrl+Space: the list at the cursor whatever the setting, or a word to say why not.
@@ -167,23 +235,27 @@ internal sealed partial record KilnModel
     private Step? CompletionInput(KeyMsg key)
     {
         if (ActiveCompletion is not { } open || key.Ctrl || key.Alt) return null;
+        if (key.Key == ConsoleKey.Escape && !key.Shift) return this with { Completion = null };
+        // A list of "loading…" and nothing else has nothing to pick: the keys are the editor's (Enter is a new line, and that closes the list).
+        if (open.Choices == 0) return null;
         switch (key.Key)
         {
-            case ConsoleKey.Escape when !key.Shift:
-                return this with { Completion = null };
             case ConsoleKey.Enter or ConsoleKey.Tab when !key.Shift:
                 return AcceptCompletion(open);
             case ConsoleKey.UpArrow or ConsoleKey.DownArrow when !key.Shift:
                 {
-                    // Wraps, as most completion lists do.
-                    var last = open.Items.Count - 1;
+                    // Wraps, as most completion lists do, over the rows that can be picked.
+                    var last = open.Choices - 1;
                     var to = key.Key == ConsoleKey.UpArrow
                         ? (open.Pick.SelectedIndex == 0 ? last : open.Pick.SelectedIndex - 1)
                         : (open.Pick.SelectedIndex == last ? 0 : open.Pick.SelectedIndex + 1);
                     return this with { Completion = open with { Pick = open.Pick.MoveTo(to) } };
                 }
             case ConsoleKey.PageUp or ConsoleKey.PageDown when !key.Shift:
-                return this with { Completion = open with { Pick = open.Pick.HandleKey(key) } };
+                {
+                    var paged = open.Pick.HandleKey(key);
+                    return this with { Completion = open with { Pick = paged.SelectedIndex >= open.Choices ? paged.MoveTo(open.Choices - 1) : paged } };
+                }
         }
         return null;
     }

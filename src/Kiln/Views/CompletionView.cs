@@ -36,6 +36,9 @@ internal static class CompletionView
         CompletionKind.Function => ("f", Theming.Warning),
         CompletionKind.Procedure => ("p", Theming.Warning),
         CompletionKind.Alias => ("a", Theming.Success),
+        CompletionKind.Database => ("d", Theming.Accent),
+        CompletionKind.LinkedServer => ("l", Theming.Accent),
+        CompletionKind.Status => ("…", Theming.Muted),
         _ => ("»", Theming.Muted),
     };
 
@@ -48,7 +51,8 @@ internal static class CompletionView
         foreach (var item in open.Items)
         {
             var (marker, markerStyle) = MarkerFor(item.Kind);
-            var spans = new List<StyledSpan> { new(marker + " ", markerStyle), new(item.Label, Style.Default) };
+            // A status row ("loading…") is not a candidate: all of it is dimmed.
+            var spans = new List<StyledSpan> { new(marker + " ", markerStyle), new(item.Label, item.Kind == CompletionKind.Status ? Theming.Muted : Style.Default) };
             var width = MarkerColumns + item.Label.Length;
             if (item.Detail is { Length: > 0 } detail)
             {
@@ -65,7 +69,8 @@ internal static class CompletionView
             StyledItems = items,
             ScrollOffset = open.Pick.ScrollOffset,
             Style = Style.Default,
-            SelectedItemStyle = Style.Default.Reverse(true),
+            // With nothing to pick (only "loading…") no row is highlighted; List has no way to select none, so it is the style that is left off.
+            SelectedItemStyle = open.Choices == 0 ? Style.Default : Style.Default.Reverse(true),
         };
         return new Popup(new BorderBox("", list, Theming.Border(true)), anchorKey: Views.KilnView.EditorKey)
         {

@@ -35,18 +35,27 @@ public sealed partial class CatalogClient
         ORDER BY s.name, o.name, o.object_id, p.parameter_id
         """;
 
+    // Server-wide, so any database answers. Only the databases the sign-in can use: `db.` is for names it can complete.
+    private const string DatabasesSql = "SELECT name FROM sys.databases WHERE HAS_DBACCESS(name) = 1 ORDER BY name";
+
+    private const string LinkedServersSql = "SELECT name FROM sys.servers WHERE is_linked = 1 ORDER BY name";
+
     /// <summary>
     /// Everything completion needs to know about <paramref name="database"/>: its tables and views with
     /// their columns and types in one query, its procedures and functions with their parameters in another,
-    /// on one short-lived connection.
+    /// on one short-lived connection; and the names of the server's databases and linked servers, which
+    /// <c>db.</c> and <c>ls.</c> are completed from.
     /// </summary>
-    public async Task<SchemaSnapshot> LoadSchemaAsync(string database, CancellationToken ct = default)
+    /// <param name="database">The database to read.</param>
+    /// <param name="commandTimeoutSeconds">How long each query may take; a database read on demand while typing gets less than the one a buffer connects to.</param>
+    /// <param name="ct">Cancels the read.</param>
+    public async Task<SchemaSnapshot> LoadSchemaAsync(string database, int commandTimeoutSeconds = 60, CancellationToken ct = default)
     {
         await using var connection = await OpenAsync(database, ct).ConfigureAwait(false);
         var objects = new List<SchemaObject>();
         var routines = new List<SchemaRoutine>();
 
-        await using (var command = new SqlCommand(ObjectsSql, connection) { CommandTimeout = 60 })
+        await using (var command = new SqlCommand(ObjectsSql, connection) { CommandTimeout = commandTimeoutSeconds })
         await using (var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false))
         {
             (string Schema, string Name, char Type)? current = null;
@@ -69,7 +78,7 @@ public sealed partial class CatalogClient
             Flush();
         }
 
-        await using (var command = new SqlCommand(RoutinesSql, connection) { CommandTimeout = 60 })
+        await using (var command = new SqlCommand(RoutinesSql, connection) { CommandTimeout = commandTimeoutSeconds })
         await using (var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false))
         {
             (string Schema, string Name, string Type)? current = null;
@@ -95,7 +104,26 @@ public sealed partial class CatalogClient
             }
             Flush();
         }
-        return new SchemaSnapshot(objects, routines);
+        var databases = await NamesAsync(connection, DatabasesSql, commandTimeoutSeconds, ct).ConfigureAwait(false);
+        var linked = await NamesAsync(connection, LinkedServersSql, commandTimeoutSeconds, ct).ConfigureAwait(false);
+        return new SchemaSnapshot(objects, routines) { Database = database, Databases = databases, LinkedServers = linked };
+    }
+
+    // A list of names that only decorates the snapshot: a server that does not have the view, or hides it, still completes the rest.
+    private static async Task<List<string>> NamesAsync(SqlConnection connection, string sql, int timeout, CancellationToken ct)
+    {
+        var names = new List<string>();
+        try
+        {
+            await using var command = new SqlCommand(sql, connection) { CommandTimeout = timeout };
+            await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false)) names.Add(reader.GetString(0));
+        }
+        catch (SqlException)
+        {
+            names.Clear();
+        }
+        return names;
     }
 
     // Columns 4 to 8 of both queries: type name, user-defined schema, length, precision, scale.
