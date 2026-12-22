@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
+using Kiln.Data.Scripting;
+
 namespace Kiln.Settings;
 
 /// <summary>
@@ -18,6 +20,50 @@ internal sealed record KilnSettings
     /// into the rest of the desktop is what people expect first.
     /// </summary>
     public bool VimClipboard { get; init; } = true;
+
+    /// <summary>How "format document" and "format selection" lay out T-SQL.</summary>
+    public FormatSettings Format { get; init; } = new();
+}
+
+/// <summary>
+/// The <c>format</c> object of <c>settings.json</c>: the few choices Kiln offers over the T-SQL
+/// formatter. Every field may be left out, and a value out of range is brought into range rather
+/// than refused, since a preference is not worth losing the rest of the file over.
+/// </summary>
+internal sealed record FormatSettings
+{
+    /// <summary><c>"upper"</c> (default), <c>"lower"</c> or <c>"pascal"</c>; anything else means upper.</summary>
+    [JsonConverter(typeof(KeywordCaseConverter))]
+    public KeywordCase KeywordCase { get; init; } = KeywordCase.Upper;
+
+    /// <summary>Spaces per indent level, 1 to 8; 4 when left out.</summary>
+    public int Indent { get; init; } = 4;
+
+    /// <summary>Line the bodies of clauses up in one column; off when left out.</summary>
+    public bool AlignClauseBodies { get; init; }
+
+    /// <summary>Put each AND/OR predicate of a WHERE or HAVING on its own line; on when left out.</summary>
+    public bool PredicatePerLine { get; init; } = true;
+
+    /// <summary>The options the formatter takes.</summary>
+    public FormatOptions ToOptions() => new()
+    {
+        KeywordCase = KeywordCase,
+        IndentSize = Indent,
+        AlignClauseBodies = AlignClauseBodies,
+        PredicatePerLine = PredicatePerLine,
+    };
+}
+
+/// <summary>Reads and writes <see cref="KeywordCase"/> as a camelCase word, and reads an unknown word as the default.</summary>
+internal sealed class KeywordCaseConverter : JsonConverter<KeywordCase>
+{
+    public override KeywordCase Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        reader.TokenType == JsonTokenType.String && Enum.TryParse<KeywordCase>(reader.GetString(), ignoreCase: true, out var value)
+            && Enum.IsDefined(value) ? value : KeywordCase.Upper;
+
+    public override void Write(Utf8JsonWriter writer, KeywordCase value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(JsonNamingPolicy.CamelCase.ConvertName(value.ToString()));
 }
 
 /// <summary>Reads and writes <see cref="KilnSettings"/> as <c>settings.json</c>, next to the saved connections.</summary>
