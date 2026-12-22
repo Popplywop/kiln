@@ -53,7 +53,7 @@ internal sealed partial record KilnModel
                 if (KilnKeys.For(KeyContext).Handle(key) is { } action) return Route(action);
                 return Focus == Pane.Editor ? EditorKey(key) : ResultsKey(key);
             case PasteMsg paste when Focus == Pane.Editor:
-                return Edited(Editor.Insert(paste.Text, out var pasted), pasted);
+                return Editor.Vim is null ? Edited(Editor.Insert(paste.Text, out var pasted), pasted) : VimPaste(paste.Text);
 
             case RunScriptMsg:
                 return RunScript();
@@ -117,8 +117,12 @@ internal sealed partial record KilnModel
                 return OpenPrompt();
             case SaveConnectionMsg:
                 return SaveConnectionPrompt();
-            case ProfilesSavedMsg:
+            case ProfilesSavedMsg or SettingsSavedMsg:
                 return this;
+            case SettingsSaveFailedMsg bad:
+                return Say("Could not save settings: " + bad.Error, error: true);
+            case ToggleVimMsg:
+                return SetVim(Editor.Vim is null);
             case ProfilesSaveFailedMsg bad:
                 return Say("Could not save connections: " + bad.Error, error: true);
             case NewFileMsg:
@@ -174,6 +178,7 @@ internal sealed partial record KilnModel
 
     private Step EditorKey(KeyMsg key)
     {
+        if (Editor.Vim is not null) return VimKey(key);
         var next = Editor.HandleKey(key, out var changed);
         return Edited(next, changed);
     }

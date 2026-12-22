@@ -25,7 +25,9 @@ internal static class KilnView
         if (layout.EditorRows > 0) panes.Add(EditorPane(m, layout.EditorRows));
         if (layout.ResultsRows > 0) panes.Add(ResultsPane(m, layout.ResultsRows));
         panes.Add(StatusBar.Render(m));
-        panes.Add(new HelpBar(KilnKeys.Help(m.KeyContext)) { KeyStyle = Theming.Accent });
+        panes.Add(m.Overlay is null && m.Editor.SyncedVim is { Prompt: { } prompt } vim
+            ? StatusBar.CommandLine(prompt, vim)
+            : new HelpBar(KilnKeys.Help(m.KeyContext)) { KeyStyle = Theming.Accent });
 
         IWidget main = new Container(Axis.Vertical, [.. panes]);
         return m.Overlay is null ? main : new ZStack([main, OverlayView.Render(m)]);
@@ -38,10 +40,13 @@ internal static class KilnView
     {
         var e = m.Editor;
         var bar = m.FindBarRows;
-        var text = new TextArea(e.Text, e.ScrollRow)
+        var vim = e.SyncedVim;
+        var text = new TextArea(vim?.DisplayText ?? e.Text, e.ScrollRow)
         {
             // The bar has the keyboard while it is open; the editor's own cursor would fight its.
-            HasFocus = m.Focus == Pane.Editor && m.Overlay is null && m.Find is null,
+            // So does Vim's `:` line, which draws its own cursor in the status bar.
+            HasFocus = m.Focus == Pane.Editor && m.Overlay is null && m.Find is null && vim?.Prompt is null,
+            CursorShape = vim?.CursorShape ?? ConsoleForge.Layout.CursorShape.Default,
             StyledLines = Styled(m),
             LineNumbers = true,
             GutterMarkers = Markers(e, rows - bar),

@@ -6,7 +6,7 @@ namespace Kiln.Cli;
 /// <param name="Exit">Text to print before exiting without starting the UI (help, version), or null.</param>
 internal sealed record ParseResult(LaunchOptions? Options, string? Error = null, string? Exit = null);
 
-/// <summary>Parses <c>kiln [file.sql] [-S server] [-d database] [-U user] [-E] [-C] [--connection-string s | --profile name]</c>.</summary>
+/// <summary>Parses <c>kiln [file.sql] [-S server] [-d database] [-U user] [-E] [-C] [--vim | --no-vim] [--connection-string s | --profile name]</c>.</summary>
 internal static class ArgumentParser
 {
     /// <summary>Environment variable holding a raw connection string.</summary>
@@ -23,6 +23,8 @@ internal static class ArgumentParser
           -C, --trust-server-certificate   accept the server's certificate without validation
               --connection-string <s>      a full connection string
               --profile <name>             a saved connection (~/.config/kiln/connections.json)
+              --vim                        Vim keys in the editor for this run (the setting is changed from the palette or :set)
+              --no-vim                     plain editing for this run, whatever the setting says
           -h, --help                       this text
           -v, --version                    version
 
@@ -68,6 +70,12 @@ internal static class ArgumentParser
                 case "-U" or "--user":
                     if (Value(arg) is not { } user) return Missing(arg);
                     o = o with { User = user };
+                    break;
+                case "--vim":
+                    o = o with { Vim = true };
+                    break;
+                case "--no-vim":
+                    o = o with { Vim = false };
                     break;
                 case "--connection-string":
                     if (Value(arg) is not { } cs) return Missing(arg);

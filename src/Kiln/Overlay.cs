@@ -53,6 +53,7 @@ internal sealed record SaveProfileOverlay(TextInputState Name, string? Error = n
 /// <param name="Error">Why the last attempt to open failed, shown in the prompt.</param>
 /// <param name="ListError">Why the directory could not be listed (it may just not exist yet while a path is half typed).</param>
 /// <param name="Reading">The path being read once Enter was pressed, or null.</param>
+/// <param name="Discard">Replace the buffer without asking even if it has unsaved changes (<c>:e!</c>).</param>
 internal sealed record OpenFileOverlay(
     TextInputState Path,
     string BaseDirectory,
@@ -63,7 +64,8 @@ internal sealed record OpenFileOverlay(
     bool Picked = false,
     string? Error = null,
     string? ListError = null,
-    string? Reading = null) : Overlay
+    string? Reading = null,
+    bool Discard = false) : Overlay
 {
     /// <summary>Rows of matches shown.</summary>
     public const int Rows = 8;

@@ -103,10 +103,10 @@ internal sealed partial record KilnModel
 
     private Step OnFileRead(FileReadMsg read)
     {
-        if (Overlay is not OpenFileOverlay { Reading: { } reading } || reading != read.Path) return this;
+        if (Overlay is not OpenFileOverlay { Reading: { } reading } o || reading != read.Path) return this;
         var open = new OpenFileAction(read.Path, read.Text);
         // Reading before asking means a path that does not exist never interrupts with a question.
-        return Editor.IsDirty
+        return Editor.IsDirty && !o.Discard
             ? this with { Overlay = new ConfirmUnsavedOverlay(open) }
             : Perform(open);
     }

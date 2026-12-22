@@ -66,6 +66,21 @@ internal static class Commands
             }
         }, ct));
 
+    /// <summary>Writes the settings to <paramref name="path"/>; replies with <see cref="SettingsSavedMsg"/> or <see cref="SettingsSaveFailedMsg"/>.</summary>
+    public static ICmd SaveSettings(string path, Settings.KilnSettings settings) => Cmd.Run(ct =>
+        Task.Run(() =>
+        {
+            try
+            {
+                new Settings.SettingsStore(path).Save(settings);
+                return (IMsg)new SettingsSavedMsg();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                return new SettingsSaveFailedMsg(e.Message);
+            }
+        }, ct));
+
     /// <summary>Lists <paramref name="directory"/>; replies with <see cref="DirectoryListedMsg"/>.</summary>
     public static ICmd ListDirectory(string directory) => Cmd.Run(ct =>
         Task.Run(() =>

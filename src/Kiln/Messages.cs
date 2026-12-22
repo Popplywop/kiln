@@ -118,6 +118,17 @@ internal sealed record ReplaceAllMsg : IMsg;
 /// <summary>Close the find bar, leaving the editor on the current match.</summary>
 internal sealed record CloseFindMsg : IMsg;
 
+// ── Settings and Vim mode ────────────────────────────────────────────────────
+
+/// <summary>Turn Vim mode on if it is off and off if it is on, and remember the choice.</summary>
+internal sealed record ToggleVimMsg : IMsg;
+
+/// <summary>The settings were written to disk.</summary>
+internal sealed record SettingsSavedMsg : IMsg;
+
+/// <summary>Writing the settings failed.</summary>
+internal sealed record SettingsSaveFailedMsg(string Error) : IMsg;
+
 // ── Interface ────────────────────────────────────────────────────────────────
 
 /// <summary>Move focus between the editor and the results.</summary>

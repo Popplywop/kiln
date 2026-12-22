@@ -21,9 +21,15 @@ internal enum Pane
 /// <param name="CanRedo">The editor has an undone edit to bring back.</param>
 /// <param name="Finding">The find bar is open and has the keyboard.</param>
 /// <param name="Replacing">The find bar shows its replace row.</param>
+/// <param name="Vim">The Vim mode, or null while Vim keys are off.</param>
+/// <param name="VimBusy">Vim is in a mode other than Normal, or has half a command typed, so Esc is its to take.</param>
 internal readonly record struct KeyContext(
     Pane Focus, bool Running, bool HasSelection, bool HasRows, bool CanUndo = false, bool CanRedo = false,
-    bool Finding = false, bool Replacing = false);
+    bool Finding = false, bool Replacing = false, VimMode? Vim = null, bool VimBusy = false)
+{
+    /// <summary>The editor has the keyboard and Vim reads its keys.</summary>
+    public bool VimEditing => Vim is not null && Focus == Pane.Editor && !Finding;
+}
 
 /// <summary>
 /// Every key binding of the main screen, in one place. A binding is a value carrying both its keys and
@@ -42,6 +48,13 @@ internal static class KilnKeys
     /// <summary>Cancel a running query.</summary>
     public static readonly KeyBinding Cancel = new("esc", "cancel query", KeyPattern.Of(ConsoleKey.Escape), KeyPattern.WithCtrl(ConsoleKey.C));
 
+    // With Vim half-way through something, Esc is Vim's (back to Normal, drop the pending keys) and
+    // only Ctrl+C cancels: a query is cancelled by Esc once Vim is idle in Normal mode.
+    private static readonly KeyBinding CancelWithCtrlC = new("ctrl+c", "cancel query", KeyPattern.WithCtrl(ConsoleKey.C));
+
+    /// <summary>Turn Vim keys on or off and remember it; reachable from the palette only.</summary>
+    public static readonly KeyBinding ToggleVim = new("", "toggle Vim mode");
+
     /// <summary>Save the buffer.</summary>
     public static readonly KeyBinding Save = new("ctrl+s", "save", KeyPattern.WithCtrl(ConsoleKey.S));
 
@@ -59,6 +72,8 @@ internal static class KilnKeys
     /// sends Backspace for it, so Ctrl+R is the same command.
     /// </summary>
     public static readonly KeyBinding Replace = new("ctrl+h", "replace", KeyPattern.WithCtrl(ConsoleKey.H), KeyPattern.WithCtrl(ConsoleKey.R));
+
+    private static readonly KeyBinding ReplaceCtrlH = new("ctrl+h", "replace", KeyPattern.WithCtrl(ConsoleKey.H));
 
     /// <summary>The next match.</summary>
     public static readonly KeyBinding FindNext = new("F3", "find next", new KeyPattern(ConsoleKey.F3, Shift: false));
@@ -150,7 +165,7 @@ internal static class KilnKeys
     {
         var map = new KeyMap()
             // Cancel is disabled when idle, so Ctrl+C then reaches Copy.
-            .On(Cancel with { Enabled = c.Running }, () => new CancelRunMsg())
+            .On((c.VimEditing && c.VimBusy ? CancelWithCtrlC : Cancel) with { Enabled = c.Running }, () => new CancelRunMsg())
             .On(Run, () => new RunScriptMsg())
             .On(RunStatement, () => new RunStatementMsg())
             .On(Save, () => new SaveMsg())
@@ -167,11 +182,13 @@ internal static class KilnKeys
             .On(NextSet(c.Focus), () => new MoveResultSetMsg(1))
             .On(Copy(c.Focus) with { Enabled = c.Focus == Pane.Editor ? c.HasSelection && !c.Finding : c.HasRows }, () => new CopyMsg())
             .On(Cut with { Enabled = c.Focus == Pane.Editor && c.HasSelection && !c.Finding }, () => new CutMsg())
-            .On(Undo with { Enabled = c.Focus == Pane.Editor && c.CanUndo }, () => new UndoMsg())
-            .On(Redo with { Enabled = c.Focus == Pane.Editor && c.CanRedo }, () => new RedoMsg())
-            .On(SelectAll with { Enabled = c.Focus == Pane.Editor && !c.Finding }, () => new SelectAllMsg())
+            // Vim has its own undo (u, Ctrl+R) and no select-all; its keys are the editor's while it is on.
+            .On(Undo with { Enabled = c.Focus == Pane.Editor && c.CanUndo && c.Vim is null }, () => new UndoMsg())
+            .On(Redo with { Enabled = c.Focus == Pane.Editor && c.CanRedo && c.Vim is null }, () => new RedoMsg())
+            .On(SelectAll with { Enabled = c.Focus == Pane.Editor && !c.Finding && c.Vim is null }, () => new SelectAllMsg())
             .On(Find, () => new FindMsg())
-            .On(Replace, () => new ReplaceMsg())
+            // Ctrl+R is Vim's redo outside Insert mode, so replace keeps only Ctrl+H there.
+            .On(c.VimEditing && c.Vim != VimMode.Insert ? ReplaceCtrlH : Replace, () => new ReplaceMsg())
             .On(FindNext, () => new FindNextMsg())
             .On(FindPrevious, () => new FindPreviousMsg())
             .On(MatchCase with { Enabled = c.Finding }, () => new ToggleMatchCaseMsg())
@@ -179,6 +196,7 @@ internal static class KilnKeys
             .On(ReplaceAll with { Enabled = c.Finding && c.Replacing }, () => new ReplaceAllMsg())
             .On(ReplaceOne with { Enabled = c.Finding && c.Replacing }, () => new ReplaceOneMsg())
             .On(CloseFind with { Enabled = c.Finding }, () => new CloseFindMsg())
+            .On(ToggleVim, () => new ToggleVimMsg())
             .On(Palette, () => new OpenPaletteMsg())
             .On(Quit, () => new QuitRequestedMsg());
 
@@ -206,6 +224,7 @@ internal static class KilnKeys
                 CloseFind with { HelpDescription = "close" },
             ];
         }
+        if (c.VimEditing) return VimHelp(c);
         return
         [
             .. new[]
@@ -221,6 +240,35 @@ internal static class KilnKeys
                 results ? Palette : Quit,
                 Quit,
             }.Where(b => b.Enabled).Distinct(),
+        ];
+    }
+
+    // What a Vim mode reads, in few words. The Vim keys are not Kiln bindings (VimState reads them), so
+    // these are help text only.
+    private static readonly KeyBinding VimInsert = new("i", "insert");
+    private static readonly KeyBinding VimCommand = new(":", "command");
+    private static readonly KeyBinding VimSearch = new("/", "search");
+    private static readonly KeyBinding VimUndo = new("u", "undo");
+    private static readonly KeyBinding VimNormal = new("esc", "normal");
+    private static readonly KeyBinding VimDelete = new("d", "delete");
+    private static readonly KeyBinding VimYank = new("y", "yank");
+
+    private static IReadOnlyList<KeyBinding> VimHelp(KeyContext c)
+    {
+        var cancel = (c.VimBusy ? CancelWithCtrlC : Cancel) with { Enabled = c.Running, HelpDescription = "cancel" };
+        KeyBinding[] mode = c.Vim switch
+        {
+            VimMode.Insert => [VimNormal],
+            VimMode.Visual or VimMode.VisualLine => [VimNormal, VimDelete, VimYank],
+            // The `:` line itself is drawn in place of the help bar, so this is not shown for it.
+            VimMode.CommandLine or VimMode.Search => [VimNormal],
+            _ => [VimInsert, VimCommand, VimSearch, VimUndo],
+        };
+        return
+        [
+            .. new[] { cancel }.Where(b => b.Enabled),
+            .. mode,
+            Run with { HelpDescription = "run" }, Save, SwitchFocus with { HelpDescription = "pane" }, Palette, Quit,
         ];
     }
 }

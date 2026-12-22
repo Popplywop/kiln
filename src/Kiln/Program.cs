@@ -6,6 +6,7 @@ using Kiln.Cli;
 using Kiln.Connection;
 using Kiln.Data.Connections;
 using Kiln.Editor;
+using Kiln.Settings;
 
 var parsed = ArgumentParser.Parse(args, Environment.GetEnvironmentVariable);
 if (parsed.Exit is { } text) { Console.WriteLine(text); return 0; }
@@ -16,6 +17,9 @@ var options = parsed.Options!; // Set whenever neither Error nor Exit is.
 IReadOnlyList<ConnectionProfile> profiles;
 try { profiles = ProfileStore.Default().Load(); }
 catch (InvalidDataException e) { Console.Error.WriteLine(e.Message); return 1; }
+
+// A settings file that cannot be read is reported in the status bar and otherwise ignored.
+var settings = new SettingsStore(SettingsStore.DefaultPath).Load(out var settingsProblem);
 
 ConnectionTarget? target;
 try { target = options.ResolveTarget(profiles); }
@@ -38,6 +42,9 @@ if (options.File is { } file)
         return 1;
     }
 }
+
+editor = editor.WithVim(options.Vim ?? settings.Vim);
+notice ??= settingsProblem;
 
 var connect = target is null ? ConnectState.Choose(profiles) : ConnectState.For(target, profiles);
 

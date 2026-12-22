@@ -20,6 +20,14 @@ internal sealed record EditorState
     /// <summary>Text, cursor and selection.</summary>
     public TextAreaState Text { get; init; } = new();
 
+    /// <summary>
+    /// The Vim state (mode, registers, half-typed command) while Vim keys are on; null when off. It
+    /// holds no text of its own that counts: <see cref="Text"/> stays the one copy, and
+    /// <see cref="SyncedVim"/> lends it to the reducer for each key, so an edit made any other way
+    /// (find and replace, opening a file, the cursor jumping to an error) cannot leave the two apart.
+    /// </summary>
+    public VimState? Vim { get; init; }
+
     /// <summary>First visible line.</summary>
     public int ScrollRow { get; init; }
 
@@ -107,7 +115,9 @@ internal sealed record EditorState
     public EditorState Replaced(string? path, string text)
     {
         var version = Version + 1;
-        return Open(path, text) with { Version = version, SavedVersion = version, BaseVersion = version, Viewport = Viewport };
+        var fresh = Open(path, text) with { Version = version, SavedVersion = version, BaseVersion = version, Viewport = Viewport };
+        // Vim stays on across files, in Normal mode at the top, keeping what was yanked and searched for.
+        return Vim is { } vim ? fresh with { Vim = FreshVim(fresh.Text, vim) } : fresh;
     }
 
     /// <summary>The whole script, lines joined with <c>\n</c>; offsets from <see cref="OffsetOf"/> index into it.</summary>
@@ -272,4 +282,97 @@ internal sealed record EditorState
         SavedLines = version == Version ? Text.Lines : null,
         AtSavedText = version == Version,
     };
+
+    // ── Vim ──────────────────────────────────────────────────────────────────
+
+    /// <summary>The buffer with Vim keys on or off. Turning them on starts in Normal mode.</summary>
+    public EditorState WithVim(bool on) => on == (Vim is not null) ? this : this with { Vim = on ? FreshVim(Text, null) : null };
+
+    private static VimState FreshVim(TextAreaState text, VimState? previous) => new(text)
+    {
+        // A yank goes to the terminal's clipboard too, as Copy does for the plain editor.
+        SyncClipboard = true,
+        Register = previous?.Register ?? VimRegister.Empty,
+        YankRegister = previous?.YankRegister ?? VimRegister.Empty,
+        LastSearch = previous?.LastSearch,
+        SearchForward = previous?.SearchForward ?? true,
+    };
+
+    /// <summary>
+    /// The Vim state over the buffer's current text, or null with Vim off. A selection left by the
+    /// find bar is dropped in Normal mode (the cursor goes to its start, as a Vim search lands on the
+    /// match), since Normal mode has none.
+    /// </summary>
+    public VimState? SyncedVim
+    {
+        get
+        {
+            if (Vim is not { } vim) return null;
+            var text = Text;
+            if (vim.Mode == VimMode.Normal && text.HasSelection)
+            {
+                var start = text.SelectionStart;
+                text = text with { CursorRow = start.Row, CursorCol = start.Col, SelectionAnchor = null };
+            }
+            return vim with { Text = text };
+        }
+    }
+
+    /// <summary>What a Vim key or paste did: the buffer, whether the text changed, and what the app has to do.</summary>
+    /// <param name="Editor">The buffer afterwards.</param>
+    /// <param name="Changed">Whether the text changed (not just the cursor or the mode).</param>
+    /// <param name="Cmd">A clipboard command for text a yank or delete took, or null.</param>
+    /// <param name="Ex">The ex command Enter ended, or null.</param>
+    internal readonly record struct VimStep(EditorState Editor, bool Changed, ICmd? Cmd, VimExCommand? Ex);
+
+    /// <summary>Applies a key through the Vim reducer. With Vim off, the key goes to <see cref="HandleKey"/>.</summary>
+    public VimStep HandleVimKey(KeyMsg key)
+    {
+        if (SyncedVim is not { } vim)
+        {
+            var plain = HandleKey(key, out var plainChanged);
+            return new VimStep(plain, plainChanged, null, null);
+        }
+
+        var plainKey = key is { Ctrl: false, Alt: false };
+
+        // Insert mode in the plain editor indents with spaces and keeps the line's indentation on Enter;
+        // typed as paste they land in the same undo step as the rest of the insert.
+        if (vim.Mode == VimMode.Insert && plainKey)
+        {
+            if (key.Key == ConsoleKey.Tab && !key.Shift) return Pasted(vim, new string(' ', TabWidth));
+            if (key.Key == ConsoleKey.Enter && !key.Shift) return Pasted(vim, "\n" + LeadingIndent(vim.Text));
+        }
+
+        // Paging needs the pane's height, which only this state knows; the reducer has no such motion.
+        var paging = key.Key is ConsoleKey.PageUp or ConsoleKey.PageDown || key is { Ctrl: true, Key: ConsoleKey.Home or ConsoleKey.End };
+        if (paging && vim.Mode is VimMode.Normal or VimMode.Insert or VimMode.Visual or VimMode.VisualLine)
+        {
+            var moved = (this with { Text = vim.Text }).HandleKey(key, out var movedChanged);
+            return new VimStep(moved with { Vim = vim with { Text = moved.Text } }, movedChanged, null, null);
+        }
+
+        var undoRedo = vim.Mode == VimMode.Normal
+            && (key is { Ctrl: false, Alt: false, Character: 'u' } || key is { Ctrl: true, Key: ConsoleKey.R });
+        var result = vim.HandleKey(key);
+        return Applied(result, undoRedo);
+    }
+
+    /// <summary>Feeds pasted text to the Vim reducer.</summary>
+    public VimStep PasteVim(string text) =>
+        SyncedVim is { } vim ? Applied(new VimResult(vim.Paste(text)), false) : new VimStep(Insert(text, out var changed), changed, null, null);
+
+    private VimStep Pasted(VimState vim, string text) => Applied(new VimResult(vim.Paste(text)), false);
+
+    private VimStep Applied(VimResult result, bool undoRedo)
+    {
+        var state = With(result.State.Text, out var changed) with { Vim = result.State };
+        // Only an undo or redo can land back on the saved text, so only those pay for the comparison.
+        if (changed && undoRedo)
+            state = state with { AtSavedText = SavedLines is { } saved && SameLines(state.Text.Lines, saved) };
+        return new VimStep(state, changed, result.Cmd, result.Ex);
+    }
+
+    private static string LeadingIndent(TextAreaState text) =>
+        new([.. text.CurrentLine[..text.CursorCol].TakeWhile(c => c is ' ' or '\t')]);
 }
