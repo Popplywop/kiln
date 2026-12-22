@@ -48,6 +48,18 @@ internal sealed record EditorState
     /// </summary>
     public bool VimClipboard { get; init; } = true;
 
+    /// <summary>
+    /// The snippet being filled in (Tab goes to its next stop), or null. Dropped when the cursor leaves it or Vim
+    /// leaves Insert mode; see <c>KilnModel.Snippets.cs</c>.
+    /// </summary>
+    public Snippets.SnippetSession? Snippet { get; init; }
+
+    /// <summary>
+    /// What <c>:set timeout</c> and <c>:set maxrows</c> changed for this buffer, over the connection's and the settings'. It is
+    /// kept here because the buffer is what it belongs to and the editor is what follows the buffer.
+    /// </summary>
+    public Running.RunLimits? Limits { get; init; }
+
     /// <summary>File the buffer was loaded from or saved to; null for a new buffer.</summary>
     public string? Path { get; init; }
 
@@ -135,7 +147,7 @@ internal sealed record EditorState
     public EditorState Replaced(string? path, string text)
     {
         var version = Version + 1;
-        var fresh = Open(path, text) with { Version = version, SavedVersion = version, BaseVersion = version, Viewport = Viewport, VimClipboard = VimClipboard };
+        var fresh = Open(path, text) with { Version = version, SavedVersion = version, BaseVersion = version, Viewport = Viewport, VimClipboard = VimClipboard, Limits = Limits };
         // Vim stays on across files, in Normal mode at the top, keeping what was yanked and searched for.
         return Vim is { } vim ? fresh with { Vim = FreshVim(fresh.Text, vim, VimClipboard) } : fresh;
     }

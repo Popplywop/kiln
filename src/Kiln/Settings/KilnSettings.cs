@@ -54,11 +54,62 @@ internal sealed record KilnSettings
     [JsonConverter(typeof(DangerGuardConverter))]
     public DangerGuard ConfirmDangerous { get; init; } = DangerGuard.Prod;
 
+    /// <summary>
+    /// Seconds a batch may run before it is stopped with "Query timed out"; 0 (the default, as in SSMS) for no limit. A saved
+    /// connection's own value, and <c>:set timeout=N</c> for one buffer, come before this. Reads of the schema have their own.
+    /// </summary>
+    public int QueryTimeoutSeconds { get; init; }
+
+    /// <summary>
+    /// Most rows kept of each result set; 0 (the default, as in SSMS) for no limit. Rows past it are read and dropped, not
+    /// shown, and the Messages tab says so. A saved connection's own value, and <c>:set maxrows=N</c> for one buffer, come before this.
+    /// </summary>
+    public int MaxRows { get; init; }
+
+    /// <summary>
+    /// The user's snippets by name, over the built-in ones (a name that is a built-in's replaces it; an empty body removes it).
+    /// </summary>
+    public IReadOnlyDictionary<string, SnippetSetting?> Snippets { get; init; } = new Dictionary<string, SnippetSetting?>();
+
     /// <summary>The object explorer's visibility and width.</summary>
     public ExplorerSettings Explorer { get; init; } = new();
 
     /// <summary>How "format document" and "format selection" lay out T-SQL.</summary>
     public FormatSettings Format { get; init; } = new();
+}
+
+/// <summary>
+/// One entry of the <c>snippets</c> object of <c>settings.json</c>:
+/// <c>"inv": { "body": "SELECT * FROM ${1:table}", "description": "..." }</c>. The body may also be an array of lines.
+/// </summary>
+internal sealed record SnippetSetting
+{
+    /// <summary>The text, in the placeholder syntax of <see cref="Data.Snippets.SnippetParser"/>; a JSON array of strings is joined with newlines.</summary>
+    [JsonConverter(typeof(SnippetBodyConverter))]
+    public string Body { get; init; } = "";
+
+    /// <summary>A line for the completion list; the name is shown when it is left out.</summary>
+    public string? Description { get; init; }
+}
+
+/// <summary>Reads a snippet body written as one string or as an array of lines.</summary>
+internal sealed class SnippetBodyConverter : JsonConverter<string>
+{
+    public override string Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String) return reader.GetString() ?? "";
+        if (reader.TokenType == JsonTokenType.Null) return "";
+        if (reader.TokenType != JsonTokenType.StartArray) throw new JsonException("A snippet's body is a string or an array of strings.");
+        var lines = new List<string>();
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+        {
+            if (reader.TokenType != JsonTokenType.String) throw new JsonException("A snippet's body is a string or an array of strings.");
+            lines.Add(reader.GetString() ?? "");
+        }
+        return string.Join('\n', lines);
+    }
+
+    public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) => writer.WriteStringValue(value);
 }
 
 /// <summary>The <c>explorer</c> object of <c>settings.json</c>: whether the object explorer shows, and how wide.</summary>

@@ -82,12 +82,16 @@ internal static class SqlKeywords
         "Try_Convert", "Try_Parse", "Unicode", "Upper", "User_Name", "Year",
     ];
 
-    /// <summary>Statement-start words and the snippets, for an empty statement.</summary>
-    public static IEnumerable<CompletionItem> StatementStart(KeywordCase c) => Words(Starters, c, rank: 0)
-        .Concat([
-            new CompletionItem("SELECT TOP (100) * FROM", CompletionKind.Snippet, Cased("SELECT TOP (100) * FROM ", c), "snippet") { Rank = 5 },
-            new CompletionItem("SELECT COUNT(*) FROM", CompletionKind.Snippet, Cased("SELECT COUNT(*) FROM ", c), "snippet") { Rank = 5 },
-        ]);
+    /// <summary>Statement-start words, for an empty statement.</summary>
+    public static IEnumerable<CompletionItem> StatementStart(KeywordCase c) => Words(Starters, c, rank: 0);
+
+    /// <summary>
+    /// The snippets, as list items: carrying the name to expand. The name is matched as a prefix, never as the whole word (the
+    /// <c>~</c> in <see cref="CompletionItem.Filter"/>), so a keyword typed in full such as <c>sel</c> still leads the list: Enter
+    /// takes the keyword, and Tab on the name is how a snippet is asked for.
+    /// </summary>
+    public static IEnumerable<CompletionItem> SnippetItems(IEnumerable<Snippets.Snippet> snippets) => snippets.Select((s, i) =>
+        new CompletionItem(s.Name, CompletionKind.Snippet, s.Name, s.Description ?? "snippet") { Rank = 5, Order = i, SnippetName = s.Name, Filter = s.Name + "~" });
 
     /// <summary>Words that fit where an expression can go.</summary>
     public static IEnumerable<CompletionItem> ExpressionWords(KeywordCase c) => Words(Expression, c, rank: 3);

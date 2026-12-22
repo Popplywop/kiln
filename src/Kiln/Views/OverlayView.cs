@@ -60,6 +60,7 @@ internal static class OverlayView
                 new TextBlock("enter to save · esc to cancel", Theming.Muted),
             ]),
             62, 6),
+        LimitOverlay l => LimitView.Render(m, l),
         SaveAsOverlay a => Dialog(m,
             "Save as",
             new Container(Axis.Vertical,

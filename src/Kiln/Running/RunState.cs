@@ -20,6 +20,12 @@ internal sealed record RunState
     /// <summary>Which plans the run collects.</summary>
     public PlanMode Plan { get; init; }
 
+    /// <summary>Seconds a batch may run, as settled when the run started; 0 for no limit.</summary>
+    public int TimeoutSeconds { get; init; }
+
+    /// <summary>Most rows kept per result set, as settled when the run started; 0 for no limit.</summary>
+    public long MaxRows { get; init; }
+
     /// <summary>When the subscription began, once it has told us.</summary>
     public DateTimeOffset? Started { get; init; }
 
@@ -40,3 +46,14 @@ internal sealed record RunState
 /// <param name="Cancelled">Whether it was cancelled.</param>
 /// <param name="Failure">Why it could not start, or null.</param>
 internal sealed record RunSummary(TimeSpan Elapsed, long Rows, int Errors, bool Cancelled, string? Failure = null);
+
+/// <summary>
+/// What a buffer has changed about how its runs are limited with <c>:set</c>; a null field defers to the connection's value, then the setting.
+/// </summary>
+/// <param name="TimeoutSeconds">Seconds a batch may run (0 for no limit), or null.</param>
+/// <param name="MaxRows">Most rows kept per result set (0 for no limit), or null.</param>
+internal sealed record RunLimits(int? TimeoutSeconds = null, long? MaxRows = null)
+{
+    /// <summary>Whether it changes nothing.</summary>
+    public bool IsEmpty => TimeoutSeconds is null && MaxRows is null;
+}

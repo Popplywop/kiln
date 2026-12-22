@@ -55,6 +55,9 @@ public sealed record CompletionItem(string Label, CompletionKind Kind, string In
     /// <summary>What the typed text is matched against, when that is not <see cref="Label"/> (a table matches by its name, not its schema).</summary>
     internal string? Filter { get; init; }
 
+    /// <summary>For a <see cref="CompletionKind.Snippet"/>, the name to expand; the editor looks the body up, since indent and case are its to apply.</summary>
+    public string? SnippetName { get; init; }
+
     /// <summary>Lower comes first among equal matches; set by the context the item was found for.</summary>
     internal int Rank { get; init; }
 
@@ -99,4 +102,7 @@ public sealed record CompletionOptions
 
     /// <summary>The most candidates returned.</summary>
     public int MaxItems { get; init; } = 300;
+
+    /// <summary>The snippets offered where a statement can start; the built-in ones unless the caller has merged the user's in.</summary>
+    public IReadOnlyList<Snippets.Snippet> Snippets { get; init; } = Kiln.Data.Snippets.BuiltInSnippets.All;
 }

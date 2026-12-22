@@ -109,6 +109,16 @@ public static class SqlCompleter
             return new CompletionResult(_wordStart, end, prefix, ranked) { Requests = _remote.Requests, Needs = _remote.Needs };
         }
 
+        // Nothing but blanks between the start of the line and the word being typed.
+        private bool FirstOnLine()
+        {
+            for (var i = _wordStart - 1; i >= 0 && _text[i] != '\n'; i--)
+            {
+                if (_text[i] is not (' ' or '\t')) return false;
+            }
+            return true;
+        }
+
         private static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || c is '_' or '@' or '#' or '$';
 
         private int WordStartBefore(int at)
@@ -159,16 +169,22 @@ public static class SqlCompleter
             // A name that starts with @ is a variable or a parameter: only a procedure's parameters are offered.
             var ctx = Decide(p, prefix, out _);
             if (prefix.StartsWith('@') && ctx != Ctx.Parameters) return [];
+            // A script need not end its statements with semicolons, so what follows a finished one on a new line looks like the
+            // middle of it (after a table, or where a keyword could go). A word that starts its line there is taken as a new
+            // statement for the sake of snippets; names in the middle of a statement rarely start a line in those two places.
+            var snippets = ctx == Ctx.Start || (ctx is Ctx.Keywords or Ctx.AfterTable && FirstOnLine())
+                ? SqlKeywords.SnippetItems(_options.Snippets)
+                : [];
             return ctx switch
             {
-                Ctx.Start => SqlKeywords.StatementStart(_case),
-                Ctx.Keywords => SqlKeywords.AnyWords(_case),
+                Ctx.Start => SqlKeywords.StatementStart(_case).Concat(snippets),
+                Ctx.Keywords => SqlKeywords.AnyWords(_case).Concat(snippets),
                 Ctx.Expression => ExpressionItems(),
                 Ctx.Table => TableItems(),
                 Ctx.Procedure => ProcedureItems(),
                 Ctx.InsertColumns => InsertColumnItems(),
                 Ctx.Types => SqlKeywords.TypeWords(_case),
-                Ctx.AfterTable => SqlKeywords.AfterTableWords(_case),
+                Ctx.AfterTable => SqlKeywords.AfterTableWords(_case).Concat(snippets),
                 Ctx.Parameters => ParameterItems(),
                 _ => [],
             };

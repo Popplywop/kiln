@@ -195,7 +195,7 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         foreach (var buffer in AllBuffers)
         {
             if (buffer.Run is { } run && buffer.Session is { } session)
-                subs.Add((RunSubscription.Key(run.Id), RunSubscription.Create(session, run.Script, run.StartLine, run.Id, run.Handle, run.Plan == PlanMode.None ? null : new QueryRunOptions(Plan: run.Plan))));
+                subs.Add((RunSubscription.Key(run.Id), RunSubscription.Create(session, run.Script, run.StartLine, run.Id, run.Handle, new QueryRunOptions(Plan: run.Plan, CommandTimeoutSeconds: run.TimeoutSeconds, MaxRows: run.MaxRows))));
         }
         if (subs.Count > 0) subs.Add(("kiln/clock", Sub.Interval(ClockInterval, now => new ClockMsg(now))));
         return subs;
