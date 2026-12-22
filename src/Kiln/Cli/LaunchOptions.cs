@@ -32,6 +32,9 @@ internal sealed record LaunchOptions
     /// <summary><c>--profile</c>.</summary>
     public string? Profile { get; init; }
 
+    /// <summary><c>--vim</c> (true) or <c>--no-vim</c> (false) for this run; null leaves it to the saved setting.</summary>
+    public bool? Vim { get; init; }
+
     /// <summary>Whether anything names a server, so the connect screen need not offer a choice.</summary>
     public bool HasTarget => Server is not null || ConnectionString is not null || Profile is not null;
 

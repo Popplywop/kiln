@@ -87,4 +87,14 @@ public class ArgumentParserTests
         Assert.Equal(ArgumentParser.Usage, Parse(["--help"]).Exit);
         Assert.Equal("-x.sql", Parse(["--", "-x.sql"]).Options!.File);
     }
+
+    [Fact]
+    public void Vim_is_unset_by_default_and_set_by_either_flag()
+    {
+        Assert.Null(Parse([]).Options!.Vim);
+        Assert.True(Parse(["--vim"]).Options!.Vim);
+        Assert.False(Parse(["--no-vim"]).Options!.Vim);
+        Assert.False(Parse(["--vim", "--no-vim"]).Options!.Vim);
+        Assert.Equal("a.sql", Parse(["--vim", "a.sql"]).Options!.File);
+    }
 }
