@@ -48,7 +48,12 @@ Same rules as ConsoleForge, applied to an app:
   (the active slot is stale until `Synced`). A reply to async work started from a buffer carries a `BufferId`
   (a run's messages are found by their `RunId`, unique across buffers) and is handled in that buffer by
   `Retargeted`/`InBuffer`. A new message type for such work needs a `BufferId`. One session per buffer, opened
-  lazily by `SessionOpener` on the buffer's first run.
+  lazily by the buffer's `SessionOpener` on its first run. The connection is the buffer's too: `Opener` (which holds
+  the credential in memory), `Catalog` and `Switching` are per buffer like `Session`, a new buffer copies them from the
+  one it was made from, and changing a buffer's connection opens the new session first and closes the old one only
+  once it is open (`KilnModel.Connection.cs`). A server is identified by `SessionOpener.KeyOf` (host as given plus
+  sign-in, not database): the schema cache and the explorer's roots are keyed by it, and the explorer is reconciled
+  with the buffers after every message (`WithExplorerRoots`), so no handler has to add or remove a root.
 - **Completion.** `Kiln.Data/Completion` is pure: script + cursor + `SchemaSnapshot` in, replace span + ranked
   items out; only a window around the cursor is lexed (see `SqlScanner`), so a keystroke stays cheap on a long
   script. The snapshots live on the model (`Schemas`, keyed by server and database), not per buffer: a
