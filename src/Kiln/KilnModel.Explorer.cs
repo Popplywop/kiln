@@ -168,10 +168,10 @@ internal sealed partial record KilnModel
     private Step OnScriptReady(ScriptReadyMsg ready)
     {
         var script = ExplorerText.CreateScript(ready.Node, ready.Definition, Info?.Database);
-        // CREATE VIEW, PROCEDURE and FUNCTION must be the first statement of their batch, so after other text they
-        // need a GO of their own (a USE header already ends the batch with its own).
-        if (ready.Node.Kind != ExplorerKind.Table && !string.IsNullOrWhiteSpace(Editor.FullText) && !script.StartsWith("USE ", StringComparison.Ordinal))
-            script = "GO\n" + script;
+        // A definition is something to read and change, not something to append to the query being written,
+        // so it gets a buffer of its own; an untouched empty one is the exception, it is already that.
+        if (!Capture().IsUntouched) return NewBuffer(text: script, notice: $"Scripted {ready.Node.Label}");
+
         var (model, cmd) = PutInEditor(script, run: false);
         return (((KilnModel)model).Say($"Scripted {ready.Node.Label}"), cmd);
     }
