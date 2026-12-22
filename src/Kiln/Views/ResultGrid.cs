@@ -48,12 +48,12 @@ internal static class ResultGrid
         {
             Separator = '│',
             HeaderStyle = Style.Default.Bold(true).Underline(),
-            // The key makes the framework report the table's region (the viewport) and highlight the
-            // selected row when HasFocus; Kiln's Focus, not ConsoleForge's, decides who has it.
+            // The key makes the framework report the table's region (the viewport), and draw the selected row in the
+            // theme's dimmer inactive style while it does not have the keys, so the place is kept but the pane with the
+            // keys stands out; Kiln's Focus, not ConsoleForge's, decides who has it.
             FocusKey = Key,
             HasFocus = focused,
         };
-        // An unfocused grid shows no cursor, so it is clear which pane takes the keys.
-        return focused ? table : table with { SelectedIndex = -1, SelectedColumn = -1 };
+        return table;
     }
 }

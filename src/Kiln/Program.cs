@@ -65,5 +65,5 @@ if (restored is not null) start = start.WithRestored(restored) with { Notice = n
 
 // Adaptive follows the terminal's own colours; bracketed paste keeps a pasted script from being typed key by key;
 // the mouse is the settings' to turn off, since reporting it takes plain drag-to-select away from the terminal.
-await App.Run(start, theme: Theme.Adaptive, enableMouse: settings.Mouse, enableBracketedPaste: true);
+await App.Run(start, theme: Kiln.Views.Theming.Theme, enableMouse: settings.Mouse, enableBracketedPaste: true);
 return 0;

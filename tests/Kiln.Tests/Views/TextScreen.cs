@@ -47,6 +47,24 @@ internal sealed class TextScreen : IRenderContext
     /// <summary>The style last written to a cell.</summary>
     public Style StyleAt(int col, int row) => _styles[row][col];
 
+    /// <summary>Whether any cell was written in reverse video.</summary>
+    public bool AnyReverse => _styles.Any(row => row.Any(IsReverse));
+
+    /// <summary>
+    /// Whether <paramref name="style"/> draws in reverse video. <c>Style</c> has no public read-back for it, so this reads
+    /// the SGR codes it renders with (attributes only), where 7 is reverse.
+    /// </summary>
+    public static bool IsReverse(Style style)
+    {
+        var sgr = style.Render("x", ColorProfile.NoColor);
+        for (var at = sgr.IndexOf("\e[", StringComparison.Ordinal); at >= 0; at = sgr.IndexOf("\e[", at + 2, StringComparison.Ordinal))
+        {
+            var end = sgr.IndexOf('m', at);
+            if (end > at && sgr[(at + 2)..end].Split(';').Contains("7")) return true;
+        }
+        return false;
+    }
+
     public string[] Lines => [.. _cells.Select(r => new string(r).TrimEnd())];
 
     /// <summary>Draws <paramref name="widget"/> and also returns where it put the terminal cursor, if it did.</summary>

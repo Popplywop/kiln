@@ -5,6 +5,12 @@ namespace Kiln.Views;
 /// <summary>Styles the views share. Light/dark pairs, so they follow the terminal under <c>Theme.Adaptive</c>.</summary>
 internal static class Theming
 {
+    /// <summary>
+    /// The theme Kiln runs with. Its highlight styles (selection, search matches, cursor line, selected rows) are Vim-style
+    /// backgrounds that keep each character's own colour; the rows Kiln draws itself take theirs from here too.
+    /// </summary>
+    public static readonly Theme Theme = Theme.Adaptive;
+
     private static IColor Pair(string light, string dark) => Color.Adaptive(Color.FromHex(light), Color.FromHex(dark));
 
     private static readonly IColor ErrorColor = Pair("#CC0000", "#FF6B6B");
@@ -22,12 +28,6 @@ internal static class Theming
 
     /// <summary>Emphasis that is not an error.</summary>
     public static readonly Style Accent = Style.Default.Foreground(Pair("#0066CC", "#4EC9B0")).Bold();
-
-    /// <summary>A find match. Sets only a background, so the syntax colour of the text shows through.</summary>
-    public static readonly Style Match = Style.Default.Background(Pair("#FFE98A", "#5A4A00"));
-
-    /// <summary>The match the editor is on.</summary>
-    public static readonly Style CurrentMatch = Style.Default.Background(Pair("#FF9E3D", "#A8550A")).Bold();
 
     /// <summary>Border of the pane that has the keys.</summary>
     public static readonly IColor FocusedBorder = Pair("#0066CC", "#4EC9B0");
@@ -70,14 +70,36 @@ internal static class Theming
         }),
     };
 
-    /// <summary>The tag's label as a reversed chip, so it reads at a glance.</summary>
-    public static Style EnvChip(Data.Connections.ConnectionEnvironment environment) => Env(environment).Bold().Reverse(true);
+    /// <summary>The tag's label as a chip, so it reads at a glance.</summary>
+    public static Style EnvChip(Data.Connections.ConnectionEnvironment environment) => Chip(Env(environment).Bold());
 
-    /// <summary>The Vim mode in the status bar: a reversed chip, green for typing, accent for the rest.</summary>
+    /// <summary>The Vim mode in the status bar: a chip, green for typing, amber for Visual, accent for the rest.</summary>
     public static Style ModeChip(ConsoleForge.Core.VimMode mode) => mode switch
     {
-        ConsoleForge.Core.VimMode.Insert => Success.Bold().Reverse(true),
-        ConsoleForge.Core.VimMode.Visual or ConsoleForge.Core.VimMode.VisualLine => Warning.Bold().Reverse(true),
-        _ => Accent.Reverse(true),
+        ConsoleForge.Core.VimMode.Insert => Chip(Success.Bold()),
+        ConsoleForge.Core.VimMode.Visual or ConsoleForge.Core.VimMode.VisualLine => Chip(Warning.Bold()),
+        _ => Chip(Accent),
     };
+
+    // Dark text on the light colours a dark terminal gets, light text on the dark ones a light terminal gets.
+    private static readonly IColor ChipText = Pair("#FFFFFF", "#1C1C1C");
+
+    /// <summary>
+    /// A label on a block of <paramref name="style"/>'s own colour. Set as a background with text that reads on it, not
+    /// as reverse video: a reversed label's text is the terminal's background, which Kiln does not choose.
+    /// </summary>
+    public static Style Chip(Style style) => style.Fg is { } colour ? style.Background(colour).Foreground(ChipText) : style;
+
+    /// <summary>
+    /// A selected row Kiln draws itself (a line of a <c>TextBlock</c>), in the theme's style for a selected row, as
+    /// <c>List</c> and <c>Table</c> draw theirs: <paramref name="active"/> while the pane has the keys, dimmer otherwise.
+    /// </summary>
+    public static Style SelectedRow(bool active) => active ? Theme.SelectedRowStyle : Theme.SelectedRowInactiveStyle;
+
+    /// <summary><paramref name="line"/> as the selected row: the row's background under every span, each keeping its colour.</summary>
+    public static StyledText OnSelectedRow(StyledText line, bool active)
+    {
+        var row = SelectedRow(active);
+        return new([.. line.Spans.Select(s => new StyledSpan(s.Text, row.Inherit(s.Style)))]);
+    }
 }

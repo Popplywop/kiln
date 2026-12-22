@@ -127,8 +127,9 @@ internal static class AssistView
                 StyledItems = peek.Lines,
                 ScrollOffset = view.ScrollOffset,
                 Style = Style.Default,
-                // The arrow keys move a row that is not marked: this is reading, not choosing.
-                SelectedItemStyle = Style.Default,
+                // The arrow keys move a row that is not marked: this is reading, not choosing. An unset row style is the
+                // theme's, not none, so it is the row that is left out; the scroll offset above keeps the place.
+                SelectedIndex = -1,
                 Height = SizeConstraint.Fixed(rows),
             };
             body = list;

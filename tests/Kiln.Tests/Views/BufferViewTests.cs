@@ -38,13 +38,17 @@ public class BufferViewTests
     }
 
     [Fact]
-    public void The_tab_in_front_is_a_reversed_chip_and_the_markers_keep_their_colours_on_the_others()
+    public void The_tab_in_front_is_a_chip_on_the_accent_background_and_the_markers_keep_their_colours_on_the_others()
     {
         var strip = BufferStrip.Build(Tabs(2, active: 0, dirty: i => i == 1), 80);
         var active = strip.Spans.First(s => s.Text.Contains("q1.sql"));
         var idle = strip.Spans.First(s => s.Text.Contains("q2.sql"));
-        Assert.Equal(Theming.Accent.Reverse(true), active.Style);
-        Assert.NotEqual(Theming.Accent.Reverse(true), idle.Style);
+        Assert.Equal(Theming.Chip(Theming.Accent), active.Style);
+        Assert.Equal(Theming.Accent.Fg, active.Style.Bg);
+        Assert.NotNull(active.Style.Fg);
+        Assert.NotEqual(Theming.Accent.Fg, active.Style.Fg);
+        Assert.False(TextScreen.IsReverse(active.Style));
+        Assert.Null(idle.Style.Bg);
         Assert.Equal(Theming.Warning, strip.Spans.First(s => s.Text == " ●").Style);
     }
 

@@ -74,6 +74,7 @@ internal static class KilnView
         var inner = boxed ? m.Layout.EditorInnerRows : rows;
         var bar = m.FindBarRows;
         var vim = e.SyncedVim;
+        var matches = Matches(m);
         var text = new TextArea(vim?.DisplayText ?? e.Text, e.ScrollRow)
         {
             // The bar has the keyboard while it is open; the editor's own cursor would fight its.
@@ -85,6 +86,10 @@ internal static class KilnView
             // anchor; the highlight runs on past the cursor to this end, so it covers the cursor's character.
             SelectionEnd = vim?.HighlightEnd,
             StyledLines = Styled(m),
+            // Find matches are the framework's search highlights: the theme's Search and CurSearch backgrounds over the
+            // syntax colours, drawn whether or not the editor has the keys (the find bar has them while it is open).
+            Highlights = matches,
+            CurrentHighlight = m.Find is { } searching && matches is not null ? searching.CurrentIn(e.Text) : -1,
             LineNumbers = true,
             GutterMarkers = Markers(m, inner - bar),
             GutterStyle = Theming.Muted,
@@ -113,14 +118,19 @@ internal static class KilnView
         return box with { Title = "", StyledTitle = BufferStrip.Build(m.Tabs, budget), StyledTitleRight = right };
     }
 
-    /// <summary>The lines as the editor draws them: syntax colours, with the find matches laid over when the bar has any for this text.</summary>
-    /// <remarks>While the debugger is paused, the statement it is on is laid over instead of the matches.</remarks>
+    /// <summary>The lines as the editor draws them: syntax colours, with the statement the debugger is paused on laid over.</summary>
+    /// <remarks>
+    /// The paused statement is a background of Kiln's own (<see cref="DebugView.Current"/>) rather than a search highlight: it
+    /// can cover several lines, and <c>TextArea</c> marks only one highlight as current, so the rest would read as find matches.
+    /// </remarks>
     internal static IReadOnlyList<StyledText>? Styled(KilnModel m) =>
         DebugView.PausedOn(m) is { } span
             ? new MatchHighlight(m.Editor.Text.Lines, m.Editor.Highlight, DebugView.StatementMatches(span, m.Editor.Text.Lines), -1, DebugView.Current, DebugView.Current)
-            : m.Find is { Matches.Count: > 0 } f && f.MatchedVersion == m.Editor.Version
-                ? new MatchHighlight(m.Editor.Text.Lines, m.Editor.Highlight, f.Matches, f.CurrentIn(m.Editor.Text), Theming.Match, Theming.CurrentMatch)
-                : m.Editor.Highlight;
+            : m.Editor.Highlight;
+
+    /// <summary>The find bar's matches when they are for this text, else null.</summary>
+    internal static IReadOnlyList<ConsoleForge.Widgets.TextHighlight>? Matches(KilnModel m) =>
+        m.Find is { Matches.Count: > 0 } f && f.MatchedVersion == m.Editor.Version ? new FindHighlights(f.Matches) : null;
 
     // Only the lines in view are looked at: a run covering a 10 000-line script would otherwise cost
     // a dictionary that size every frame. A non-null map reserves the marker column even when empty,
@@ -151,7 +161,6 @@ internal static class KilnView
                 FocusKey = ExplorerKey,
                 // The filter line has the keyboard while it is open; the cursor row stays marked either way.
                 HasFocus = focused,
-                SelectedItemStyle = Style.Default.Reverse(true),
                 PaddingLeft = 0,
                 PaddingRight = 0,
             }
@@ -245,9 +254,10 @@ internal static class KilnView
                 LogKind.Rows or LogKind.Meta or LogKind.Stats => Theming.Muted,
                 _ => Style.Default,
             };
-            // The line Enter would go to from: only drawn while the pane has the keys, as the grid's cursor is.
-            if (focused && first + i == r.LogScroll.SelectedIndex) style = style.Reverse(true);
-            spans.Add(new StyledSpan(line.Text + (i < count - 1 ? "\n" : ""), style));
+            // The line Enter would go to from, dimmer while the pane does not have the keys, as the grid's cursor is.
+            if (first + i == r.LogScroll.SelectedIndex) style = Theming.SelectedRow(focused).Inherit(style);
+            spans.Add(new StyledSpan(line.Text, style));
+            if (i < count - 1) spans.Add(new StyledSpan("\n"));
         }
         return new TextBlock(new StyledText(spans)) { Wrap = false };
     }

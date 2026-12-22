@@ -7,7 +7,7 @@ namespace Kiln.Views;
 
 /// <summary>
 /// The row of buffer tabs drawn in the editor box's top edge: number, name, a dot for unsaved changes
-/// and a triangle for a running query, with the buffer in front as a reversed chip. When the tabs do not
+/// and a triangle for a running query, with the buffer in front as a chip. When the tabs do not
 /// fit, a window of them around the active one is shown with the count of the hidden ones at each end.
 /// </summary>
 internal static class BufferStrip
@@ -120,13 +120,13 @@ internal static class BufferStrip
             // Two plain tabs side by side need a line between them; the chip is its own edge.
             if (i > lo && !tab.Active && !tabs[i - 1].Active) yield return Of(Separator, Theming.Muted);
 
-            var chip = tab.Active ? Theming.Accent.Reverse(true) : Theming.Muted;
+            var chip = tab.Active ? Theming.Chip(Theming.Accent) : Theming.Muted;
             yield return Of($" {tab.Number} {Shorten(tab.Name, squeeze)}", chip, i);
             // A buffer on another server than the one in front says which, so a query is never run against the wrong one by a glance.
             if (tab.OtherServer is { } server) yield return Of(" @" + ShortServer(server), chip, i);
             // The tag and an open transaction ride on the tab itself: a buffer behind must not be a surprise.
             if (tab.Env != ConnectionEnvironment.None) yield return Of(" " + tab.Env.Label(), tab.Active ? Theming.EnvChip(tab.Env) : Theming.Env(tab.Env).Bold(), i);
-            if (tab.Transactions > 0) yield return Of($" TRAN {tab.Transactions}", tab.Active ? Theming.Warning.Bold().Reverse(true) : Theming.Warning.Bold(), i);
+            if (tab.Transactions > 0) yield return Of($" TRAN {tab.Transactions}", tab.Active ? Theming.Chip(Theming.Warning.Bold()) : Theming.Warning.Bold(), i);
             if (tab.Dirty) yield return Of(" ●", tab.Active ? chip : Theming.Warning, i);
             if (tab.Running) yield return Of(" ▶", tab.Active ? chip : Theming.Success, i);
             yield return Of(" ", chip, i);

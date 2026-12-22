@@ -22,7 +22,7 @@ internal static class HistoryView
         var children = new List<IWidget>
         {
             new TextInput(h.Query, "filter by text, database or server") { HasFocus = true },
-            new List(items, h.Selection ?? new ListState(), selectedItemStyle: Style.Default.Reverse(true)) { Height = SizeConstraint.Fixed(HistoryOverlay.Rows) },
+            new List(items, h.Selection ?? new ListState()) { Height = SizeConstraint.Fixed(HistoryOverlay.Rows) },
             new TextBlock(Rule(h, matches.Count, total), Theming.Muted) { Wrap = false },
             Preview(h),
             new TextBlock("enter new buffer · tab insert at cursor · esc cancels", Theming.Muted) { Wrap = false },
