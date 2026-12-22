@@ -1,0 +1,79 @@
+using ConsoleForge.Layout;
+using ConsoleForge.Styling;
+
+namespace Kiln.Views;
+
+/// <summary>
+/// The row of buffer tabs drawn in the editor box's top edge: number, name, a dot for unsaved changes
+/// and a triangle for a running query, with the buffer in front as a reversed chip. When the tabs do not
+/// fit, a window of them around the active one is shown with the count of the hidden ones at each end.
+/// </summary>
+internal static class BufferStrip
+{
+    /// <summary>Longest name shown whole; longer ones end in an ellipsis.</summary>
+    public const int MaxName = 18;
+
+    private const string Separator = "│";
+
+    private readonly record struct Piece(string Text, Style Style, int Width);
+
+    /// <summary>The strip for <paramref name="tabs"/> in at most <paramref name="width"/> columns.</summary>
+    public static StyledText Build(IReadOnlyList<BufferTab> tabs, int width)
+    {
+        if (tabs.Count == 0 || width <= 0) return new StyledText([]);
+        var active = Math.Max(0, tabs.ToList().FindIndex(t => t.Active));
+
+        // As many tabs as fit, growing from the active one: right first, then left, so what comes next is in view.
+        int lo = active, hi = active;
+        while (true)
+        {
+            var grew = false;
+            if (hi + 1 < tabs.Count && Cost(tabs, lo, hi + 1) <= width) { hi++; grew = true; }
+            if (lo > 0 && Cost(tabs, lo - 1, hi) <= width) { lo--; grew = true; }
+            if (!grew) break;
+        }
+
+        // Not even the active tab fits: cut its name until it does, and past that give up the counts of
+        // the hidden ones, which are only a courtesy.
+        var squeeze = 0;
+        while (Cost(tabs, lo, hi, squeeze) > width && squeeze < MaxName) squeeze++;
+        if (Cost(tabs, lo, hi, squeeze) > width) return Compose(tabs, active, active, squeeze, counts: false);
+        return Compose(tabs, lo, hi, squeeze);
+    }
+
+    /// <summary>The strip as plain text, for tests and for sizing.</summary>
+    public static string Plain(IReadOnlyList<BufferTab> tabs, int width) => Build(tabs, width).PlainText;
+
+    private static int Cost(IReadOnlyList<BufferTab> tabs, int lo, int hi, int squeeze = 0) =>
+        Pieces(tabs, lo, hi, squeeze, counts: true).Sum(p => p.Width);
+
+    private static StyledText Compose(IReadOnlyList<BufferTab> tabs, int lo, int hi, int squeeze, bool counts = true) =>
+        new([.. Pieces(tabs, lo, hi, squeeze, counts).Select(p => new StyledSpan(p.Text, p.Style))]);
+
+    private static IEnumerable<Piece> Pieces(IReadOnlyList<BufferTab> tabs, int lo, int hi, int squeeze, bool counts)
+    {
+        if (counts && lo > 0) yield return Of($"‹{lo} ", Theming.Muted);
+        for (var i = lo; i <= hi; i++)
+        {
+            var tab = tabs[i];
+            // Two plain tabs side by side need a line between them; the chip is its own edge.
+            if (i > lo && !tab.Active && !tabs[i - 1].Active) yield return Of(Separator, Theming.Muted);
+
+            var chip = tab.Active ? Theming.Accent.Reverse(true) : Theming.Muted;
+            yield return Of($" {tab.Number} {Shorten(tab.Name, squeeze)}", chip);
+            if (tab.Dirty) yield return Of(" ●", tab.Active ? chip : Theming.Warning);
+            if (tab.Running) yield return Of(" ▶", tab.Active ? chip : Theming.Success);
+            yield return Of(" ", chip);
+        }
+        if (counts && hi < tabs.Count - 1) yield return Of($" {tabs.Count - 1 - hi}›", Theming.Muted);
+    }
+
+    private static Piece Of(string text, Style style) => new(text, style, TextUtils.VisualWidth(text));
+
+    private static string Shorten(string name, int squeeze)
+    {
+        var max = MaxName - squeeze;
+        if (max < 1) max = 1;
+        return name.Length <= max ? name : name[..(max - 1)] + "…";
+    }
+}

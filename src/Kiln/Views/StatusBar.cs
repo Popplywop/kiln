@@ -50,8 +50,12 @@ internal static class StatusBar
             parts.Add(($" {vim.Label}{(vim.PendingKeys.Length > 0 ? " " + vim.PendingKeys : "")} ", Theming.ModeChip(vim.Mode)));
             if (vim.Message.Length > 0) parts.Add((vim.Message, Style.Default));
         }
-        if (m.Info is { } info) parts.Add(($"{info.Server} · {info.Database} · spid {info.Spid}", Theming.Accent));
+        // A buffer opens its own session on its first run, so until then there is no SPID to show.
+        if (m.Info is { } info) parts.Add(($"{info.Server} · {info.Database}" + (info.Spid > 0 ? $" · spid {info.Spid}" : " · connects on run"), Theming.Accent));
         parts.Add((m.Notice ?? State(m), m.Notice is null ? StateStyle(m) : Style.Default));
+        // Queries running in buffers that are not in front, which the state above does not speak of.
+        var elsewhere = m.AllBuffers.Where((b, i) => i != m.ActiveIndex && b.IsBusy).Count();
+        if (elsewhere > 0) parts.Add(($"▶ {elsewhere} running in {(elsewhere == 1 ? "another buffer" : "other buffers")}", Theming.Success));
         if (m.Editor.Errors.Count > 0)
         {
             var n = m.Editor.Errors.Count;
@@ -74,6 +78,11 @@ internal static class StatusBar
         yield return (" " + m.Editor.DisplayName, Style.Default);
         if (m.Editor.IsDirty) yield return (" [+]", Theming.Warning);
         yield return ("  │  ", Theming.Muted);
+        if (m.Buffers.Count > 1)
+        {
+            yield return ($"buffer {m.ActiveIndex + 1}/{m.Buffers.Count}", Theming.Muted);
+            yield return ("  │  ", Theming.Muted);
+        }
         yield return ($"Ln {m.Editor.Text.CursorRow + 1}, Col {m.Editor.Text.CursorCol + 1} ", Theming.Muted);
     }
 
