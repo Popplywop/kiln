@@ -32,6 +32,8 @@ public class DatabaseSwitchTests
             Catalog = new CatalogClient("Server=nowhere.invalid;User Id=u;Password=never-used;TrustServerCertificate=true"),
             Width = 120,
             Height = 40,
+            // Autocomplete would read the schema alongside; these tests are about the switch's own commands.
+            StoredSettings = new Kiln.Settings.KilnSettings { Autocomplete = false },
         }).Relayout();
 
     private static KilnModel Listed(KilnModel m) => Send(m, new DatabasesListedMsg(m.ActiveId, Databases, null));
