@@ -117,6 +117,12 @@ internal sealed record SwitchFocusMsg : IMsg;
 /// <summary>Maximize the focused pane, or restore the split.</summary>
 internal sealed record ToggleMaximizeMsg : IMsg;
 
+/// <summary>Move the divider between editor and results by <paramref name="Rows"/>: positive gives the editor more.</summary>
+internal sealed record ResizeSplitMsg(int Rows) : IMsg;
+
+/// <summary>Go back to the default editor/results proportion.</summary>
+internal sealed record ResetSplitMsg : IMsg;
+
 /// <summary>Swap the Results and Messages tabs.</summary>
 internal sealed record ToggleResultsTabMsg : IMsg;
 

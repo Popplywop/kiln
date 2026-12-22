@@ -91,6 +91,21 @@ internal static class KilnKeys
     /// <summary>Maximize the focused pane.</summary>
     public static readonly KeyBinding Maximize = new("F9", "maximize pane", KeyPattern.Of(ConsoleKey.F9));
 
+    /// <summary>Rows the divider moves per press.</summary>
+    public const int ResizeStep = 2;
+
+    /// <summary>
+    /// Give the editor more rows. Alt+Down is the same: Ctrl+Arrow is taken by the window manager in some
+    /// desktop terminals (macOS Mission Control) and Alt+Arrow by some terminal multiplexers, so either may fail.
+    /// </summary>
+    public static readonly KeyBinding GrowEditor = new("ctrl+↓", "taller editor", KeyPattern.WithCtrl(ConsoleKey.DownArrow), KeyPattern.WithAlt(ConsoleKey.DownArrow));
+
+    /// <summary>Give the results more rows; Alt+Up is the same.</summary>
+    public static readonly KeyBinding ShrinkEditor = new("ctrl+↑", "taller results", KeyPattern.WithCtrl(ConsoleKey.UpArrow), KeyPattern.WithAlt(ConsoleKey.UpArrow));
+
+    /// <summary>Back to the default proportion; reachable from the palette only.</summary>
+    public static readonly KeyBinding ResetSplit = new("", "reset pane sizes");
+
     /// <summary>Swap Results and Messages.</summary>
     public static readonly KeyBinding ToggleTab = new("F7", "results / messages", KeyPattern.Of(ConsoleKey.F7));
 
@@ -140,6 +155,9 @@ internal static class KilnKeys
             .On(NewFile, () => new NewFileMsg())
             .On(SwitchFocus, () => new SwitchFocusMsg())
             .On(Maximize, () => new ToggleMaximizeMsg())
+            .On(GrowEditor, () => new ResizeSplitMsg(ResizeStep))
+            .On(ShrinkEditor, () => new ResizeSplitMsg(-ResizeStep))
+            .On(ResetSplit, () => new ResetSplitMsg())
             .On(ToggleTab, () => new ToggleResultsTabMsg())
             .On(PreviousSet(c.Focus), () => new MoveResultSetMsg(-1))
             .On(NextSet(c.Focus), () => new MoveResultSetMsg(1))

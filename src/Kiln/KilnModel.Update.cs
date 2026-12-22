@@ -89,6 +89,16 @@ internal sealed partial record KilnModel
                 return (this with { Focus = Focus == Pane.Editor ? Pane.Results : Pane.Editor, Maximized = null }).Relayout();
             case ToggleMaximizeMsg:
                 return (this with { Maximized = Maximized is null ? Focus : null }).Relayout();
+            case ResizeSplitMsg r:
+                // Resizing a maximized pane shows the split first: there is no divider to move otherwise.
+                var split = PaneLayout.Compute(Height, null, SplitEditorRows).EditorRows;
+                return (this with
+                {
+                    Maximized = null,
+                    SplitEditorRows = PaneLayout.ClampEditorRows(PaneLayout.FreeRows(Height), split + r.Rows),
+                }).Relayout();
+            case ResetSplitMsg:
+                return (this with { Maximized = null, SplitEditorRows = null }).Relayout();
             case ToggleResultsTabMsg:
                 return this with { Results = Results.WithTab(Results.Tab == ResultsTab.Results ? ResultsTab.Messages : ResultsTab.Results) };
             case MoveResultSetMsg m:

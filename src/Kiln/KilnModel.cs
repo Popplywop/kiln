@@ -61,6 +61,12 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
     /// <summary>The pane filling the screen, or null for the split.</summary>
     public Pane? Maximized { get; init; }
 
+    /// <summary>
+    /// The editor's share of the split once the user has resized it, kept for the session; null is the
+    /// default proportion. Rows rather than a fraction, since the keys move the divider by rows.
+    /// </summary>
+    public int? SplitEditorRows { get; init; }
+
     /// <summary>Window width.</summary>
     public int Width { get; init; } = 80;
 
@@ -95,7 +101,7 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
     public (string Query, SearchOptions Options) LastSearch { get; init; }
 
     /// <summary>Row and pane sizes for the current window.</summary>
-    public PaneLayout Layout => PaneLayout.Compute(Height, Maximized);
+    public PaneLayout Layout => PaneLayout.Compute(Height, Maximized, SplitEditorRows);
 
     /// <summary>What decides which keys are active.</summary>
     public KeyContext KeyContext => new(

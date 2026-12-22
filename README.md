@@ -43,6 +43,7 @@ is used when no option names a server.
 | Ctrl+Y, Ctrl+Shift+Z | Redo (Ctrl+Shift+Z needs a terminal with the Kitty keyboard protocol) |
 | F6 | Switch between editor and results (Tab also leaves the results; in the editor Tab indents) |
 | F9 | Maximize the focused pane, or restore the split |
+| Ctrl+Down / Ctrl+Up, Alt+Down / Alt+Up | Give the editor / the results two more rows (each pane keeps at least 3; kept for the session; "reset pane sizes" in the palette). Some terminals swallow one of the two families (Ctrl+Arrow in macOS Mission Control, Alt+Arrow in some multiplexers), so both are bound |
 | F7 | Results / Messages |
 | `[` `]`, Alt+Left/Right | Previous / next result set |
 | Arrows, PgUp/PgDn, Home/End | In the grid: move the cell cursor (scrolls sideways too) |
