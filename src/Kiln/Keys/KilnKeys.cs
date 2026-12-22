@@ -31,10 +31,15 @@ internal enum Pane
 /// <param name="ExplorerShown">The object explorer is on screen.</param>
 /// <param name="Node">What the explorer's cursor is on, or null when it is on nothing.</param>
 /// <param name="ExplorerFiltering">The explorer's filter line has the keyboard.</param>
+/// <param name="HasPlan">The last run collected an execution plan.</param>
+/// <param name="OnPlan">The Plan tab is in front of the results pane.</param>
+/// <param name="MissingIndex">The statement the Plan tab's cursor is in has a missing index suggestion.</param>
+/// <param name="ActualPlan">Runs include their actual plan.</param>
 internal readonly record struct KeyContext(
     Pane Focus, bool Running, bool HasSelection, bool HasRows, bool CanUndo = false, bool CanRedo = false,
     bool Finding = false, bool Replacing = false, VimMode? Vim = null, bool VimBusy = false,
-    bool ExplorerShown = false, Explorer.ExplorerKind? Node = null, bool ExplorerFiltering = false)
+    bool ExplorerShown = false, Explorer.ExplorerKind? Node = null, bool ExplorerFiltering = false,
+    bool HasPlan = false, bool OnPlan = false, bool MissingIndex = false, bool ActualPlan = false)
 {
     /// <summary>The editor has the keyboard and Vim reads its keys.</summary>
     public bool VimEditing => Vim is not null && Focus == Pane.Editor && !Finding;
@@ -60,6 +65,40 @@ internal static class KilnKeys
 
     /// <summary>Run the statement under the cursor. Ctrl+Enter needs a terminal with the Kitty keyboard protocol; F8 works everywhere.</summary>
     public static readonly KeyBinding RunStatement = new("F8", "run statement", KeyPattern.Of(ConsoleKey.F8), KeyPattern.WithCtrl(ConsoleKey.Enter));
+
+    /// <summary>
+    /// Show the estimated plan of the selection or the script, without running it. Ctrl+L is SSMS's key and
+    /// nothing else here uses it.
+    /// </summary>
+    public static readonly KeyBinding EstimatedPlan = new("ctrl+l", "estimated plan", KeyPattern.WithCtrl(ConsoleKey.L));
+
+    /// <summary>The estimated plan of the statement under the cursor; reachable from the palette only.</summary>
+    public static readonly KeyBinding EstimatedStatementPlan = new("", "estimated plan for statement");
+
+    /// <summary>
+    /// Include the actual plan with every run, or stop. SSMS's Ctrl+M is Enter to a terminal (both are
+    /// carriage return), so it cannot be told apart; Alt+M is the nearest free key.
+    /// </summary>
+    public static KeyBinding ToggleActualPlan(bool on) =>
+        new("alt+m", on ? "include actual plan (on)" : "include actual plan (off)", KeyPattern.WithAlt(ConsoleKey.M));
+
+    /// <summary>Bring up the Plan tab; reachable from the palette only.</summary>
+    public static readonly KeyBinding ShowPlan = new("", "show execution plan");
+
+    /// <summary>Copy the plan's XML to the clipboard; reachable from the palette only.</summary>
+    public static readonly KeyBinding CopyPlanXml = new("", "copy plan XML");
+
+    /// <summary>Save the plan as a <c>.sqlplan</c> file next to the script; reachable from the palette only.</summary>
+    public static readonly KeyBinding SavePlan = new("", "save plan as .sqlplan");
+
+    /// <summary>Put the missing index suggestion of the plan's statement in a new buffer. A letter, so only while the Plan tab has the keys.</summary>
+    public static readonly KeyBinding MissingIndexScript = new("m", "plan: missing index in new buffer", KeyPattern.OfChar('m'));
+
+    /// <summary>Scroll the Plan tab's details down, when a node has more to say than fits. Ctrl+D and Ctrl+U are Vim's half pages.</summary>
+    public static readonly KeyBinding PlanDetailsDown = new("ctrl+d", "plan: scroll details down", KeyPattern.WithCtrl(ConsoleKey.D));
+
+    /// <summary>Scroll the Plan tab's details up.</summary>
+    public static readonly KeyBinding PlanDetailsUp = new("ctrl+u", "plan: scroll details up", KeyPattern.WithCtrl(ConsoleKey.U));
 
     /// <summary>Cancel a running query.</summary>
     public static readonly KeyBinding Cancel = new("esc", "cancel query", KeyPattern.Of(ConsoleKey.Escape), KeyPattern.WithCtrl(ConsoleKey.C));
@@ -236,8 +275,8 @@ internal static class KilnKeys
     /// <summary>Redo. Ctrl+Shift+Z needs a terminal that reports Shift with Ctrl, such as one speaking the Kitty protocol.</summary>
     public static readonly KeyBinding Redo = new("ctrl+y", "redo", KeyPattern.WithCtrl(ConsoleKey.Y), new KeyPattern(ConsoleKey.Z, Shift: true, Ctrl: true));
 
-    private static KeyBinding Copy(Pane focus) => focus == Pane.Results
-        ? new KeyBinding("ctrl+c", "copy row", KeyPattern.WithCtrl(ConsoleKey.C))
+    private static KeyBinding Copy(Pane focus, bool onPlan = false) => focus == Pane.Results
+        ? new KeyBinding("ctrl+c", onPlan ? "copy details" : "copy row", KeyPattern.WithCtrl(ConsoleKey.C))
         : new KeyBinding("ctrl+c", "copy selection", KeyPattern.WithCtrl(ConsoleKey.C));
 
     private static KeyBinding PreviousSet(Pane focus) => focus == Pane.Results
@@ -257,6 +296,21 @@ internal static class KilnKeys
             // Ctrl+E is Vim's scroll-by-line in Normal and Visual mode; F5 and :run still run.
             .On(c.VimPaging ? Run with { Patterns = [KeyPattern.Of(ConsoleKey.F5)] } : Run, () => new RunScriptMsg())
             .On(RunStatement, () => new RunStatementMsg())
+            .On(EstimatedPlan with { Enabled = !c.Running }, () => new EstimatedPlanMsg())
+            .On(EstimatedStatementPlan with { Enabled = !c.Running }, () => new EstimatedStatementPlanMsg())
+            .On(ToggleActualPlan(c.ActualPlan), () => new ToggleActualPlanMsg())
+            .On(ShowPlan with { Enabled = c.HasPlan }, () => new ShowPlanMsg())
+            .On(CopyPlanXml with { Enabled = c.HasPlan }, () => new CopyPlanXmlMsg())
+            .On(SavePlan with { Enabled = c.HasPlan }, () => new SavePlanMsg())
+            .On(PlanDetailsDown with { Enabled = c.Focus == Pane.Results && c.OnPlan }, () => new ScrollPlanDetailsMsg(1))
+            .On(PlanDetailsUp with { Enabled = c.Focus == Pane.Results && c.OnPlan }, () => new ScrollPlanDetailsMsg(-1))
+            .On(MissingIndexScript with
+            {
+                Enabled = c.MissingIndex,
+                // A bare letter only while the tab has the keys; elsewhere it is a palette entry.
+                Patterns = c.Focus == Pane.Results && c.OnPlan ? MissingIndexScript.Patterns : [],
+                HelpKey = c.Focus == Pane.Results && c.OnPlan ? "m" : "",
+            }, () => new MissingIndexMsg())
             // Registered ahead of Find: that one is Ctrl+F with Alt a wildcard, which F4 and Shift+Alt+F are not, but
             // keeping the formatter first means no later pattern can shadow it.
             .On(Format with { Enabled = c.Focus == Pane.Editor && !c.Finding, HelpDescription = c.HasSelection ? "format selection" : "format document" }, () => new FormatMsg())
@@ -288,7 +342,7 @@ internal static class KilnKeys
             // Alt+Left and Right size the explorer while it has the keys.
             .On(PreviousSet(c.Focus) with { Enabled = c.Focus != Pane.Explorer }, () => new MoveResultSetMsg(-1))
             .On(NextSet(c.Focus) with { Enabled = c.Focus != Pane.Explorer }, () => new MoveResultSetMsg(1))
-            .On(Copy(c.Focus) with { Enabled = c.Focus switch { Pane.Editor => c.HasSelection && !c.Finding, Pane.Results => c.HasRows, _ => false } }, () => new CopyMsg())
+            .On(Copy(c.Focus, c.OnPlan) with { Enabled = c.Focus switch { Pane.Editor => c.HasSelection && !c.Finding, Pane.Results => c.HasRows, _ => false } }, () => new CopyMsg())
             .On(Cut with { Enabled = c.Focus == Pane.Editor && c.HasSelection && !c.Finding }, () => new CutMsg())
             // Vim has its own undo (u, Ctrl+R) and no select-all; its keys are the editor's while it is on.
             .On(Undo with { Enabled = c.Focus == Pane.Editor && c.CanUndo && c.Vim is null }, () => new UndoMsg())
@@ -353,7 +407,8 @@ internal static class KilnKeys
                 Save,
                 Undo with { Enabled = c.Focus == Pane.Editor && c.CanUndo, HelpDescription = "undo" },
                 SwitchFocus with { HelpDescription = "pane" },
-                results ? ToggleTab with { HelpDescription = "messages" } : Maximize with { HelpDescription = "maximize" },
+                MissingIndexScript with { Enabled = results && c.OnPlan && c.MissingIndex, HelpDescription = "index script" },
+                results ? ToggleTab with { HelpDescription = c.OnPlan ? "tab" : "messages" } : Maximize with { HelpDescription = "maximize" },
                 results ? PreviousSet(c.Focus) with { HelpKey = "[ ]", HelpDescription = "set" } : Palette,
                 results ? Palette : Quit,
                 Quit,

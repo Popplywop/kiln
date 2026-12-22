@@ -53,6 +53,7 @@ internal static class StatusBar
         // A buffer opens its own session on its first run, so until then there is no SPID to show.
         if (m.Info is { } info) parts.Add(($"{info.Server} · {info.Database}" + (info.Spid > 0 ? $" · spid {info.Spid}" : " · connects on run"), Theming.Accent));
         parts.Add((m.Notice ?? State(m), m.Notice is null ? StateStyle(m) : Style.Default));
+        if (m.IncludeActualPlan) parts.Add(("actual plan on", Theming.Accent));
         // Queries running in buffers that are not in front, which the state above does not speak of.
         var elsewhere = m.AllBuffers.Where((b, i) => i != m.ActiveIndex && b.IsBusy).Count();
         if (elsewhere > 0) parts.Add(($"▶ {elsewhere} running in {(elsewhere == 1 ? "another buffer" : "other buffers")}", Theming.Success));

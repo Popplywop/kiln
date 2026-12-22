@@ -4,6 +4,8 @@ using System.Globalization;
 using ConsoleForge.Core;
 
 using Kiln.Data.Execution;
+using Kiln.Data.Plans;
+using Kiln.Plans;
 
 namespace Kiln.Results;
 
@@ -15,6 +17,9 @@ internal enum ResultsTab
 
     /// <summary>PRINT output, errors and row counts.</summary>
     Messages,
+
+    /// <summary>The execution plan of the last run, when it collected one.</summary>
+    Plan,
 }
 
 /// <summary>
@@ -52,6 +57,15 @@ internal sealed record ResultsState
     /// </summary>
     public const int DefaultGridRows = 10, DefaultGridWidth = 80;
 
+    /// <summary>The Plan tab: the execution plans the last run collected.</summary>
+    public PlanState Plan { get; init; } = new();
+
+    /// <summary>
+    /// Result sets of the run that are plans (one column named like SQL Server names it): they feed
+    /// <see cref="Plan"/> and never reach <see cref="Sets"/>, so the grid shows data only.
+    /// </summary>
+    public ImmutableHashSet<int> PlanSets { get; init; } = [];
+
     /// <summary>Errors reported by the last run.</summary>
     public int ErrorCount { get; init; }
 
@@ -64,7 +78,9 @@ internal sealed record ResultsState
     /// <summary>A fresh pane for a new run. The tab stays where the user left it until the run decides.</summary>
     public ResultsState ForNewRun() => new()
     {
-        Tab = Tab,
+        // The plan goes with the run it came from; the tab it was on has nothing to show until the next one.
+        Tab = Tab == ResultsTab.Plan ? ResultsTab.Results : Tab,
+        Plan = new PlanState { Viewport = Plan.Viewport },
         Viewport = Viewport,
         ViewportWidth = ViewportWidth,
         LogScroll = new ListState(0, viewportHeight: LogScroll.ViewportHeight),
@@ -108,6 +124,9 @@ internal sealed record ResultsState
     /// <param name="started">When the run started, for the completion time line.</param>
     public ResultsState Apply(QueryEvent e, DateTimeOffset? started = null) => e switch
     {
+        ResultSetStarted s when IsPlan(s) => this with { PlanSets = PlanSets.Add(s.ResultSetIndex) },
+        RowsReceived r when PlanSets.Contains(r.ResultSetIndex) => AddPlans(r.Rows),
+        ResultSetCompleted c when PlanSets.Contains(c.ResultSetIndex) => this,
         ResultSetStarted s => this with
         {
             Sets = Sets.Add(ResultSetState.From(s, Viewport, ViewportWidth)),
@@ -132,8 +151,25 @@ internal sealed record ResultsState
         if (started is { } at)
             lines.Add(new LogLine(LogKind.Meta, "Completion time: " + at.Add(elapsed).ToLocalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffzzz", CultureInfo.InvariantCulture)));
         var next = Append(lines);
-        // Only messages and errors (no grid): show them rather than an empty Results tab.
-        return next.Sets.Count == 0 ? next with { Tab = ResultsTab.Messages } : next with { Tab = ResultsTab.Results };
+        // An estimated plan has no grid, and the plan is what was asked for; an actual one comes with its
+        // data, which stays in front. Only messages and errors (no grid, no plan): show them rather than an empty Results tab.
+        if (next.Sets.Count == 0) return next with { Tab = next.Plan.HasPlan ? ResultsTab.Plan : ResultsTab.Messages };
+        return next with { Tab = ResultsTab.Results };
+    }
+
+    private static bool IsPlan(ResultSetStarted s) => s.Columns is [{ Name: ShowPlanParser.ResultColumn }];
+
+    private ResultsState AddPlans(IReadOnlyList<object?[]> rows)
+    {
+        var state = this;
+        foreach (var row in rows)
+        {
+            if (row.Length > 0 && row[0] is string xml && ShowPlanParser.TryParse(xml, out var document))
+                state = state with { Plan = state.Plan.Added(document) };
+            else
+                state = state.Append(new LogLine(LogKind.Error, "The execution plan could not be read."));
+        }
+        return state;
     }
 
     private ResultsState UpdateSet(int resultSetIndex, Func<ResultSetState, ResultSetState> change)
