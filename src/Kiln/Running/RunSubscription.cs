@@ -64,6 +64,16 @@ internal static class RunSubscription
             handle.Dispose();
         }
         if (failure is not null) yield return new RunFailedMsg(runId, failure);
-        yield return new RunFinishedMsg(runId, session.Database);
+        yield return new RunFinishedMsg(runId, session.Database, await TranCountAsync(session, ct).ConfigureAwait(false));
+    }
+
+    // Asked on the session itself, after its last event: outside the run's results and messages, and also after a cancel.
+    // Not when the app is quitting, and never for long: a server that does not answer must not hold the run open.
+    private static async Task<int?> TranCountAsync(SqlSession session, CancellationToken ct)
+    {
+        if (ct.IsCancellationRequested) return null;
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(5));
+        return await session.ReadTranCountAsync(limit.Token).ConfigureAwait(false);
     }
 }

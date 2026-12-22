@@ -11,6 +11,7 @@ internal sealed partial record KilnModel
     /// <summary>The model's answer to <paramref name="msg"/> when it is one of this file's, or null.</summary>
     private Step? UpdateExtras(IMsg msg)
     {
+        if (UpdateSafety(msg) is { } safety) return safety;
         switch (msg)
         {
             // The grid's filter line takes the keys before the keymap's letters do.
@@ -70,6 +71,7 @@ internal sealed partial record KilnModel
 
     private Step? UpdateExtraOverlay(IMsg msg)
     {
+        if (UpdateSafetyOverlay(msg) is { } safety) return safety;
         switch (Overlay)
         {
             case HistoryOverlay h:

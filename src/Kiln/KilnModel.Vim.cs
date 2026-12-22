@@ -39,10 +39,11 @@ internal sealed partial record KilnModel
             case VimExKind.Write:
                 return ex.Args.Length > 0 ? SaveAs(ex.Args) : Save();
             // With several buffers open `:q` closes the one in front, as it closes a window in Vim; `:qa` leaves.
+            // `!` asks no questions, about an open transaction either: closing the session rolls it back.
             case VimExKind.Quit when Buffers.Count > 1:
-                return ex.Force ? Perform(new CloseBufferAction(ActiveId)) : CloseRequested();
+                return ex.Force ? Perform(new CloseBufferAction(ActiveId), force: true) : CloseRequested();
             case VimExKind.Quit:
-                return ex.Force ? Perform(new QuitAction()) : Route(new QuitRequestedMsg());
+                return ex.Force ? Perform(new QuitAction(), force: true) : Route(new QuitRequestedMsg());
             case VimExKind.WriteQuit when Buffers.Count > 1:
                 return Editor.IsDirty ? SaveThen(new CloseBufferAction(ActiveId)) : CloseRequested();
             case VimExKind.WriteQuit:
@@ -77,7 +78,7 @@ internal sealed partial record KilnModel
             case "wa" or "wall":
                 return SaveAll(null);
             case "qa" or "qall" or "quita" or "quitall":
-                return ex.Force ? Perform(new QuitAction()) : QuitRequested();
+                return ex.Force ? Perform(new QuitAction(), force: true) : QuitRequested();
             case "wqa" or "wqall" or "xa" or "xall":
                 return SaveAll(new QuitAction());
             case "set":
@@ -107,6 +108,12 @@ internal sealed partial record KilnModel
                 return Route(new ClearSortMsg());
             case "cell" or "view":
                 return Route(new ViewCellMsg());
+            case "commit":
+                return EndTransactionsNow(commit: true);
+            case "rollback" or "rollb":
+                return EndTransactionsNow(commit: false);
+            case "env" or "environment":
+                return EnvCommand(ex.Args);
         }
         return Say($"Not an editor command: {ex.Name}", error: true);
     }
@@ -170,18 +177,19 @@ internal sealed partial record KilnModel
             if (!int.TryParse(ex.Args, out var number) || number < 1 || number > Buffers.Count) return Say($"No buffer {ex.Args}.", error: true);
             index = number - 1;
         }
-        if (index == ActiveIndex) return ex.Force ? Perform(new CloseBufferAction(ActiveId)) : CloseRequested();
+        if (index == ActiveIndex) return ex.Force ? Perform(new CloseBufferAction(ActiveId), force: true) : CloseRequested();
 
         // A buffer behind cannot be asked about from here; say what stops it and leave it be.
         var other = AllBuffers[index];
-        if (!ex.Force && (other.Editor.IsDirty || other.IsBusy))
-            return Say($"Buffer {index + 1} has {(other.IsBusy ? "a query running" : "unsaved changes")} (add ! to close it anyway).", error: true);
+        if (!ex.Force && (other.Editor.IsDirty || other.IsBusy || other.OpenTransactions > 0))
+            return Say($"Buffer {index + 1} has {(other.IsBusy ? "a query running" : other.Editor.IsDirty ? "unsaved changes" : "a transaction open")} (add ! to close it anyway).", error: true);
         return CloseBuffer(other.Id);
     }
 
     private Step Set(string args)
     {
         var option = args.Trim();
+        if (SetSafety(option) is { } safety) return safety;
         switch (option)
         {
             case "vim": return SetVim(true);

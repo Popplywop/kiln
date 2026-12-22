@@ -31,6 +31,8 @@ internal static class OverlayView
                 new TextBlock("[y] cancel it and close   [n] keep the buffer", Theming.Muted) { Wrap = false },
             ]),
             62, 5, dim: true),
+        ConfirmTransactionOverlay t => SafetyView.Transactions(m, t),
+        ConfirmDangerousOverlay d => SafetyView.Dangerous(m, d),
         BuffersOverlay b => Buffers(m, b),
         OpenFileOverlay o => OpenFile(o, m),
         HistoryOverlay h => HistoryView.Render(m, h),

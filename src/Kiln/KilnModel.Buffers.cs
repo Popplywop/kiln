@@ -259,7 +259,7 @@ internal sealed partial record KilnModel
         if (Session is not null) return (this, Commands.Discard(ok.Session));
         var model = this with { Session = ok.Session, Info = ok.Info };
         if (model.PendingRun is not { } pending) return model;
-        return (model with { PendingRun = null, Notice = null }).StartRun(pending.Script, pending.StartLine, pending.LastLine, pending.Plan);
+        return (model with { PendingRun = null, Notice = null }).StartRun(pending.Script, pending.StartLine, pending.LastLine, pending.Plan, confirmed: true);
     }
 
     private Step OnBufferConnectFailed(BufferConnectFailedMsg bad) =>
@@ -321,7 +321,8 @@ internal sealed partial record KilnModel
         if (all.Count == 1)
         {
             // Nothing to close into: a fresh buffer on the same connection.
-            var fresh = Fresh(null, "") with { Session = gone.Session, Info = gone.Info };
+            // The session lives on, so a transaction open on it does too.
+            var fresh = Fresh(null, "") with { Session = gone.Session, Info = gone.Info, OpenTransactions = gone.OpenTransactions };
             var cleared = (Synced() with { Buffers = ImmutableList.Create(fresh), NextBufferId = NextBufferId + 1, AlternateId = null, Overlay = null }).Loaded(fresh, 0);
             return ((cleared with { Focus = Pane.Editor }).Relayout().Say("Closed " + gone.Editor.DisplayName),
                 gone.Run is { } run ? Commands.CancelRun(run.Handle) : null);

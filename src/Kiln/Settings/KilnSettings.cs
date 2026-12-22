@@ -47,6 +47,13 @@ internal sealed record KilnSettings
     /// </summary>
     public bool RestoreSession { get; init; } = true;
 
+    /// <summary>
+    /// When to ask before running an <c>UPDATE</c> or <c>DELETE</c> with no <c>WHERE</c>, a <c>DROP</c>, a <c>TRUNCATE</c> or an
+    /// <c>ALTER TABLE ... DROP</c>: <c>"prod"</c> (only on a connection tagged prod, the default), <c>"always"</c> or <c>"never"</c>.
+    /// </summary>
+    [JsonConverter(typeof(DangerGuardConverter))]
+    public DangerGuard ConfirmDangerous { get; init; } = DangerGuard.Prod;
+
     /// <summary>The object explorer's visibility and width.</summary>
     public ExplorerSettings Explorer { get; init; } = new();
 

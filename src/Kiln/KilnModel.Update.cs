@@ -129,6 +129,7 @@ internal sealed partial record KilnModel
                 return WithHistory(done, this with
                 {
                     Run = null,
+                    OpenTransactions = done.TranCount ?? OpenTransactions,
                     Editor = Editor with { RunLines = null },
                     Info = Info is null ? null : Info with { Database = done.Database },
                     Explorer = Explorer.WithCurrent(done.Database),
@@ -394,7 +395,7 @@ internal sealed partial record KilnModel
     private Step RunStatement() =>
         PlanStatement() is { } p ? StartRun(p.Script, p.StartLine, p.LastLine) : Say("No statement under the cursor.");
 
-    private Step StartRun(string script, int startLine, int lastLine, PlanMode? plan = null)
+    private Step StartRun(string script, int startLine, int lastLine, PlanMode? plan = null, bool confirmed = false)
     {
         // Resolved here, once, so a run waiting for its session to open keeps what was asked when it was.
         var mode = plan ?? (IncludeActualPlan ? PlanMode.Actual : PlanMode.None);
@@ -403,6 +404,9 @@ internal sealed partial record KilnModel
         if (Run is not null) return Say("A query is already running.", error: true);
         if (Switching is not null) return Say("Still connecting to " + Switching.Name + ".", error: true);
         if (string.IsNullOrWhiteSpace(script)) return Say("Nothing to run.");
+        // Before anything is sent (and before a first run opens its session): what would destroy data is asked about once.
+        if (!confirmed && DangerousIn(script, startLine, mode) is { Count: > 0 } risky)
+            return this with { Overlay = new ConfirmDangerousOverlay(new RunRequest(script, startLine, lastLine, mode), risky) };
         // Every buffer after the first connects on its first run, not when it is opened.
         if (Session is null) return ConnectThenRun(new RunRequest(script, startLine, lastLine, mode));
         // The handle is a fresh cancellation source: allocation, not I/O. Nothing runs until the
@@ -491,9 +495,12 @@ internal sealed partial record KilnModel
     }
 
     /// <summary>Carries out what was waiting for the buffer to be saved or given up.</summary>
-    private Step Perform(PendingAction action)
+    private Step Perform(PendingAction action, bool force = false)
     {
         var next = this with { Overlay = null, AfterSave = null };
+        // Whatever the unsaved changes decided, a transaction left open is asked about too (force: it has been, or `!` says no questions).
+        if (!force && next.TransactionsLeftBy(action) is { Count: > 0 } left)
+            return next with { Overlay = new ConfirmTransactionOverlay(action, left) };
         switch (action)
         {
             case QuitAction:
@@ -502,6 +509,8 @@ internal sealed partial record KilnModel
                 return next.CloseBuffer(close.BufferId);
             case SaveAllAction all:
                 return next.SaveAll(all.Then);
+            case SwitchConnectionAction to:
+                return next.ConnectBuffer(to.Target, force: true);
             case OpenFileAction open:
                 return next.Replaced(open.Path, open.Text, "Opened " + Path.GetFileName(open.Path));
         }

@@ -114,7 +114,7 @@ public sealed class SqlSession : IAsyncDisposable
             command.CommandText = "SELECT @@TRANCOUNT";
             return Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture);
         }
-        catch (Exception e) when (e is SqlException or InvalidOperationException or InvalidCastException or IOException)
+        catch (Exception e) when (e is SqlException or InvalidOperationException or InvalidCastException or IOException or OperationCanceledException)
         {
             return null;
         }
