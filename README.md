@@ -122,7 +122,7 @@ then) on the **same server and sign-in as the buffer it was made from**, in the 
 login's password is kept in memory for that, never on disk, so it is not asked for again), and closes it with the buffer.
 
 - **Tabs** are drawn in the editor's top edge when more than one buffer is open: `1 a.sql ● │ 2 [No Name] ▶`,
-  the one in front as a reversed chip, `●` for unsaved changes, `▶` for a running query, the server and database of the
+  the one in front as a chip in the accent colour, `●` for unsaved changes, `▶` for a running query, the server and database of the
   buffer in front at the right-hand end (the database alone when the window is too narrow for both). When the buffers
   are not all on one server, those on another server than the one in front carry `@server` (`2 q.sql @127.0.0.1`). With more tabs than room the strip scrolls around the active one and
   shows how many are hidden at each end (`‹3 … 5›`). Windows too small for boxes show `buffer 2/3` in the
@@ -246,7 +246,7 @@ the line within the batch: Kiln adds the line the batch starts on (after `GO` sp
 line the selection or statement starts on. Errors raised inside a stored procedure, function or trigger carry the object's
 own line numbers and have no line to go to.
 
-With the Messages tab focused, the cursor line is drawn reversed. Enter on an error, or on any line of its text (or a
+The Messages tab's cursor line has the selected-row background (dimmer while another pane has the keys). Enter on an error, or on any line of its text (or a
 click on it), puts the editor's cursor on the first non-blank character of that line, scrolls it into view and gives the
 editor the keys (closing the find bar, and un-maximizing the results if it filled the screen). Alt+. and Alt+, step to
 the next and previous error from the editor, wrapping round, and the Messages cursor follows; in Vim `:cn`, `:cp`
