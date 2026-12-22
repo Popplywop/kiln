@@ -118,9 +118,12 @@ internal sealed partial record KilnModel
     private Step ExplorerUse()
     {
         if (Explorer.Selected?.Database is not { } database) return Say("Select a database, or something inside one, first.");
-        if (Session is not { } session) return Say("Not connected.", error: true);
         if (Run is not null) return Say("A query is running; cancel it or wait before changing database.", error: true);
-        return (Say($"Using {database}…"), Commands.UseDatabase(session, database));
+        // A buffer that has not connected yet opens in the database it is set to.
+        if (Session is null && Opener is not null && Info is { } pending)
+            return (this with { Info = pending with { Database = database }, Explorer = Explorer.WithCurrent(database) }).Say($"Using {database}");
+        if (Session is not { } session) return Say("Not connected.", error: true);
+        return (Say($"Using {database}…"), Commands.UseDatabase(session, database, ActiveId));
     }
 
     private Step ExplorerRefresh()

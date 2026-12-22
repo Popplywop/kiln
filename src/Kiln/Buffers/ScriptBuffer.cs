@@ -1,0 +1,57 @@
+using Kiln.Connection;
+using Kiln.Data.Execution;
+using Kiln.Editor;
+using Kiln.Results;
+using Kiln.Running;
+
+namespace Kiln.Buffers;
+
+/// <summary>
+/// One script and everything that belongs to it, like an SSMS query tab: the editor (text, undo, Vim
+/// state, file, find bar), its own results, its own run, and its own connection. The model holds the
+/// active buffer's parts as its own properties so the editing, running and results code works on
+/// "the buffer" without knowing there are several; the list holds the rest, and the active one's slot
+/// is refreshed whenever the model switches buffer (see <c>KilnModel.Synced</c>).
+/// </summary>
+internal sealed record ScriptBuffer
+{
+    /// <summary>
+    /// Identifies the buffer in the messages of its asynchronous work (highlighting, saving, connecting)
+    /// for as long as it is open. Never reused, so a late reply for a closed buffer finds nothing.
+    /// </summary>
+    public required int Id { get; init; }
+
+    /// <summary>Text, undo, Vim state, file and parse errors.</summary>
+    public EditorState Editor { get; init; } = new();
+
+    /// <summary>Result sets and messages of this buffer's runs.</summary>
+    public ResultsState Results { get; init; } = new();
+
+    /// <summary>The query running in this buffer now, if any.</summary>
+    public RunState? Run { get; init; }
+
+    /// <summary>How this buffer's last run ended.</summary>
+    public RunSummary? Last { get; init; }
+
+    /// <summary>
+    /// This buffer's connection: one per buffer, so a long query in one does not hold up another and
+    /// a <c>USE</c> or temp table stays in the buffer that made it. Null until the first run (the first
+    /// buffer is connected from the start).
+    /// </summary>
+    public SqlSession? Session { get; init; }
+
+    /// <summary>Server, database and SPID of <see cref="Session"/>; before the first run, the database it will open in and SPID 0.</summary>
+    public SessionInfo? Info { get; init; }
+
+    /// <summary>This buffer's find bar, or null while it is closed.</summary>
+    public FindState? Find { get; init; }
+
+    /// <summary>A run waiting for this buffer's session to open.</summary>
+    public KilnModel.RunRequest? PendingRun { get; init; }
+
+    /// <summary>Whether a query is running, or about to be once the session is open.</summary>
+    public bool IsBusy => Run is not null || PendingRun is not null;
+
+    /// <summary>Whether the buffer holds nothing and has never been used: a new one that opening a file may take over.</summary>
+    public bool IsUntouched => Editor.Path is null && !Editor.IsDirty && Editor.FullText.Length == 0 && !IsBusy && Last is null && Results.Sets.Count == 0 && Results.Log.Count == 0;
+}

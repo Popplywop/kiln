@@ -58,14 +58,14 @@ internal sealed partial record KilnModel
     }
 
     private Step SaveAs(string path) =>
-        (this, Commands.Save(PathPrompt.Resolve(path, BaseDirectory, HomeDirectory), Editor.FileText, Editor.Version));
+        (this, Commands.Save(PathPrompt.Resolve(path, BaseDirectory, HomeDirectory), Editor.FileText, Editor.Version, ActiveId));
 
     // The same two ways out as the "Save changes?" prompt's S: straight to disk when the buffer has a
     // file, asking for a path first when it has none, then the action.
     private Step SaveThen(PendingAction then)
     {
         if (Editor.Path is null) return this with { Overlay = new SaveAsOverlay(new TextInputState(), then) };
-        return (this with { AfterSave = then }, Commands.Save(Editor.Path, Editor.FileText, Editor.Version));
+        return (this with { AfterSave = then }, Commands.Save(Editor.Path, Editor.FileText, Editor.Version, ActiveId));
     }
 
     // Goes through the open prompt's own flow, so a missing or binary file, the size limit and the
@@ -104,11 +104,11 @@ internal sealed partial record KilnModel
 
     /// <summary>Vim keys on or off, remembered for the next launch.</summary>
     internal Step SetVim(bool on) =>
-        Remember(this with { Editor = Editor.WithVim(on) }, StoredSettings with { Vim = on }, on ? "Vim mode on" : "Vim mode off");
+        Remember(this with { Editor = Editor.WithVim(on), Buffers = WithEditors(e => e.WithVim(on)) }, StoredSettings with { Vim = on }, on ? "Vim mode on" : "Vim mode off");
 
     /// <summary>Vim's yanks and deletes mirrored to the system clipboard or not, remembered for the next launch.</summary>
     internal Step SetVimClipboard(bool on) =>
-        Remember(this with { Editor = Editor.WithVimClipboard(on) }, StoredSettings with { VimClipboard = on }, on ? "Vim clipboard on" : "Vim clipboard off");
+        Remember(this with { Editor = Editor.WithVimClipboard(on), Buffers = WithEditors(e => e.WithVimClipboard(on)) }, StoredSettings with { VimClipboard = on }, on ? "Vim clipboard on" : "Vim clipboard off");
 
     private static Step Remember(KilnModel next, KilnSettings settings, string notice) =>
         ((next with { StoredSettings = settings }).Say(notice), Commands.SaveSettings(next.SettingsPath, settings));

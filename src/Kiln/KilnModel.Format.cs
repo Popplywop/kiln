@@ -15,7 +15,7 @@ internal sealed partial record KilnModel
     {
         if (Focus != Pane.Editor) return this;
         if (string.IsNullOrWhiteSpace(Editor.FullText)) return Say("Nothing to format.");
-        return (this, Formatting.Run(PlanFormat(selection)));
+        return (this, Formatting.Run(PlanFormat(selection), ActiveId));
     }
 
     /// <summary>What a format command would format: the selection if <paramref name="selection"/> and there is one, else everything.</summary>

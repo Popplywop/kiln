@@ -13,8 +13,14 @@ internal abstract record PendingAction;
 /// <summary>Quit Kiln.</summary>
 internal sealed record QuitAction : PendingAction;
 
-/// <summary>Replace the buffer with an empty one.</summary>
-internal sealed record NewFileAction : PendingAction;
+/// <summary>Close buffer <paramref name="BufferId"/>.</summary>
+internal sealed record CloseBufferAction(int BufferId) : PendingAction;
+
+/// <summary>
+/// Save every buffer with unsaved changes, one at a time (each one is switched to, so a buffer with
+/// no file can be asked for a path), then do <paramref name="Then"/> if there is something to do.
+/// </summary>
+internal sealed record SaveAllAction(PendingAction? Then) : PendingAction;
 
 /// <summary>Replace the buffer with a file that has already been read.</summary>
 /// <param name="Path">Absolute path of the file.</param>
@@ -24,9 +30,25 @@ internal sealed record OpenFileAction(string Path, string Text) : PendingAction;
 /// <summary>The command palette, built from the keymap when it was opened.</summary>
 internal sealed record PaletteOverlay(CommandPaletteState State) : Overlay;
 
-/// <summary>"Save changes?" before an action that would drop an unsaved buffer: quitting, a new file, opening another.</summary>
+/// <summary>"Save changes?" before an action that would drop an unsaved buffer: quitting, closing it, opening another file in its place.</summary>
 /// <param name="Then">What happens after the buffer is saved or discarded.</param>
-internal sealed record ConfirmUnsavedOverlay(PendingAction Then) : Overlay;
+/// <param name="Dirty">
+/// Ids of the buffers with unsaved changes when more than the active one has any (quitting): the prompt
+/// then lists them and offers to save or discard all of them. Null for the one active buffer.
+/// </param>
+internal sealed record ConfirmUnsavedOverlay(PendingAction Then, IReadOnlyList<int>? Dirty = null) : Overlay;
+
+/// <summary>"A query is running" before closing its buffer; yes cancels it.</summary>
+/// <param name="BufferId">The buffer being closed.</param>
+internal sealed record ConfirmRunningOverlay(int BufferId) : Overlay;
+
+/// <summary>The list of open buffers, to switch to one.</summary>
+/// <param name="Selection">The highlighted buffer.</param>
+internal sealed record BuffersOverlay(ListState Selection) : Overlay
+{
+    /// <summary>Most buffers listed at once; more scroll.</summary>
+    public const int Rows = 12;
+}
 
 /// <summary>A prompt for the path of a buffer that has none.</summary>
 /// <param name="Path">The path typed so far.</param>
@@ -54,6 +76,7 @@ internal sealed record SaveProfileOverlay(TextInputState Name, string? Error = n
 /// <param name="ListError">Why the directory could not be listed (it may just not exist yet while a path is half typed).</param>
 /// <param name="Reading">The path being read once Enter was pressed, or null.</param>
 /// <param name="Discard">Replace the buffer without asking even if it has unsaved changes (<c>:e!</c>).</param>
+/// <param name="InPlace">Put the file in the current buffer instead of a new one (<c>:e</c>, as in Vim).</param>
 internal sealed record OpenFileOverlay(
     TextInputState Path,
     string BaseDirectory,
@@ -65,7 +88,8 @@ internal sealed record OpenFileOverlay(
     string? Error = null,
     string? ListError = null,
     string? Reading = null,
-    bool Discard = false) : Overlay
+    bool Discard = false,
+    bool InPlace = false) : Overlay
 {
     /// <summary>Rows of matches shown.</summary>
     public const int Rows = 8;

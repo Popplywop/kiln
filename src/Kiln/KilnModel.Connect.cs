@@ -20,6 +20,7 @@ internal sealed partial record KilnModel
                     Session = ok.Session,
                     Info = ok.Info,
                     Catalog = ok.Catalog,
+                    Opener = ok.Opener,
                     Connect = Connect with { Password = new TextInputState(), Error = null },
                 };
             case ConnectFailedMsg bad when bad.Attempt == Connect.Attempt && Connect.Phase == ConnectPhase.Connecting:

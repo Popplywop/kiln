@@ -260,10 +260,10 @@ public class OpenFileTests
         Assert.Null(Prompt(Send(m, Key(ConsoleKey.Backspace, '\b'))).Error);
     }
 
-    // ── New file ─────────────────────────────────────────────────────────────
+    // ── New buffer ───────────────────────────────────────────────────────────
 
     [Fact]
-    public void New_file_empties_a_clean_buffer_and_asks_about_a_dirty_one()
+    public void New_opens_an_empty_buffer_beside_the_current_one_whether_it_is_clean_or_dirty()
     {
         var clean = Send(InMain("select 1", "/work/a.sql"), Key(ConsoleKey.N, 'n', ctrl: true));
         Assert.Null(clean.Overlay);
@@ -271,12 +271,15 @@ public class OpenFileTests
         Assert.Null(clean.Editor.Path);
         Assert.False(clean.Editor.IsDirty);
         Assert.Equal("[No Name]", clean.Editor.DisplayName);
+        Assert.Equal(2, clean.Buffers.Count);
+        Assert.Equal("select 1", clean.Buffers[0].Editor.FullText);
 
+        // A dirty buffer needs no question: it stays open, unsaved, in its own tab.
         var dirty = Send(Send(InMain("select 1", "/work/a.sql"), Key(ConsoleKey.A, 'x')), Key(ConsoleKey.N, 'n', ctrl: true));
-        Assert.IsType<NewFileAction>(Assert.IsType<ConfirmUnsavedOverlay>(dirty.Overlay).Then);
-        Assert.Equal("xselect 1", dirty.Editor.FullText);
-        Assert.Equal("", Send(dirty, Key(ConsoleKey.D, 'd')).Editor.FullText);
-        Assert.Equal("xselect 1", Send(dirty, Key(ConsoleKey.C, 'c')).Editor.FullText);
+        Assert.Null(dirty.Overlay);
+        Assert.Equal("", dirty.Editor.FullText);
+        Assert.True(dirty.AllBuffers[0].Editor.IsDirty);
+        Assert.Equal("xselect 1", dirty.AllBuffers[0].Editor.FullText);
     }
 
     [Fact]
@@ -284,6 +287,6 @@ public class OpenFileTests
     {
         var entries = Assert.IsType<PaletteOverlay>(Send(InMain(), new OpenPaletteMsg()).Overlay).State.Entries;
         Assert.Contains(entries, e => e.Key == "ctrl+o" && e.Description == "open file");
-        Assert.Contains(entries, e => e.Key == "ctrl+n" && e.Description == "new file");
+        Assert.Contains(entries, e => e.Key == "ctrl+n/ctrl+t" && e.Description == "new buffer");
     }
 }

@@ -16,7 +16,7 @@ internal static class Commands
         try
         {
             var session = await SqlSession.OpenAsync(target.ConnectionString, ct).ConfigureAwait(false);
-            return new ConnectedMsg(attempt, session, new SessionInfo(session.Server, session.Database, session.Spid), new Data.Catalog.CatalogClient(target.ConnectionString));
+            return new ConnectedMsg(attempt, session, new SessionInfo(session.Server, session.Database, session.Spid), new Data.Catalog.CatalogClient(target.ConnectionString), new Connection.SessionOpener(target.ConnectionString));
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -31,19 +31,19 @@ internal static class Commands
         return new RedrawMsg();
     });
 
-    /// <summary>Writes <paramref name="text"/> to <paramref name="path"/>; replies with <see cref="SavedMsg"/> or <see cref="SaveFailedMsg"/>.</summary>
-    public static ICmd Save(string path, string text, int version) => Cmd.Run(async ct =>
+    /// <summary>Writes <paramref name="text"/> to <paramref name="path"/>; replies with <see cref="SavedMsg"/> or <see cref="SaveFailedMsg"/> for buffer <paramref name="bufferId"/>.</summary>
+    public static ICmd Save(string path, string text, int version, int bufferId = 0) => Cmd.Run(async ct =>
     {
         try
         {
             var full = Path.GetFullPath(path);
             // No BOM: a UTF-8 file written by Kiln is the same bytes any other editor writes.
             await File.WriteAllTextAsync(full, text, new UTF8Encoding(false), ct).ConfigureAwait(false);
-            return new SavedMsg(full, version);
+            return new SavedMsg(full, version, bufferId);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            return new SaveFailedMsg(e.Message);
+            return new SaveFailedMsg(e.Message, bufferId);
         }
     });
 
@@ -124,16 +124,16 @@ internal static class Commands
     });
 
     /// <summary>Switches the session's database; replies with <see cref="DatabaseChangedMsg"/> or <see cref="UseFailedMsg"/>.</summary>
-    public static ICmd UseDatabase(SqlSession session, string database) => Cmd.Run(async ct =>
+    public static ICmd UseDatabase(SqlSession session, string database, int bufferId = 0) => Cmd.Run(async ct =>
     {
         try
         {
             await session.ChangeDatabaseAsync(database, ct).ConfigureAwait(false);
-            return new DatabaseChangedMsg(session.Database);
+            return new DatabaseChangedMsg(session.Database, bufferId);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            return new UseFailedMsg(e.Message);
+            return new UseFailedMsg(e.Message, bufferId);
         }
     });
 
@@ -144,26 +144,55 @@ internal static class Commands
         return Task.FromResult<IMsg>(new RedrawMsg());
     });
 
+    /// <summary>Opens the session of buffer <paramref name="bufferId"/> in <paramref name="database"/>; replies with <see cref="BufferConnectedMsg"/> or <see cref="BufferConnectFailedMsg"/>.</summary>
+    public static ICmd OpenBufferSession(Connection.SessionOpener opener, int bufferId, string? database) => Cmd.Run(async ct =>
+    {
+        try
+        {
+            var session = await opener.OpenAsync(database, ct).ConfigureAwait(false);
+            return new BufferConnectedMsg(bufferId, session, new SessionInfo(session.Server, session.Database, session.Spid));
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            return new BufferConnectFailedMsg(bufferId, e.Message);
+        }
+    });
+
     /// <summary>
-    /// Stops any run, closes the session (briefly: a server that does not answer must not keep the
-    /// terminal), then quits.
+    /// Cancels the run of a buffer being closed and closes its session, giving a cancelled query a moment to
+    /// let go of it first.
     /// </summary>
-    public static ICmd Shutdown(SqlSession? session, Running.RunHandle? run) => Cmd.Run(async _ =>
+    public static ICmd CloseSession(SqlSession? session, Running.RunHandle? run) => Cmd.Run(async _ =>
     {
         run?.Cancel();
-        if (session is not null)
-        {
-            try
-            {
-                var wait = System.Diagnostics.Stopwatch.StartNew();
-                while (session.IsRunning && wait.ElapsedMilliseconds < 1000) await Task.Delay(25).ConfigureAwait(false);
-                await session.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
-            }
-            catch (Exception)
-            {
-                // Quitting is what was asked; a connection that will not close is the OS's to reap.
-            }
-        }
+        await DisposeBriefly(session).ConfigureAwait(false);
+        return new RedrawMsg();
+    });
+
+    /// <summary>
+    /// Stops every buffer's run, closes their sessions (briefly: a server that does not answer must not keep
+    /// the terminal), then quits.
+    /// </summary>
+    public static ICmd Shutdown(IEnumerable<Buffers.ScriptBuffer> buffers) => Cmd.Run(async _ =>
+    {
+        var all = buffers.ToList();
+        foreach (var b in all) b.Run?.Handle.Cancel();
+        await Task.WhenAll(all.Select(b => DisposeBriefly(b.Session))).ConfigureAwait(false);
         return new QuitMsg();
     });
+
+    private static async Task DisposeBriefly(SqlSession? session)
+    {
+        if (session is null) return;
+        try
+        {
+            var wait = System.Diagnostics.Stopwatch.StartNew();
+            while (session.IsRunning && wait.ElapsedMilliseconds < 1000) await Task.Delay(25).ConfigureAwait(false);
+            await session.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Closing was what was asked; a connection that will not close is the OS's to reap.
+        }
+    }
 }
