@@ -66,6 +66,12 @@ internal sealed record ResultsState
     /// </summary>
     public ImmutableHashSet<int> PlanSets { get; init; } = [];
 
+    /// <summary>
+    /// The plan set that just ended is waiting for its "(1 row affected)", which SQL Server sends for it as for any
+    /// result set and which has no business in the Messages tab.
+    /// </summary>
+    public bool PlanRowCountPending { get; init; }
+
     /// <summary>Errors reported by the last run.</summary>
     public int ErrorCount { get; init; }
 
@@ -122,11 +128,19 @@ internal sealed record ResultsState
     /// </summary>
     /// <param name="e">The event.</param>
     /// <param name="started">When the run started, for the completion time line.</param>
-    public ResultsState Apply(QueryEvent e, DateTimeOffset? started = null) => e switch
+    public ResultsState Apply(QueryEvent e, DateTimeOffset? started = null)
+    {
+        // With NOCOUNT on there is no count to swallow, so the wait ends at the first event that is not one.
+        if (!PlanRowCountPending) return Fold(e, started);
+        var waiting = this with { PlanRowCountPending = false };
+        return e is RecordsAffected ? waiting : waiting.Fold(e, started);
+    }
+
+    private ResultsState Fold(QueryEvent e, DateTimeOffset? started) => e switch
     {
         ResultSetStarted s when IsPlan(s) => this with { PlanSets = PlanSets.Add(s.ResultSetIndex) },
         RowsReceived r when PlanSets.Contains(r.ResultSetIndex) => AddPlans(r.Rows),
-        ResultSetCompleted c when PlanSets.Contains(c.ResultSetIndex) => this,
+        ResultSetCompleted c when PlanSets.Contains(c.ResultSetIndex) => this with { PlanRowCountPending = true },
         ResultSetStarted s => this with
         {
             Sets = Sets.Add(ResultSetState.From(s, Viewport, ViewportWidth)),

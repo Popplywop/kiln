@@ -111,6 +111,31 @@ public class PlanModelTests
     }
 
     [Fact]
+    public void TheRowCountOfAPlanSetIsNotAMessageButTheOneOfADataSetIs()
+    {
+        var m = Running(InMain(), PlanMode.Actual);
+        m = Fold(m,
+        [
+            new ResultSetStarted(0, 0, [DataColumn]), new RowsReceived(0, 0, [[1]]), new ResultSetCompleted(0, 0, 1), new RecordsAffected(0, 1),
+            .. PlanSet(1, PlanFixtures.Xml("scan")), new RecordsAffected(0, 1),
+        ]);
+        Assert.Single(m.Results.Log); // the data set's "(1 row affected)" only
+        Assert.Equal("(1 row affected)", m.Results.Log[0].Text);
+    }
+
+    [Fact]
+    public void WithNocountOnTheNextRowCountIsNotTakenForThePlansOne()
+    {
+        var m = Running(InMain(), PlanMode.Actual);
+        m = Fold(m,
+        [
+            .. PlanSet(0, PlanFixtures.Xml("scan")),
+            new ResultSetStarted(0, 1, [DataColumn]), new RowsReceived(0, 1, [[1]]), new ResultSetCompleted(0, 1, 1), new RecordsAffected(0, 1),
+        ]);
+        Assert.Equal(["(1 row affected)"], m.Results.Log.Select(l => l.Text));
+    }
+
+    [Fact]
     public void XmlThatIsNotAPlanIsReportedInMessagesAndShowsNoTab()
     {
         var m = Running(InMain(), PlanMode.Estimated);
