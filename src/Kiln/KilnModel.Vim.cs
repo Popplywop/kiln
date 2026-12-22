@@ -142,6 +142,7 @@ internal sealed partial record KilnModel
             case "peek":
                 return DefineNamed(ex.Args, DefinitionMode.Peek);
         }
+        if (DebugEx(ex) is { } debug) return debug;
         return Say($"Not an editor command: {ex.Name}", error: true);
     }
 

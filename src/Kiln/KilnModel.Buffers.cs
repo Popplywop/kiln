@@ -76,6 +76,7 @@ internal sealed partial record KilnModel
         Switching = Switching,
         Deferred = Deferred,
         OpenTransactions = OpenTransactions,
+        Debugger = Debugger,
     };
 
     /// <summary>Every buffer, the active one as it is now.</summary>
@@ -100,6 +101,7 @@ internal sealed partial record KilnModel
         Switching = b.Switching,
         Deferred = b.Deferred,
         OpenTransactions = b.OpenTransactions,
+        Debugger = b.Debugger,
     };
 
     private KilnModel Entered(int index)
@@ -187,6 +189,9 @@ internal sealed partial record KilnModel
             case QueryEventMsg m: index = IndexOfRun(m.RunId); break;
             case RunFailedMsg m: index = IndexOfRun(m.RunId); break;
             case RunFinishedMsg m: index = IndexOfRun(m.RunId); break;
+            case Debugging.DebugStepDoneMsg m: index = IndexOfRun(m.RunId); break;
+            case Debugging.WatchesEvaluatedMsg m: index = IndexOfRun(m.RunId); break;
+            case Debugging.DebugEndedMsg m: index = IndexOfBuffer(m.BufferId); break;
             case HighlightDueMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
             case HighlightedMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
             case DiagnosticsMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
@@ -259,6 +264,7 @@ internal sealed partial record KilnModel
         if (Session is not null) return (this, Commands.Discard(ok.Session));
         var model = this with { Session = ok.Session, Info = ok.Info };
         if (model.PendingRun is not { } pending) return model;
+        if (pending.Debug) return (model with { PendingRun = null, Notice = null }).StartDebug(pending, confirmed: true);
         return (model with { PendingRun = null, Notice = null }).StartRun(pending.Script, pending.StartLine, pending.LastLine, pending.Plan, pending.Statistics, confirmed: true);
     }
 

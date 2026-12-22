@@ -61,6 +61,7 @@ internal static class StatusBar
                 env == Data.Connections.ConnectionEnvironment.None ? Theming.Accent : Theming.Env(env).Bold()));
         }
         // A transaction left open holds locks and is rolled back by closing: never to be forgotten.
+        if (DebugView.Status(m) is { } debugging) parts.Add((debugging, Theming.Warning.Bold().Reverse(true)));
         if (m.OpenTransactions > 0) parts.Add(($"TRAN {m.OpenTransactions}", Theming.Warning.Bold()));
         parts.Add((m.Notice ?? State(m), m.Notice is null ? StateStyle(m) : Style.Default));
         if (m.IncludeActualPlan) parts.Add(("actual plan on", Theming.Accent));

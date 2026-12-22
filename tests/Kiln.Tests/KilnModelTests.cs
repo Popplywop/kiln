@@ -317,7 +317,7 @@ public class KilnModelTests
     {
         var m = InMain();
         Assert.Equal(Pane.Editor, m.Focus);
-        var maximized = Send(m, Key(ConsoleKey.F9));
+        var maximized = Send(m, Key(ConsoleKey.F9, ctrl: true));
         Assert.Equal(Pane.Editor, maximized.Maximized);
         Assert.Equal(0, maximized.Layout.ResultsRows);
         Assert.Equal(m.Height - PaneLayout.BottomRows, maximized.Layout.EditorRows);

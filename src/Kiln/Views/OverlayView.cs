@@ -33,6 +33,8 @@ internal static class OverlayView
             62, 5, dim: true),
         ConfirmTransactionOverlay t => SafetyView.Transactions(m, t),
         ConfirmDangerousOverlay d => SafetyView.Dangerous(m, d),
+        Debugging.DebugEndOverlay e => DebugView.End(m, e),
+        Debugging.WatchPromptOverlay w => DebugView.WatchPrompt(m, w),
         BuffersOverlay b => Buffers(m, b),
         PeekOverlay p => AssistView.Peek(m, p),
         OpenFileOverlay o => OpenFile(o, m),

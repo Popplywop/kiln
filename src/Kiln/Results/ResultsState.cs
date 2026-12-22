@@ -24,6 +24,12 @@ internal enum ResultsTab
 
     /// <summary>STATISTICS IO and TIME of the last run, when it asked for them.</summary>
     Stats,
+
+    /// <summary>The debugged script's variables, while debugging.</summary>
+    Locals,
+
+    /// <summary>The debugger's watch expressions and their values, while debugging.</summary>
+    Watch,
 }
 
 /// <summary>
@@ -35,6 +41,9 @@ internal sealed record ResultsState
 {
     /// <summary>Result sets of the last run, in the order the server sent them.</summary>
     public ImmutableList<ResultSetState> Sets { get; init; } = [];
+
+    /// <summary>A debug session fills the pane, so it has the Locals and Watch tabs.</summary>
+    public bool Debugging { get; init; }
 
     /// <summary>Index into <see cref="Sets"/> of the set in view.</summary>
     public int Current { get; init; }
@@ -152,7 +161,7 @@ internal sealed record ResultsState
     public ResultsState ForNewRun() => new()
     {
         // The plan goes with the run it came from; the tab it was on has nothing to show until the next one.
-        Tab = Tab is ResultsTab.Plan or ResultsTab.Stats ? ResultsTab.Results : Tab,
+        Tab = Tab is ResultsTab.Plan or ResultsTab.Stats or ResultsTab.Locals or ResultsTab.Watch ? ResultsTab.Results : Tab,
         Plan = new PlanState { Viewport = Plan.Viewport },
         Stats = new StatsState { Viewport = Stats.Viewport },
         Viewport = Viewport,

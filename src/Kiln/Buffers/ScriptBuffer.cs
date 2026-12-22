@@ -73,6 +73,9 @@ internal sealed record ScriptBuffer
     /// <summary>This buffer's find bar, or null while it is closed.</summary>
     public FindState? Find { get; init; }
 
+    /// <summary>This buffer's breakpoints, watches and debug session.</summary>
+    public Debugging.DebuggerState Debugger { get; init; } = new();
+
     /// <summary>A run waiting for this buffer's session to open.</summary>
     public KilnModel.RunRequest? PendingRun { get; init; }
 

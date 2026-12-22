@@ -70,6 +70,7 @@ internal sealed partial record KilnModel
                 if (answer == "r")
                 {
                     var r = risky.Request;
+                    if (r.Debug) return (this with { Overlay = null }).StartDebug(r, confirmed: true);
                     return (this with { Overlay = null }).StartRun(r.Script, r.StartLine, r.LastLine, r.Plan, r.Statistics, confirmed: true);
                 }
                 // Enter is not an answer: the question is about something that cannot be taken back.
@@ -106,6 +107,7 @@ internal sealed partial record KilnModel
     // The palette's and :commit's way: the active buffer, nothing to go on to afterwards.
     private Step EndTransactionsNow(bool commit)
     {
+        if (Debugging) return Say("The debugger owns this transaction: Shift+F5 ends the session and asks whether to commit.", error: true);
         if (OpenTransactions == 0) return Say("No open transaction.");
         if (Session is null) return Say("Not connected.", error: true);
         if (Run is not null || PendingRun is not null) return Say("A query is running; cancel it or wait.", error: true);

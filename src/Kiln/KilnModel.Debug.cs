@@ -1,0 +1,373 @@
+using ConsoleForge.Core;
+
+using Kiln.Data.Connections;
+using Kiln.Data.Debugging;
+using Kiln.Data.Execution;
+using Kiln.Debugging;
+using Kiln.Keys;
+using Kiln.Results;
+
+namespace Kiln;
+
+// The T-SQL debugger. Kiln runs the script's control flow itself (DebugState, a pure reducer) and sends each statement to
+// the buffer's session as a run of its own, inside a transaction the debugger opens; the commit or rollback question
+// comes when the script ends or the user stops. Breakpoints and watches belong to the buffer and outlast a session.
+internal sealed partial record KilnModel
+{
+    /// <summary>The active buffer's debugger; the other buffers' are on <see cref="Buffers.ScriptBuffer.Debugger"/>.</summary>
+    public DebuggerState Debugger { get; init; } = new();
+
+    /// <summary>Whether the active buffer is being debugged.</summary>
+    public bool Debugging => Debugger.Session is not null;
+
+    /// <summary>The debugger's messages, or null when <paramref name="msg"/> is not one of them.</summary>
+    private Step? UpdateDebug(IMsg msg)
+    {
+        switch (msg)
+        {
+            case StartDebugMsg:
+                return StartDebug();
+            case DebugGoMsg go:
+                return DebugGo(go.Mode);
+            case StopDebugMsg:
+                return StopDebug();
+            case ToggleBreakpointMsg t:
+                return ToggleBreakpoint(t.Line ?? Editor.Text.CursorRow + 1);
+            case ClearBreakpointsMsg:
+                return (this with { Debugger = Debugger with { Breakpoints = [] } }).Say("Breakpoints cleared.");
+            case AddWatchMsg { Expression: { } expression }:
+                return AddWatch(expression);
+            case AddWatchMsg:
+                return this with { Overlay = new WatchPromptOverlay(new TextInputState(Editor.Text.HasSelection ? Editor.Text.SelectedText.ReplaceLineEndings(" ") : "")) };
+            case RemoveWatchMsg r:
+                return RemoveWatch(r.Index);
+            case DebugStepDoneMsg done when Run?.Id == done.RunId:
+                return OnDebugStepDone(done.Outcome);
+            case WatchesEvaluatedMsg w when Run?.Id == w.RunId:
+                return OnWatchesEvaluated(w.Values);
+            case DebugEndedMsg ended:
+                return OnDebugEnded(ended);
+        }
+        return null;
+    }
+
+    /// <summary>The debugger's dialogs, or null when the open one is not theirs.</summary>
+    private Step? UpdateDebugOverlay(IMsg msg)
+    {
+        switch (Overlay)
+        {
+            case DebugEndOverlay end when msg is KeyMsg k:
+                {
+                    var answer = k.Ctrl || k.Alt ? null : k.Character?.ToString().ToLowerInvariant();
+                    if (answer == "c") return EndDebug(commit: true);
+                    if (answer == "r") return EndDebug(commit: false);
+                    if (k.Key == ConsoleKey.Enter) return EndDebug(commit: !end.RollbackByDefault);
+                    if (k.Key == ConsoleKey.Escape)
+                    {
+                        var model = this with { Overlay = null };
+                        return Debugger.Session is { } s
+                            ? (model with { Debugger = Debugger with { Session = s with { StopRequested = false } } }).Say("Still debugging; Shift+F5 asks again.")
+                            : model;
+                    }
+                    return this;
+                }
+            case DebugEndOverlay:
+                return this;
+            case WatchPromptOverlay prompt:
+                switch (msg)
+                {
+                    case KeyMsg { Key: ConsoleKey.Escape }:
+                        return this with { Overlay = null };
+                    case KeyMsg { Key: ConsoleKey.Enter }:
+                        return (this with { Overlay = null }).AddWatch(prompt.Input.Value);
+                    case KeyMsg k:
+                        return this with { Overlay = prompt with { Input = prompt.Input.HandleKey(k) } };
+                    case PasteMsg p:
+                        return this with { Overlay = prompt with { Input = prompt.Input.Insert(p.Text.ReplaceLineEndings(" ")) } };
+                }
+                return this;
+        }
+        return null;
+    }
+
+    // ── Starting ─────────────────────────────────────────────────────────────
+
+    /// <summary>The text Alt+F5 debugs: the selection, or the whole buffer, marked as a debug request.</summary>
+    internal RunRequest DebugScript()
+    {
+        var t = Editor.Text;
+        if (!t.HasSelection) return new RunRequest(Editor.FullText, 1, t.Lines.Count, Debug: true);
+        var (from, to) = (t.SelectionStart, t.SelectionEnd);
+        return new RunRequest(t.SelectedText, from.Row + 1, to.Row + 1, Debug: true, StartColumn: from.Col);
+    }
+
+    private Step StartDebug() => StartDebug(DebugScript(), confirmed: false);
+
+    /// <summary>Starts debugging <paramref name="request"/>; after the dangerous-statement question when <paramref name="confirmed"/>.</summary>
+    internal Step StartDebug(RunRequest request, bool confirmed)
+    {
+        if (Debugging) return Say("Already debugging: F5 continues, Shift+F5 stops.");
+        if (Session is null && Opener is null && Deferred is { } restored) return RunOnDeferred(restored, request);
+        if (Session is null && Opener is null) return Say("Not connected.", error: true);
+        if (Run is not null || PendingRun is not null) return Say("A query is running.", error: true);
+        if (Switching is not null) return Say("Still connecting to " + Switching.Name + ".", error: true);
+        if (string.IsNullOrWhiteSpace(request.Script)) return Say("Nothing to debug.");
+        // The debugger's transaction must be the outermost, or its rollback would not undo the script.
+        if (OpenTransactions > 0)
+            return Say("Commit or roll back the open transaction first: the debugger runs the script in a transaction of its own.", error: true);
+
+        var compiled = DebugCompiler.Compile(request.Script, request.StartLine, request.StartColumn, $"{ActiveId}_{NextRunId}");
+        if (compiled.Program is not { } program)
+        {
+            var results = Results.ForNewRun();
+            foreach (var e in compiled.Errors) results = results.Apply(new QueryError { BatchIndex = 0, Message = "Cannot debug: " + e, Severity = 16 });
+            return (this with { Results = results.WithTab(ResultsTab.Messages) }).Say("Cannot debug: " + compiled.Errors[0], error: true);
+        }
+        if (!confirmed && DangerousIn(request.Script, request.StartLine, PlanMode.None) is { Count: > 0 } risky)
+            return this with { Overlay = new ConfirmDangerousOverlay(request, risky) };
+        if (Session is null) return ConnectThenRun(request);
+
+        var advance = DebugState.Start(program);
+        var session = new DebugSession { State = advance.State, Tag = $"{ActiveId}_{NextRunId}", Lines = (request.StartLine, request.LastLine) };
+        var started = Results.ForNewRun() with { Debugging = true };
+        started = started.Apply(new InfoMessage
+        {
+            BatchIndex = 0,
+            Message = $"Debugging lines {request.StartLine}-{request.LastLine} inside a transaction; the end asks whether to commit or roll back"
+                + (Env == ConnectionEnvironment.Prod ? " (roll back on this prod connection)." : "."),
+        });
+        var model = this with
+        {
+            Debugger = Debugger with { Session = session, Locals = new ListState(), WatchList = new ListState() },
+            Results = started.WithTab(ResultsTab.Locals),
+            Editor = Editor with { RunErrorLines = [] },
+            Last = null,
+        };
+        return model.AfterAdvance(advance);
+    }
+
+    // ── Moving ───────────────────────────────────────────────────────────────
+
+    private Step DebugGo(DebugMode mode)
+    {
+        if (Debugger.Session is not { } s) return mode == DebugMode.Continue ? Say("Not debugging.") : StartDebug();
+        if (s.Ending) return Say("Ending the debug session…");
+        if (Run is not null) return Say("The statement is still running; Esc cancels it.");
+        if (s.State.Status == DebugStatus.Finished) return OpenEnd(finished: true);
+        return AfterAdvance(s.State.Go(mode, Debugger.Breakpoints));
+    }
+
+    private Step StopDebug()
+    {
+        if (Debugger.Session is not { } s) return Say("Not debugging.");
+        if (s.Ending) return this;
+        if (Run is { Debug: not null } run)
+        {
+            var stopping = this with { Debugger = Debugger with { Session = s with { StopRequested = true } } };
+            if (run.Cancelling) return stopping;
+            return (stopping with { Run = run with { Cancelling = true } }, Commands.CancelRun(run.Handle));
+        }
+        return OpenEnd(finished: s.State.Status == DebugStatus.Finished);
+    }
+
+    // What the interpreter did: its notes go to the Messages, an error it raised itself too; then either the next request
+    // goes to the server, or the session has paused (watches are evaluated) or finished (the end question opens).
+    private Step AfterAdvance(DebugAdvance advance)
+    {
+        if (Debugger.Session is not { } session) return this;
+        var state = advance.State;
+        var results = Results;
+        var editor = Editor;
+        foreach (var note in state.Notes) results = results.Apply(new InfoMessage { BatchIndex = 0, Message = note });
+        if (state is { Status: DebugStatus.Paused, Error: { } kilns, ErrorFromKiln: true })
+        {
+            results = results.Apply(new QueryError
+            {
+                BatchIndex = 0, Message = kilns.Message, Number = kilns.Number, Severity = kilns.Severity, State = kilns.State,
+                ScriptLine = kilns.ScriptLine, LineNumber = kilns.Line ?? 0,
+            });
+            if (kilns.ScriptLine is { } line) editor = editor with { RunErrorLines = editor.RunErrorLines.Add(line) };
+            state = state with { ErrorFromKiln = false };
+        }
+        if (state is { Status: DebugStatus.Paused, Error: not null }) results = results.WithTab(ResultsTab.Messages);
+        session = session with { State = state.WithoutNotes() };
+        var model = this with
+        {
+            Results = results,
+            Editor = editor,
+            Debugger = Debugger with { Session = session },
+            OpenTransactions = state.System.TranCount,
+        };
+
+        if (advance.Request is { } request)
+            return session.StopRequested ? model.OpenEnd(finished: false) : model.StartDebugRun(new DebugStepWork(request, Results.Sets.Count + Results.PlanSets.Count), request.StartLine);
+
+        if (state.CurrentSpan is { } span) model = model with { Editor = model.Editor.GoToLine(span.StartLine) };
+        if (session.StopRequested) return model.OpenEnd(finished: state.Status == DebugStatus.Finished);
+        var finished = state.Status == DebugStatus.Finished;
+        if (model.WatchWork() is { } watches)
+        {
+            if (finished) model = model with { Debugger = model.Debugger with { Session = session with { EndAfterWatches = true } } };
+            return model.StartDebugRun(watches, null);
+        }
+        return finished ? model.OpenEnd(finished: true) : model;
+    }
+
+    private Step StartDebugRun(DebugWork work, int? line)
+    {
+        var run = new Running.RunState
+        {
+            Id = NextRunId, Handle = new Running.RunHandle(), Script = "", StartLine = line ?? 1,
+            TimeoutSeconds = EffectiveTimeout().Seconds, MaxRows = EffectiveMaxRows().Rows, Debug = work,
+        };
+        var span = work is DebugStepWork && Debugger.Session?.State.CurrentSpan is { } s ? (s.StartLine, s.EndLine) : ((int, int)?)null;
+        return this with { Run = run, NextRunId = NextRunId + 1, Editor = Editor with { RunLines = span } };
+    }
+
+    private Step OnDebugStepDone(DebugOutcome outcome)
+    {
+        var model = this with { Run = null, Editor = Editor with { RunLines = null } };
+        if (Debugger.Session is not { } session) return model;
+        return model.AfterAdvance(session.State.Apply(outcome, Debugger.Breakpoints));
+    }
+
+    private Step OnWatchesEvaluated(IReadOnlyList<WatchValue> values)
+    {
+        var model = this with { Run = null };
+        if (Debugger.Session is not { } session) return model;
+        model = model with
+        {
+            Debugger = Debugger with
+            {
+                Session = session with { WatchValues = [.. values], EndAfterWatches = false },
+                WatchList = Debugger.WatchList.WithCount(values.Count),
+            },
+        };
+        if (session.StopRequested || session.EndAfterWatches) return model.OpenEnd(finished: session.State.Status == DebugStatus.Finished);
+        return model;
+    }
+
+    private DebugWatchWork? WatchWork()
+    {
+        if (Debugger.Watches.Count == 0 || Debugger.Session is not { } session) return null;
+        var state = session.State;
+        return new DebugWatchWork([.. Debugger.Watches.Select(w => (w, state.WatchRequest(w, out var error), error))]);
+    }
+
+    // ── Ending ───────────────────────────────────────────────────────────────
+
+    private KilnModel OpenEnd(bool finished) =>
+        this with { Overlay = new DebugEndOverlay(finished, RollbackByDefault: Env == ConnectionEnvironment.Prod) };
+
+    private Step EndDebug(bool commit)
+    {
+        if (Debugger.Session is not { } s) return this with { Overlay = null };
+        if (Run is not null) return Say("Still running; wait for it, or Esc to cancel.");
+        var model = (this with { Overlay = null, Debugger = Debugger with { Session = s with { Ending = true, StopRequested = false } } })
+            .Say(commit ? "Committing…" : "Rolling back…");
+        return (model, DebugCommands.End(Session, commit, s.State.Frames[0].Program.CleanupSql, ActiveId));
+    }
+
+    private Step OnDebugEnded(DebugEndedMsg ended)
+    {
+        if (Debugger.Session is not { } s) return this;
+        if (ended.Error is { } error)
+        {
+            return (this with { Debugger = Debugger with { Session = s with { Ending = false } } })
+                .Say($"Could not {(ended.Commit ? "commit" : "roll back")}: {error}", error: true);
+        }
+        var verb = ended.Commit ? "committed" : "rolled back";
+        var results = Results.Apply(new InfoMessage { BatchIndex = 0, Message = $"Debugging ended; the transaction was {verb}." }) with { Debugging = false };
+        if (results.Tab is ResultsTab.Locals or ResultsTab.Watch) results = results.WithTab(ResultsTab.Messages);
+        return (this with
+        {
+            Debugger = Debugger with { Session = null },
+            Results = results,
+            OpenTransactions = ended.Remaining ?? OpenTransactions,
+            Editor = Editor with { RunLines = null },
+        }).Say("Debugging ended; " + verb + ".");
+    }
+
+    // ── Breakpoints and watches ──────────────────────────────────────────────
+
+    private Step ToggleBreakpoint(int line)
+    {
+        if (line < 1 || line > Editor.Text.Lines.Count) return Say($"No line {line}.", error: true);
+        var next = Debugger.Toggled(line);
+        return (this with { Debugger = next }).Say(next.Breakpoints.Contains(line) ? $"Breakpoint on line {line}." : $"Breakpoint on line {line} removed.");
+    }
+
+    private Step AddWatch(string expression)
+    {
+        expression = expression.Trim();
+        if (expression.Length == 0) return this;
+        var model = this with
+        {
+            Debugger = Debugger with { Watches = Debugger.Watches.Add(expression), WatchList = Debugger.WatchList.WithCount(Debugger.Watches.Count + 1).MoveTo(Debugger.Watches.Count) },
+            Results = Results.Debugging ? Results.WithTab(ResultsTab.Watch) : Results,
+        };
+        var (next, cmd) = model.Rewatched();
+        return (((KilnModel)next).Say("Watching " + expression), cmd);
+    }
+
+    private Step RemoveWatch(int? index)
+    {
+        if (index is not { } i) return (this with { Debugger = Debugger with { Watches = [], WatchList = new ListState() } }).Rewatched();
+        if (i < 0 || i >= Debugger.Watches.Count) return this;
+        var watches = Debugger.Watches.RemoveAt(i);
+        return (this with { Debugger = Debugger with { Watches = watches, WatchList = Debugger.WatchList.WithCount(watches.Count) } }).Rewatched();
+    }
+
+    // The watch values again after the list changed, when the session is paused and the session free to ask.
+    private Step Rewatched()
+    {
+        if (Debugger.Session is not { } s) return this;
+        var cleared = this with { Debugger = Debugger with { Session = s with { WatchValues = [] } } };
+        if (Run is not null || s.Ending || s.State.Status == DebugStatus.Running) return cleared;
+        return cleared.WatchWork() is { } work ? cleared.StartDebugRun(work, null) : cleared;
+    }
+
+    /// <summary>The Locals and Watch tabs' keys: the arrows move, and in Watch <c>a</c> adds and <c>d</c> removes.</summary>
+    private Step DebugTabKey(KeyMsg key)
+    {
+        if (Results.Tab == ResultsTab.Watch)
+        {
+            if (key is { Character: 'a' or 'i', Ctrl: false, Alt: false } or { Key: ConsoleKey.Insert }) return Route(new AddWatchMsg());
+            if (key is { Character: 'd' or 'x', Ctrl: false, Alt: false } or { Key: ConsoleKey.Delete }) return RemoveWatch(Debugger.WatchList.SelectedIndex);
+            return this with { Debugger = Debugger with { WatchList = Debugger.WatchList.WithCount(Debugger.Watches.Count).HandleKey(key) } };
+        }
+        var count = Debugger.Session?.State.Frame.Variables.Count ?? 0;
+        return this with { Debugger = Debugger with { Locals = Debugger.Locals.WithCount(count).HandleKey(key) } };
+    }
+
+    /// <summary>The debugger's ex commands (<c>:debug</c>, <c>:break</c>, <c>:step</c>, …), or null when <paramref name="ex"/> is none of them.</summary>
+    private Step? DebugEx(VimExCommand ex)
+    {
+        var args = ex.Args.Trim();
+        switch (ex.Name)
+        {
+            case "debug":
+                return StartDebug();
+            case "break" or "breakpoint":
+                if (args.Length == 0) return ToggleBreakpoint(Editor.Text.CursorRow + 1);
+                if (args.Equals("clear", StringComparison.OrdinalIgnoreCase)) return Route(new ClearBreakpointsMsg());
+                return int.TryParse(args, out var line) ? ToggleBreakpoint(line) : Say("Usage: :break [line | clear]", error: true);
+            case "step" or "stepover":
+                return DebugGo(DebugMode.StepOver);
+            case "stepin" or "stepinto":
+                return DebugGo(DebugMode.StepInto);
+            case "stepout" or "finish":
+                return DebugGo(DebugMode.StepOut);
+            case "continue" or "cont":
+                return DebugGo(DebugMode.Continue);
+            case "stop":
+                return StopDebug();
+            case "watch":
+                return args.Length == 0 ? Route(new AddWatchMsg()) : AddWatch(args);
+            case "unwatch":
+                if (args.Length == 0 || args == "*") return RemoveWatch(null);
+                return int.TryParse(args, out var n) ? RemoveWatch(n - 1) : Say("Usage: :unwatch [number | *]", error: true);
+        }
+        return null;
+    }
+}

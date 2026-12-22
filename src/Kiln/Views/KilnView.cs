@@ -86,7 +86,7 @@ internal static class KilnView
             SelectionEnd = vim?.HighlightEnd,
             StyledLines = Styled(m),
             LineNumbers = true,
-            GutterMarkers = Markers(e, inner - bar),
+            GutterMarkers = Markers(m, inner - bar),
             GutterStyle = Theming.Muted,
             Height = SizeConstraint.Fixed(inner - bar),
         };
@@ -114,16 +114,20 @@ internal static class KilnView
     }
 
     /// <summary>The lines as the editor draws them: syntax colours, with the find matches laid over when the bar has any for this text.</summary>
+    /// <remarks>While the debugger is paused, the statement it is on is laid over instead of the matches.</remarks>
     internal static IReadOnlyList<StyledText>? Styled(KilnModel m) =>
-        m.Find is { Matches.Count: > 0 } f && f.MatchedVersion == m.Editor.Version
-            ? new MatchHighlight(m.Editor.Text.Lines, m.Editor.Highlight, f.Matches, f.CurrentIn(m.Editor.Text), Theming.Match, Theming.CurrentMatch)
-            : m.Editor.Highlight;
+        DebugView.PausedOn(m) is { } span
+            ? new MatchHighlight(m.Editor.Text.Lines, m.Editor.Highlight, DebugView.StatementMatches(span, m.Editor.Text.Lines), -1, DebugView.Current, DebugView.Current)
+            : m.Find is { Matches.Count: > 0 } f && f.MatchedVersion == m.Editor.Version
+                ? new MatchHighlight(m.Editor.Text.Lines, m.Editor.Highlight, f.Matches, f.CurrentIn(m.Editor.Text), Theming.Match, Theming.CurrentMatch)
+                : m.Editor.Highlight;
 
     // Only the lines in view are looked at: a run covering a 10 000-line script would otherwise cost
     // a dictionary that size every frame. A non-null map reserves the marker column even when empty,
     // so the text does not shift as errors come and go. An error wins over the running marker.
-    private static Dictionary<int, StyledText> Markers(Editor.EditorState e, int rows)
+    private static Dictionary<int, StyledText> Markers(KilnModel m, int rows)
     {
+        var e = m.Editor;
         var markers = new Dictionary<int, StyledText>();
         var last = Math.Min(e.Text.Lines.Count, e.ScrollRow + rows);
         for (var row = e.ScrollRow; row < last; row++)
@@ -133,6 +137,7 @@ internal static class KilnView
             else if (e.ErrorLines.Contains(line)) markers[row] = ErrorMarker;
             else if (e.RunLines is { } r && line >= r.From && line <= r.To) markers[row] = RunningMarker;
         }
+        DebugView.AddMarkers(m, markers, e.ScrollRow, last);
         return markers;
     }
 
@@ -187,12 +192,15 @@ internal static class KilnView
             ActiveIndex = ResultTabs.ActiveIndex(r),
             Body = onPlan ? PlanView.Body(r.Plan, focused, paneWidth, m.Layout.ResultsRows - m.Layout.Chrome - PaneLayout.TabBarRows)
                 : onStats ? StatsView.Body(r.Stats)
-                : r.Tab == ResultsTab.Messages ? MessagesBody(r, focused) : GridBody(r, focused, boxed),
+                : r.Tab == ResultsTab.Messages ? MessagesBody(r, focused)
+                : r.Tab == ResultsTab.Locals ? DebugView.Locals(m, focused)
+                : r.Tab == ResultsTab.Watch ? DebugView.Watch(m, focused)
+                : GridBody(r, focused, boxed),
             Height = boxed ? SizeConstraint.Flex(1) : SizeConstraint.Fixed(rows),
         };
         // The set strip moves into the box's top edge, which gives the grid back a row.
         return boxed
-            ? new BorderBox(onPlan ? PlanView.Title(r.Plan) : onStats ? StatsView.Title(r.Stats) : r.Tab == ResultsTab.Results && r.CurrentSet is { } set ? Strip(r, set, boxed: true) : "", tabs, Theming.Border(focused)) { Height = SizeConstraint.Fixed(rows) }
+            ? new BorderBox(onPlan ? PlanView.Title(r.Plan) : onStats ? StatsView.Title(r.Stats) : r.Tab == ResultsTab.Results && r.CurrentSet is { } set ? Strip(r, set, boxed: true) : r.Tab is ResultsTab.Locals or ResultsTab.Watch && m.Debugger.Session is not null ? " " + m.Debugger.Session.State.Frame.Program.Name + " " : "", tabs, Theming.Border(focused)) { Height = SizeConstraint.Fixed(rows) }
             : tabs;
     }
 

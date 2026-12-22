@@ -111,19 +111,19 @@ public class PaneLayoutTests
     }
 
     [Fact]
-    public void F9_maximizes_and_restores_the_chosen_split()
+    public void Ctrl_F9_maximizes_and_restores_the_chosen_split()
     {
         var m = Send(InMain(), CtrlArrow(ConsoleKey.DownArrow));
         var chosen = m.Layout;
-        var maxed = Send(m, new KeyMsg(ConsoleKey.F9, null));
+        var maxed = Send(m, new KeyMsg(ConsoleKey.F9, null, Ctrl: true));
         Assert.Equal(0, maxed.Layout.ResultsRows);
-        Assert.Equal(chosen, Send(maxed, new KeyMsg(ConsoleKey.F9, null)).Layout);
+        Assert.Equal(chosen, Send(maxed, new KeyMsg(ConsoleKey.F9, null, Ctrl: true)).Layout);
     }
 
     [Fact]
     public void Resizing_a_maximized_pane_restores_the_split_first()
     {
-        var m = Send(InMain(), new KeyMsg(ConsoleKey.F9, null));
+        var m = Send(InMain(), new KeyMsg(ConsoleKey.F9, null, Ctrl: true));
         var resized = Send(m, CtrlArrow(ConsoleKey.UpArrow));
         Assert.Null(resized.Maximized);
         Assert.Equal(PaneLayout.Compute(30, null).EditorRows - 2, resized.Layout.EditorRows);

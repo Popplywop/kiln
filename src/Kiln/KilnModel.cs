@@ -159,7 +159,8 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         Errors: Results.JumpableErrors > 0,
         ErrorSelected: Focus == Pane.Results && Results.Tab == ResultsTab.Messages && Results.SelectedErrorLine is not null,
         GridFiltered: Results is { Tab: ResultsTab.Results, CurrentSet.View.FilterText.Length: > 0 },
-        OnGrid: Results.Tab == ResultsTab.Results);
+        OnGrid: Results.Tab == ResultsTab.Results,
+        Debugging: Debugging);
 
     /// <summary>
     /// The first model for a launch: connecting at once when the target is known (and needs no
@@ -203,7 +204,12 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         foreach (var buffer in AllBuffers)
         {
             if (buffer.Run is { } run && buffer.Session is { } session)
-                subs.Add((RunSubscription.Key(run.Id), RunSubscription.Create(session, run.Script, run.StartLine, run.Id, run.Handle, new QueryRunOptions(Plan: run.Plan, CommandTimeoutSeconds: run.TimeoutSeconds, MaxRows: run.MaxRows, Statistics: run.Statistics))));
+            {
+                var options = new QueryRunOptions(Plan: run.Plan, CommandTimeoutSeconds: run.TimeoutSeconds, MaxRows: run.MaxRows, Statistics: run.Statistics);
+                subs.Add((RunSubscription.Key(run.Id), run.Debug is { } work
+                    ? Kiln.Debugging.DebugSubscription.Create(session, work, run.Id, run.Handle, options)
+                    : RunSubscription.Create(session, run.Script, run.StartLine, run.Id, run.Handle, options)));
+            }
         }
         if (subs.Count > 0) subs.Add(("kiln/clock", Sub.Interval(ClockInterval, now => new ClockMsg(now))));
         // The monitor looks again by itself while it is open, and stops when it closes (the model no longer asks for it).
