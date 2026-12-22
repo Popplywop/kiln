@@ -178,9 +178,17 @@ internal sealed record ExplorerNodeInfo(string Id, ExplorerKind Kind, string Lab
             Schema = o.Schema,
             Name = o.Name,
             ObjectId = o.ObjectId,
-            Detail = o.Rows is { } rows ? rows.ToString("N0", CultureInfo.InvariantCulture) : o.Subtype,
+            Detail = o.Rows is { } rows ? CompactCount(rows) : o.Subtype,
         }),
     ];
+
+    /// <summary>A row count short enough not to crowd the name: 9,876, 31k, 1.2M.</summary>
+    public static string CompactCount(long n) => n switch
+    {
+        < 10_000 => n.ToString("N0", CultureInfo.InvariantCulture),
+        < 1_000_000 => Math.Round(n / 1000.0).ToString("0", CultureInfo.InvariantCulture) + "k",
+        _ => (n / 1_000_000.0).ToString("0.#", CultureInfo.InvariantCulture) + "M",
+    };
 
     /// <summary>The columns of a table or view.</summary>
     public IReadOnlyList<ExplorerNodeInfo> FromColumns(IEnumerable<CatalogColumn> columns) =>

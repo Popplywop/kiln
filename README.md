@@ -67,7 +67,7 @@ is used when no option names a server.
 
 Ctrl+B or F2 (or "toggle object explorer" in the palette) shows a tree on the left in its own box, titled `Explorer`,
 with the accent border while it has the keys. Windows of 100 columns or more show it from the start; narrower ones
-start without it, and your choice is remembered in `settings.json` (`"explorer": { "visible": true, "width": 34 }`;
+start without it, and your choice is remembered in `settings.json` (`"explorer": { "visible": true, "width": 40 }`;
 `visible` left out or `null` means automatic). It needs a window of at least 58 columns and never takes the editor's last
 40; below 60 columns, where the panes lose their boxes, it is not drawn at all. F6 cycles explorer, editor and results.
 Ctrl+Left and Ctrl+Right (or Alt+Left and Right, for terminals that swallow the first) change its width by two columns
@@ -77,7 +77,7 @@ while it is focused, and the width is remembered.
 Server
 └ Databases
   └ AdventureWorks2022            (accent colour: the editor's current database)
-    ├ Tables  ─ Sales.SalesOrderHeader (31,465 rows) ─ Columns, Indexes
+    ├ Tables  ─ Sales.SalesOrderHeader (31k rows) ─ Columns, Indexes
     ├ Views   ─ Columns
     └ Programmability ─ Stored Procedures, Functions ─ Parameters
 ```
@@ -86,7 +86,7 @@ Arrows, Enter, Space, Home/End and PageUp/PageDown work as in any tree. Opening 
 connections of its own (the editor's session is never used, so a query can run while you browse, and its database,
 temp tables and transaction are untouched); a "loading…" row shows meanwhile. If the server refuses (no permission,
 database offline), the node closes and the status bar says why. Columns show their type on the right, `?` when nullable,
-and `◆` for primary key columns; tables show a row count (the server's estimate from `sys.partitions`).
+and `◆` for primary key columns; tables show a row count (9,876, 31k, 1.2M: the server's figure from `sys.partitions`).
 
 | Key | Does |
 |---|---|

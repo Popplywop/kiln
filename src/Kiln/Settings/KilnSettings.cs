@@ -35,7 +35,7 @@ internal sealed record ExplorerSettings
     public const int MinWidth = 18;
 
     /// <summary>Its width when the file does not say.</summary>
-    public const int DefaultWidth = 34;
+    public const int DefaultWidth = 40;
 
     /// <summary>
     /// <c>true</c> or <c>false</c> once the user has chosen with Ctrl+B or F2; null (the file says nothing) means

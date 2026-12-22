@@ -35,11 +35,11 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
-    public void The_explorer_is_automatic_and_34_wide_unless_the_file_says_otherwise()
+    public void The_explorer_is_automatic_and_40_wide_unless_the_file_says_otherwise()
     {
         var defaults = Store().Load(out _).Explorer;
         Assert.Null(defaults.Visible);
-        Assert.Equal(34, defaults.Width);
+        Assert.Equal(40, defaults.Width);
     }
 
     [Fact]

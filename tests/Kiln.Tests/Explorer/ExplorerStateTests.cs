@@ -83,10 +83,20 @@ public class ExplorerStateTests
         var loaded = state.Loaded(tables.Id, objects).State;
         var folder = TreeNode.Find(loaded.Roots, tables.Id)!;
         Assert.Equal(["Sales.Order", "dbo.Log"], folder.Children!.Select(c => c.Text));
-        Assert.Equal("12,345", folder.Children![0].Detail);
+        Assert.Equal("12k", folder.Children![0].Detail);
+        Assert.Equal("0", folder.Children![1].Detail);
         Assert.False(loaded.Nav.IsLoading(tables.Id));
         Assert.True(loaded.Nav.IsExpanded(tables.Id));
     }
+
+    [Theory]
+    [InlineData(0, "0")]
+    [InlineData(9999, "9,999")]
+    [InlineData(10000, "10k")]
+    [InlineData(31465, "31k")]
+    [InlineData(999_999, "1000k")]
+    [InlineData(1_250_000, "1.3M")]
+    public void RowCountsAreCompact(long rows, string text) => Assert.Equal(text, ExplorerNodeInfo.CompactCount(rows));
 
     [Fact]
     public void AnEmptyFolderSaysSoAndIsALeaf()
