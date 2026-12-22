@@ -47,3 +47,26 @@ internal sealed record DatabasesListedMsg(int BufferId, IReadOnlyList<Data.Catal
 
 /// <summary>Switch the active buffer to <paramref name="Database"/>.</summary>
 internal sealed record UseDatabaseMsg(string Database) : IMsg;
+
+// ── Connections ──────────────────────────────────────────────────────────────
+
+/// <summary>Open the list of connections to point the active buffer at.</summary>
+internal sealed record ConnectionsMsg : IMsg;
+
+/// <summary>
+/// Point the active buffer at <paramref name="Target"/>. A SQL login without a password is asked for it first.
+/// The target's string can hold a password; the record never prints it.
+/// </summary>
+internal sealed record ConnectBufferMsg(Connection.ConnectionTarget Target) : IMsg;
+
+/// <summary>Add a connection in the connect form and point the active buffer at it.</summary>
+internal sealed record NewConnectionMsg : IMsg;
+
+/// <summary>
+/// Buffer <paramref name="BufferId"/>'s new connection is open. <paramref name="Token"/> is the one the buffer's
+/// <see cref="KilnModel.ConnectionSwitch"/> carries, so a reply to a switch the user gave up on is told apart.
+/// </summary>
+internal sealed record BufferSwitchedMsg(int BufferId, int Token, Data.Execution.SqlSession Session, SessionInfo Info, Connection.SessionOpener Opener, Data.Catalog.CatalogClient Catalog) : IMsg;
+
+/// <summary>Buffer <paramref name="BufferId"/>'s new connection could not be opened.</summary>
+internal sealed record BufferSwitchFailedMsg(int BufferId, int Token, string Error) : IMsg;

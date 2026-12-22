@@ -130,7 +130,7 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
     /// <summary>What decides which keys are active.</summary>
     public KeyContext KeyContext => new(
         Focus,
-        Run is not null || PendingRun is not null,
+        Run is not null || PendingRun is not null || Switching is not null,
         Editor.Text.HasSelection,
         Results.Tab == ResultsTab.Plan ? Results.Plan.Selected is not null : Results.CurrentSet is { Rows.Count: > 0 },
         Editor.CanUndo,

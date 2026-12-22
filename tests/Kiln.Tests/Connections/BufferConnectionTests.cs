@@ -17,6 +17,8 @@ public class BufferConnectionTests
             Info = new SessionInfo("srv", database, 55),
             Opener = new SessionOpener(connectionString, name),
             Catalog = new CatalogClient(connectionString),
+            // The schema read that autocomplete asks for alongside would add a command to every step.
+            StoredSettings = new Kiln.Settings.KilnSettings { Autocomplete = false },
         };
 
     [Fact]

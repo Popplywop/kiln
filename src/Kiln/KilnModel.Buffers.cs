@@ -183,6 +183,11 @@ internal sealed partial record KilnModel
                 if (index < 0) return (this, Commands.Discard(m.Session));
                 break;
             case BufferConnectFailedMsg m: index = IndexOfBuffer(m.BufferId); break;
+            case BufferSwitchedMsg m:
+                index = IndexOfBuffer(m.BufferId);
+                if (index < 0) return (this, Commands.Discard(m.Session));
+                break;
+            case BufferSwitchFailedMsg m: index = IndexOfBuffer(m.BufferId); break;
             default: return null;
         }
         if (index == ActiveIndex) return null;

@@ -111,6 +111,12 @@ internal sealed partial record KilnModel
                 return OnBufferConnected(ok);
             case BufferConnectFailedMsg bad:
                 return OnBufferConnectFailed(bad);
+            case BufferSwitchedMsg switched:
+                return OnBufferSwitched(switched);
+            case BufferSwitchFailedMsg failed:
+                return OnBufferSwitchFailed(failed);
+            case ConnectBufferMsg to:
+                return ChangeConnection(to.Target);
             case QueryEventMsg e when Run?.Id == e.RunId:
                 return OnQueryEvent(e.Event);
             case RunFailedMsg f when Run?.Id == f.RunId:
@@ -384,6 +390,7 @@ internal sealed partial record KilnModel
         var mode = plan ?? (IncludeActualPlan ? PlanMode.Actual : PlanMode.None);
         if (Session is null && Opener is null) return Say("Not connected.", error: true);
         if (Run is not null) return Say("A query is already running.", error: true);
+        if (Switching is not null) return Say("Still connecting to " + Switching.Name + ".", error: true);
         if (string.IsNullOrWhiteSpace(script)) return Say("Nothing to run.");
         // Every buffer after the first connects on its first run, not when it is opened.
         if (Session is null) return ConnectThenRun(new RunRequest(script, startLine, lastLine, mode));
@@ -401,6 +408,8 @@ internal sealed partial record KilnModel
 
     private Step Cancel()
     {
+        // Connecting to another server: the reply, when it comes, is dropped and its session closed.
+        if (Run is null && PendingRun is null && Switching is not null) return (this with { Switching = null }).Say("Cancelled.");
         if (Run is null && PendingRun is not null) return (this with { PendingRun = null }).Say("Cancelled.");
         if (Run is not { Cancelling: false } run) return this;
         return (this with { Run = run with { Cancelling = true } }, Commands.CancelRun(run.Handle));
