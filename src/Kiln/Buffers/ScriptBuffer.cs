@@ -43,6 +43,19 @@ internal sealed record ScriptBuffer
     /// <summary>Server, database and SPID of <see cref="Session"/>; before the first run, the database it will open in and SPID 0.</summary>
     public SessionInfo? Info { get; init; }
 
+    /// <summary>
+    /// Opens sessions to the server this buffer is connected to, with the credential it signed in with (in
+    /// memory only). A buffer made from this one takes it, which is how a new buffer joins the same server
+    /// without asking for the password again. Null before the first connection.
+    /// </summary>
+    public SessionOpener? Opener { get; init; }
+
+    /// <summary>Reads the catalog of this buffer's server for the explorer; null before the first connection.</summary>
+    public Data.Catalog.CatalogClient? Catalog { get; init; }
+
+    /// <summary>A change of this buffer's connection in flight, or null.</summary>
+    public KilnModel.ConnectionSwitch? Switching { get; init; }
+
     /// <summary>This buffer's find bar, or null while it is closed.</summary>
     public FindState? Find { get; init; }
 

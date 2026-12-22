@@ -28,7 +28,10 @@ internal sealed partial record KilnModel
     internal static string SchemaKey(string server, string database) => server + "\n" + database;
 
     // Where the active buffer's session is, or will be: what its completions are read from.
-    private string? CompletionKey => Info is { } info ? SchemaKey(info.Server, Session?.Database ?? info.Database) : null;
+    private string? CompletionKey => Info is { } info ? SchemaKey(ServerKey ?? info.Server, Session?.Database ?? info.Database) : null;
+
+    /// <summary>Which server and sign-in the active buffer is on (what the schema cache and the explorer's roots are keyed by), or null before connecting.</summary>
+    internal string? ServerKey => Opener?.Key ?? Info?.Server;
 
     /// <summary>The schema the active buffer completes from, or null while it has not been read.</summary>
     internal Data.Completion.SchemaSnapshot? CurrentSchema => CompletionKey is { } key && Schemas.TryGetValue(key, out var entry) ? entry.Snapshot : null;
@@ -74,7 +77,7 @@ internal sealed partial record KilnModel
             if (entry is null && !StoredSettings.Autocomplete) return (this, null);
         }
         var loading = (entry ?? new SchemaEntry(null)) with { Loading = true, Stale = false, Error = null, Announce = announce || entry is { Announce: true } };
-        return (this with { Schemas = Schemas.SetItem(key, loading) }, CompletionCommands.LoadSchema(catalog, info.Server, Session?.Database ?? info.Database, ActiveId));
+        return (this with { Schemas = Schemas.SetItem(key, loading) }, CompletionCommands.LoadSchema(catalog, ServerKey ?? info.Server, Session?.Database ?? info.Database, ActiveId));
     }
 
     // The key of the schema a finished run may have changed, or null.
@@ -84,7 +87,7 @@ internal sealed partial record KilnModel
         var i = IndexOfRun(done.RunId);
         if (i < 0) return null;
         var buffer = AllBuffers[i];
-        if (buffer.Run?.Script is not { } script || buffer.Info?.Server is not { } server || !Ddl.IsMatch(script)) return null;
+        if (buffer.Run?.Script is not { } script || (buffer.Opener?.Key ?? buffer.Info?.Server) is not { } server || !Ddl.IsMatch(script)) return null;
         return SchemaKey(server, done.Database);
     }
 

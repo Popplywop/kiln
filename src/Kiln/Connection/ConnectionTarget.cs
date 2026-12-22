@@ -49,6 +49,9 @@ internal sealed record ConnectionTarget(string DisplayName, string ConnectionStr
     public ConnectionTarget WithPassword(string password) =>
         this with { ConnectionString = new SqlConnectionStringBuilder(ConnectionString) { Password = password }.ConnectionString };
 
+    /// <summary>Which server and sign-in this is, as <see cref="SessionOpener.KeyOf"/> says.</summary>
+    public string Key => SessionOpener.KeyOf(ConnectionString);
+
     /// <summary>The user name, for the password prompt.</summary>
     public string UserName => new SqlConnectionStringBuilder(ConnectionString).UserID;
 
