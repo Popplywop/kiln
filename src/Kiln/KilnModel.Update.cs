@@ -15,7 +15,7 @@ internal sealed partial record KilnModel
     {
         // A notice lives until the next key, so it is read once and does not need its own timer.
         var model = msg is KeyMsg && Notice is not null ? this with { Notice = null, NoticeIsError = false } : this;
-        return model.WithSchemaLoad(model.Route(msg), model.SchemaTouchedBy(msg));
+        return model.WithExplorerRoots(model.WithSchemaLoad(model.Route(msg), model.SchemaTouchedBy(msg)));
     }
 
     private Step Route(IMsg msg)
@@ -176,6 +176,8 @@ internal sealed partial record KilnModel
                 return ExplorerInsertName();
             case ExplorerUseMsg:
                 return ExplorerUse();
+            case ExplorerNewQueryMsg:
+                return ExplorerNewQuery();
             case ExplorerRefreshMsg:
                 return ExplorerRefresh();
             case ExplorerFilterMsg:
