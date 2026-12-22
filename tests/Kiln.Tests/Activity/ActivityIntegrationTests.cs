@@ -123,7 +123,7 @@ public class ActivityIntegrationTests
             try { await Sessions.Exec(admin, $"create login [{login}] with password = '{password}', check_policy = off"); }
             catch (Microsoft.Data.SqlClient.SqlException e) { Assert.Skip("Cannot create a login here: " + e.Message); }
 
-            var b = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(TestServer.ConnectionString()) { UserID = login, Password = password, IntegratedSecurity = false };
+            var b = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(TestServer.ConnectionString()) { UserID = login, Password = password, IntegratedSecurity = false, Pooling = false };
             var m = Connected() with { Opener = new SessionOpener(b.ConnectionString) };
             m = await RoundTripAsync(m, new ActivityMsg());
 

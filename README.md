@@ -22,6 +22,7 @@ A terminal IDE for SQL Server and T-SQL, built on
 - An object explorer on the left (Ctrl+B or F2; the help bar says "F2 explorer" while it is hidden): a root for each server in use, with databases, tables, views, procedures and functions with their columns, indexes and parameters, loaded as you open them; see [Object explorer](#object-explorer)
 - Panes in rounded boxes: the focused one has the accent border; windows under 60 columns or 16 rows drop the boxes to keep room for text
 - Execution plans, estimated (Ctrl+L) or actual (Alt+M), as a tree in a Plan tab with the costly operators, bad estimates, warnings and missing indexes marked; see [Execution plans](#execution-plans)
+- STATISTICS IO and TIME as a table in a Stats tab (Alt+S includes them with every run), and an activity monitor (Alt+T) with the blocking tree of the buffer's server, auto refresh and a kill with a question first; see [Statistics IO and TIME](#statistics-io-and-time) and [Activity monitor](#activity-monitor)
 - Go from an error in the Messages tab to its line in the editor (Enter, a click, Alt+. and Alt+, between errors, `:cn`/`:cp`), with the failed lines marked in the gutter; see [Going to an error](#going-to-an-error)
 - Snippets (`sel` then Tab) with tab stops and mirrors, built in and your own in `settings.json`: see [Snippets](#snippets)
 - A query timeout and a row cap per result set, set in `settings.json`, per saved connection or per buffer: see [Query timeout and row limit](#query-timeout-and-row-limit)
@@ -77,7 +78,9 @@ is used when no option names a server.
 | Ctrl+Down / Ctrl+Up, Alt+Down / Alt+Up | Give the editor / the results two more rows (each pane keeps at least 3; kept for the session; "reset pane sizes" in the palette). Some terminals swallow one of the two families (Ctrl+Arrow in macOS Mission Control, Alt+Arrow in some multiplexers), so both are bound |
 | Ctrl+L | Show the estimated execution plan of the selection, or the whole script, without running it; see [Execution plans](#execution-plans) |
 | Alt+M | Include the actual execution plan with every run, or stop (SSMS's Ctrl+M is the same byte as Enter in a terminal) |
-| F7 | Go round Results, Messages and (when a run brought a plan) Plan |
+| Alt+S | Include STATISTICS IO and TIME with every run, or stop (`stats on` in the status bar; also `:stats`); see [Statistics IO and TIME](#statistics-io-and-time) |
+| Alt+T | Activity monitor: the sessions of the buffer's server, who blocks whom, kill (also `:activity`); see [Activity monitor](#activity-monitor) |
+| F7 | Go round Results, Messages and (when a run brought them) Plan and Stats |
 | Enter | In the Messages tab, on an error: go to its line in the editor (also a click on it); see [Going to an error](#going-to-an-error) |
 | Alt+. / Alt+, | Go to the next / previous error of the last run in the editor, wrapping round (also `:cn` / `:cp`) |
 | `[` `]`, Alt+Left/Right | Previous / next result set |
@@ -407,6 +410,70 @@ to the script's file, or in the directory Kiln started in; an existing file is n
 
 Needs the `SHOWPLAN` permission on the database. Not drawn: plans inside subqueries of scalar expressions.
 
+## Statistics IO and TIME
+
+Alt+S (palette: "include statistics IO/TIME", `:stats`; `stats on` in the status bar) runs everything with
+`SET STATISTICS IO, TIME ON`, as the actual plan does (Alt+M): the session is switched back at the end of the run
+whatever happened, an error or a cancel included, so it never stays chatty. An estimated plan (Ctrl+L) runs nothing and so
+collects nothing.
+
+The numbers the server sends back as messages go to a **Stats** tab (after Messages, and after Plan when there is one; F7
+reaches it, "show statistics" in the palette brings it up; arrows, PgUp/PgDn, Home/End scroll it). Per statement, a heading
+with its parse and compile time and its execution time (CPU and elapsed, in milliseconds), then a table:
+
+```
+Statement 2 · batch 1 · compile: cpu 4 ms, elapsed 4 ms · execution: cpu 6 ms, elapsed 18 ms
+Table              Scans  Logical  Physical  Read-ahead  LOB logical  LOB physical  LOB read-ahead
+SalesOrderDetail      13       83         0           0            0             0               0
+Product                1        7         0           0            0             0               0
+Total                 14       90         0           0            0             0               0
+```
+
+- Lines are tied to statements by order: a statement ends at its `Execution Times` line. The number is the statement's
+  place among everything the server reported on in the run; statements that read nothing and took no time (a `DECLARE`,
+  a `SET`) are counted but not listed. Parse and compile time is reported once per batch, so it sits on the batch's first
+  statement.
+- With more than one statement a last block adds everything up: the counters and both times.
+- Temp tables are named without the padding the server gives them (`#found`, not `#found_____…0000000000E6`); a columnstore's
+  segment lines join their table's row; the page server counters of Hyperscale and the segment counters get columns only
+  when something used them.
+- The server's own lines stay in the Messages tab, dimmed. The two `SET` statements Kiln runs itself to switch it on and off
+  are left out, so they never count as a statement.
+- English servers only: the messages are in the server's language, and one in another is not recognised (it stays in
+  Messages and the Stats tab is empty).
+
+## Activity monitor
+
+Alt+T (palette: "activity monitor…", `:activity` or `:act`) lists the sessions of the server the buffer is connected to
+and what they wait for, from `sys.dm_exec_sessions`, `sys.dm_exec_requests`, `sys.dm_os_waiting_tasks` and
+`sys.dm_exec_sql_text`. It reads over a connection of its own, so it works while the buffer's query is running (that is often
+the thing to look at), and refreshes itself every 5 seconds while it is open (`r` reads at once).
+
+Columns: session id, login, host, program, database, status, command, wait type and how long, the session that blocks it, CPU,
+logical reads, time (how long the request has run, or for a sleeping session how long it has been idle), open
+transactions, and the statement it is running (a sleeping session shows the batch it ran last, which is how a
+forgotten open transaction is recognised). A narrow window drops columns, the least useful first.
+
+**Blocking** is shown as a tree. Head blockers (sessions that block others and wait for nobody) come first, in the error
+colour, with the sessions they block indented beneath them (`└ 60`, in the warning colour, deeper for a chain);
+then the other sessions by id. A ring of sessions that wait for each other has no head: the lowest id stands in for one.
+A session in a chain is always listed, whatever the filters say.
+
+| Key | Does |
+|---|---|
+| Up, Down, PgUp, PgDn, Home, End | Move the cursor; it stays on its session when the list refreshes |
+| Enter | Details: login, host, program, wait and resource, who blocks it and how many it blocks, times, the full statement and the input buffer (`sys.dm_exec_input_buffer`); Up and Down scroll; Esc goes back |
+| `k` | Kill the session, after asking: the question names the session, its login, host, program, statement and open transactions; `y` kills, `n` or Esc cancels. The server's reason is shown if it refuses (typically no `ALTER ANY CONNECTION` permission) |
+| `r` | Refresh now |
+| `s` | Hide or show sleeping sessions (shown by default) |
+| `x` | Show or hide the server's own sessions (hidden by default) |
+| Esc | Close |
+
+Kiln's own connections (one per buffer) are shown in the accent colour and are refused for killing, as are the server's
+own sessions. Seeing other sessions needs `VIEW SERVER STATE` (`VIEW SERVER PERFORMANCE STATE` on SQL Server 2022 and
+later, `VIEW DATABASE STATE` on Azure SQL Database); without it the dialog says what to ask for instead of showing a list that
+looks complete and is not.
+
 ## Formatting
 
 Shift+Alt+F (or F4), or "format document" / "format selection" in the palette, or `:fmt` with Vim keys on, lays the
@@ -610,6 +677,8 @@ Ex commands:
 | `:env`, `:env <dev\|test\|prod\|none>` | Tag the buffer's connection for this session (without a word: a picker) |
 | `:set confirmdangerous=prod`, `=always`, `=never` | When to ask before a destructive statement, remembered |
 | `:run` | Run the script, like F5 |
+| `:stats` | Include STATISTICS IO and TIME with every run, or stop; see [Statistics IO and TIME](#statistics-io-and-time) |
+| `:activity`, `:act` | Open the activity monitor; see [Activity monitor](#activity-monitor) |
 | `:cn`, `:cp`, `:cc [N]`, `:copen` | Next / previous error of the last run, the current (or Nth) one, and show the Messages tab; see [Going to an error](#going-to-an-error) |
 | `:set restore`, `:set norestore` | Session restore on or off, remembered (`restoreSession` in `settings.json`, on when missing); see [Session restore](#session-restore) |
 | `:filter <text>`, `:filter`, `:nofilter` | Filter the results grid (the syntax of `/` in the grid), open the filter line, or show all rows |

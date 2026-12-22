@@ -135,7 +135,7 @@ public class ActivityClientTests
             try { await Sessions.Exec(admin, $"create login [{login}] with password = '{password}', check_policy = off"); }
             catch (SqlException e) { Assert.Skip("Cannot create a login here: " + e.Message); }
 
-            var b = new SqlConnectionStringBuilder(TestServer.ConnectionString()) { UserID = login, Password = password, IntegratedSecurity = false };
+            var b = new SqlConnectionStringBuilder(TestServer.ConnectionString()) { UserID = login, Password = password, IntegratedSecurity = false, Pooling = false };
             var snapshot = await new ActivityClient(b.ConnectionString).LoadAsync();
 
             Assert.False(snapshot.Permitted);
