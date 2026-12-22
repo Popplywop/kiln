@@ -20,8 +20,11 @@ internal enum LogKind
 internal sealed record LogLine(LogKind Kind, string Text)
 {
     /// <summary>
-    /// The 1-based script line an error points at, so the editor can jump to it, or null.
-    /// Only set on an error's header line.
+    /// The 1-based script line an error points at, so the editor can jump to it, or null. Set on every line of
+    /// the error (its header and its message), so Enter works wherever the cursor is in it.
     /// </summary>
     public int? ScriptLine { get; init; }
+
+    /// <summary>The first line of an error ("Msg 208, Level 16..."): the one next/previous error steps between.</summary>
+    public bool IsHeader { get; init; }
 }

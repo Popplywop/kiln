@@ -25,6 +25,7 @@ internal static class ArgumentParser
               --profile <name>             a saved connection (~/.config/kiln/connections.json)
               --vim                        Vim keys in the editor for this run (the setting is changed from the palette or :set)
               --no-vim                     plain editing for this run, whatever the setting says
+              --no-restore                 start without the buffers of the last session (the new session replaces it)
           -h, --help                       this text
           -v, --version                    version
 
@@ -76,6 +77,9 @@ internal static class ArgumentParser
                     break;
                 case "--no-vim":
                     o = o with { Vim = false };
+                    break;
+                case "--no-restore":
+                    o = o with { NoRestore = true };
                     break;
                 case "--connection-string":
                     if (Value(arg) is not { } cs) return Missing(arg);

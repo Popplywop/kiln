@@ -35,6 +35,8 @@ internal enum Pane
 /// <param name="OnPlan">The Plan tab is in front of the results pane.</param>
 /// <param name="MissingIndex">The statement the Plan tab's cursor is in has a missing index suggestion.</param>
 /// <param name="ActualPlan">Runs include their actual plan.</param>
+/// <param name="Errors">The last run reported an error that names a script line, so next and previous error have somewhere to go.</param>
+/// <param name="ErrorSelected">The Messages tab has the keys and its cursor is on such an error, so Enter goes to it.</param>
 /// <param name="Completing">The completion list is open, so Up, Down, Enter, Tab and Esc are its.</param>
 /// <param name="ExplorerAvailable">The window has room for the object explorer, shown or not, so the help bar can say how to toggle it.</param>
 internal readonly record struct KeyContext(
@@ -42,7 +44,7 @@ internal readonly record struct KeyContext(
     bool Finding = false, bool Replacing = false, VimMode? Vim = null, bool VimBusy = false,
     bool ExplorerShown = false, Explorer.ExplorerKind? Node = null, bool ExplorerFiltering = false,
     bool HasPlan = false, bool OnPlan = false, bool MissingIndex = false, bool ActualPlan = false, bool Completing = false,
-    bool ExplorerAvailable = false)
+    bool ExplorerAvailable = false, bool Errors = false, bool ErrorSelected = false)
 {
     /// <summary>The editor has the keyboard and Vim reads its keys.</summary>
     public bool VimEditing => Vim is not null && Focus == Pane.Editor && !Finding;
@@ -393,6 +395,7 @@ internal static partial class KilnKeys
             .On(Quit, () => new QuitRequestedMsg());
 
         ExtraBindings(map, c);
+        WorkflowBindings(map, c);
 
         // Alt+1 to Alt+9: the buffer at that position. Unlisted, like the other families of keys.
         for (var i = 0; i < 9; i++)
@@ -440,6 +443,8 @@ internal static partial class KilnKeys
                 SwitchFocus with { HelpDescription = "pane" },
                 ExplorerToggleHelp(c),
                 MissingIndexScript with { Enabled = results && c.OnPlan && c.MissingIndex, HelpDescription = "index script" },
+                JumpToError with { Enabled = results && c.ErrorSelected, HelpDescription = "go to line" },
+                NextError with { Enabled = c.Errors && !results, HelpDescription = "next error" },
                 results ? ToggleTab with { HelpDescription = c.OnPlan ? "tab" : "messages" } : Maximize with { HelpDescription = "maximize" },
                 results ? PreviousSet(c.Focus) with { HelpKey = "[ ]", HelpDescription = "set" } : Palette,
                 results ? Palette : Quit,

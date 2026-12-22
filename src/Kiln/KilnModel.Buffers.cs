@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using ConsoleForge.Core;
 
 using Kiln.Buffers;
+using Kiln.Connection;
 using Kiln.Editor;
 using Kiln.Keys;
 using Kiln.Results;
@@ -42,6 +43,9 @@ internal sealed partial record KilnModel
     /// <summary>A change of the active buffer's connection in flight, or null.</summary>
     public ConnectionSwitch? Switching { get; init; }
 
+    /// <summary>Where the active buffer was connected in the last session, until its first run opens a connection (see <see cref="ScriptBuffer.Deferred"/>).</summary>
+    public ConnectionTarget? Deferred { get; init; }
+
     /// <summary>
     /// A change of a buffer's connection that is being opened: <paramref name="Token"/> tells its reply from one
     /// the user has since abandoned, <paramref name="Name"/> is what the status bar says it is connecting to.
@@ -69,6 +73,7 @@ internal sealed partial record KilnModel
         Opener = Opener,
         Catalog = Catalog,
         Switching = Switching,
+        Deferred = Deferred,
     };
 
     /// <summary>Every buffer, the active one as it is now.</summary>
@@ -91,6 +96,7 @@ internal sealed partial record KilnModel
         Opener = b.Opener,
         Catalog = b.Catalog,
         Switching = b.Switching,
+        Deferred = b.Deferred,
     };
 
     private KilnModel Entered(int index)
@@ -272,6 +278,7 @@ internal sealed partial record KilnModel
             // Joins the server this buffer is on, with the same credential: no second password prompt.
             Opener = Opener,
             Catalog = Catalog,
+            Deferred = Deferred,
         };
     }
 

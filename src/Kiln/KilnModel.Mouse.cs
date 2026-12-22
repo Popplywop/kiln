@@ -107,6 +107,15 @@ internal sealed partial record KilnModel
             };
         }
 
+        // A click on a Messages line puts the cursor there, and goes to the line of the error it is part of.
+        if (Results.Tab == ResultsTab.Messages)
+        {
+            var row = Results.LogScroll.ScrollOffset + click.Row - (barRow + PaneLayout.TabBarRows);
+            if (click.Row < barRow + PaneLayout.TabBarRows || row >= Results.Log.Count) return model;
+            var selected = model with { Results = Results with { LogScroll = Results.LogScroll.MoveTo(row) } };
+            return selected.Results.SelectedErrorLine is null ? selected : selected.GoToLogLine(row);
+        }
+
         if (Results.Tab == ResultsTab.Results && Results.CurrentSet is { } set && Regions.Grid is { } grid && Inside(grid, click.Col, click.Row))
             return model with { Results = Results.WithCurrent(set with { Grid = ClickedCell(set, grid, click) }) };
         return model;

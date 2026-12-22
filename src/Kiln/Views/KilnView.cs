@@ -62,6 +62,7 @@ internal static class KilnView
     public const string ExplorerKey = "explorer";
 
     private static readonly StyledText ErrorMarker = new([new StyledSpan("●", Theming.Error)]);
+    private static readonly StyledText RunErrorMarker = new([new StyledSpan("✗", Theming.Error)]);
     private static readonly StyledText RunningMarker = new([new StyledSpan("▶", Theming.Success)]);
 
     private static IWidget EditorPane(KilnModel m, int rows)
@@ -126,7 +127,8 @@ internal static class KilnView
         for (var row = e.ScrollRow; row < last; row++)
         {
             var line = row + 1;
-            if (e.ErrorLines.Contains(line)) markers[row] = ErrorMarker;
+            if (e.RunErrorLines.Contains(line)) markers[row] = RunErrorMarker;
+            else if (e.ErrorLines.Contains(line)) markers[row] = ErrorMarker;
             else if (e.RunLines is { } r && line >= r.From && line <= r.To) markers[row] = RunningMarker;
         }
         return markers;
@@ -172,7 +174,7 @@ internal static class KilnView
         {
             Labels = ResultTabs.Labels(r),
             ActiveIndex = onPlan ? 2 : r.Tab == ResultsTab.Messages ? 1 : 0,
-            Body = onPlan ? PlanView.Body(r.Plan, focused, paneWidth, m.Layout.ResultsRows - m.Layout.Chrome - PaneLayout.TabBarRows) : r.Tab == ResultsTab.Messages ? MessagesBody(r) : GridBody(r, focused, boxed),
+            Body = onPlan ? PlanView.Body(r.Plan, focused, paneWidth, m.Layout.ResultsRows - m.Layout.Chrome - PaneLayout.TabBarRows) : r.Tab == ResultsTab.Messages ? MessagesBody(r, focused) : GridBody(r, focused, boxed),
             Height = boxed ? SizeConstraint.Flex(1) : SizeConstraint.Fixed(rows),
         };
         // The set strip moves into the box's top edge, which gives the grid back a row.
@@ -202,7 +204,7 @@ internal static class KilnView
         ]);
     }
 
-    private static IWidget MessagesBody(ResultsState r)
+    private static IWidget MessagesBody(ResultsState r, bool focused)
     {
         if (r.Log.Count == 0) return new TextBlock("No messages.", Theming.Muted);
         var first = Math.Min(r.LogScroll.ScrollOffset, Math.Max(0, r.Log.Count - 1));
@@ -217,6 +219,8 @@ internal static class KilnView
                 LogKind.Rows or LogKind.Meta => Theming.Muted,
                 _ => Style.Default,
             };
+            // The line Enter would go to from: only drawn while the pane has the keys, as the grid's cursor is.
+            if (focused && first + i == r.LogScroll.SelectedIndex) style = style.Reverse(true);
             spans.Add(new StyledSpan(line.Text + (i < count - 1 ? "\n" : ""), style));
         }
         return new TextBlock(new StyledText(spans)) { Wrap = false };

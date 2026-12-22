@@ -211,8 +211,14 @@ internal static class Commands
     /// Stops every buffer's run, closes their sessions (briefly: a server that does not answer must not keep
     /// the terminal), then quits.
     /// </summary>
-    public static ICmd Shutdown(IEnumerable<Buffers.ScriptBuffer> buffers) => Cmd.Run(async _ =>
+    public static ICmd Shutdown(IEnumerable<Buffers.ScriptBuffer> buffers, Session.SessionStore? session = null, Session.SessionSnapshot? snapshot = null) => Cmd.Run(async _ =>
     {
+        // First, and where a failure is only a missed restore: the terminal must not stay because the disk is full.
+        if (session is not null && snapshot is not null)
+        {
+            try { session.Save(snapshot); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException) { }
+        }
         var all = buffers.ToList();
         foreach (var b in all) b.Run?.Handle.Cancel();
         await Task.WhenAll(all.Select(b => DisposeBriefly(b.Session))).ConfigureAwait(false);

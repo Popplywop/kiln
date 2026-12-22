@@ -147,6 +147,7 @@ internal sealed partial record KilnModel
             Opener = ok.Opener,
             Catalog = ok.Catalog,
             Switching = null,
+            Deferred = null,
             // A list made from the old server's schema.
             Completion = Completion is { } c && c.BufferId == ActiveId ? null : Completion,
         };

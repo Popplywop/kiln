@@ -147,7 +147,9 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         MissingIndex: Results.Plan.MissingIndex is not null,
         ActualPlan: IncludeActualPlan,
         Completing: ActiveCompletion is not null,
-        ExplorerAvailable: CanShowExplorer);
+        ExplorerAvailable: CanShowExplorer,
+        Errors: Results.JumpableErrors > 0,
+        ErrorSelected: Focus == Pane.Results && Results.Tab == ResultsTab.Messages && Results.SelectedErrorLine is not null);
 
     /// <summary>
     /// The first model for a launch: connecting at once when the target is known (and needs no
@@ -179,7 +181,8 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         Connect.Phase == ConnectPhase.Connecting && Connect.Target is { } target
             ? Commands.Connect(PasswordApplied(target), Connect.Attempt)
             : null,
-        Editor.FullText.Length > 0 ? Cmd.Msg(new HighlightDueMsg(Editor.Version)) : null);
+        Editor.FullText.Length > 0 ? Cmd.Msg(new HighlightDueMsg(Editor.Version)) : null,
+        RestoredHighlights());
 
     /// <summary>A query's stream, and a clock for its elapsed time, for as long as the model holds a run.</summary>
     public IReadOnlyList<(string Key, ISub Sub)> Subscriptions()

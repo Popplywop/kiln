@@ -15,7 +15,7 @@ internal sealed partial record KilnModel
     {
         // A notice lives until the next key, so it is read once and does not need its own timer.
         var model = msg is KeyMsg && Notice is not null ? this with { Notice = null, NoticeIsError = false } : this;
-        return model.WithExplorerRoots(model.WithSchemaLoad(model.Route(msg), model.SchemaTouchedBy(msg)));
+        return SessionScheduled(model.WithExplorerRoots(model.WithSchemaLoad(model.Route(msg), model.SchemaTouchedBy(msg))));
     }
 
     private Step Route(IMsg msg)
@@ -57,6 +57,7 @@ internal sealed partial record KilnModel
         if (Overlay is not null && msg is KeyMsg or PasteMsg) return UpdateExtraOverlay(msg) ?? UpdateOverlay(msg);
 
         if (UpdateExtras(msg) is { } extra) return extra;
+        if (UpdateWorkflow(msg) is { } workflow) return workflow;
 
         if (Find is { } find && Focus == Pane.Editor && msg is KeyMsg or PasteMsg && FindInput(find, msg) is { } handled)
             return handled;
@@ -397,6 +398,7 @@ internal sealed partial record KilnModel
     {
         // Resolved here, once, so a run waiting for its session to open keeps what was asked when it was.
         var mode = plan ?? (IncludeActualPlan ? PlanMode.Actual : PlanMode.None);
+        if (Session is null && Opener is null && Deferred is { } restored) return RunOnDeferred(restored, new RunRequest(script, startLine, lastLine, mode));
         if (Session is null && Opener is null) return Say("Not connected.", error: true);
         if (Run is not null) return Say("A query is already running.", error: true);
         if (Switching is not null) return Say("Still connecting to " + Switching.Name + ".", error: true);
@@ -411,7 +413,7 @@ internal sealed partial record KilnModel
             Run = run,
             NextRunId = NextRunId + 1,
             Results = Results.ForNewRun(),
-            Editor = Editor with { RunLines = (startLine, lastLine) },
+            Editor = Editor with { RunLines = (startLine, lastLine), RunErrorLines = [] },
         };
     }
 
@@ -427,13 +429,14 @@ internal sealed partial record KilnModel
     private Step OnQueryEvent(QueryEvent e)
     {
         var results = Results.Apply(e, Run!.Started);
+        var marked = e is QueryError error ? WithRunErrorMark(error) : this;
         var last = e switch
         {
             QueryCompleted c => new Running.RunSummary(c.Elapsed, results.TotalRows, results.ErrorCount, false),
             QueryCancelled c => new Running.RunSummary(c.Elapsed, results.TotalRows, results.ErrorCount, true),
             _ => Last,
         };
-        return this with { Results = results, Last = last };
+        return marked with { Results = results, Last = last };
     }
 
     private Step OnRunFailed(string error)
@@ -451,7 +454,8 @@ internal sealed partial record KilnModel
     private Step QuitRequested()
     {
         var dirty = AllBuffers.Where(b => b.Editor.IsDirty).Select(b => b.Id).ToList();
-        if (dirty.Count == 0) return Perform(new QuitAction());
+        // With the session kept, what is unsaved is kept with it and comes back on the next launch: nothing to ask.
+        if (dirty.Count == 0 || KeepsSession) return Perform(new QuitAction());
         // One unsaved buffer, the one in front, is asked about as a file is; more are listed in one question.
         return this with { Overlay = new ConfirmUnsavedOverlay(new QuitAction(), dirty is [var only] && only == ActiveId ? null : dirty) };
     }
@@ -493,7 +497,7 @@ internal sealed partial record KilnModel
         switch (action)
         {
             case QuitAction:
-                return (next, Commands.Shutdown(next.AllBuffers));
+                return (next, Commands.Shutdown(next.AllBuffers, next.KeepsSession ? next.SessionFiles : null, next.KeepsSession ? next.SessionNow() : null));
             case CloseBufferAction close:
                 return next.CloseBuffer(close.BufferId);
             case SaveAllAction all:

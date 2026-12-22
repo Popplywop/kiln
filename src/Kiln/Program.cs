@@ -6,6 +6,7 @@ using Kiln.Cli;
 using Kiln.Connection;
 using Kiln.Data.Connections;
 using Kiln.Editor;
+using Kiln.Session;
 using Kiln.Settings;
 
 var parsed = ArgumentParser.Parse(args, Environment.GetEnvironmentVariable);
@@ -43,12 +44,26 @@ if (options.File is { } file)
     }
 }
 
-editor = editor.WithVimClipboard(settings.VimClipboard).WithVim(options.Vim ?? settings.Vim);
+Func<EditorState, EditorState> windowSettings = e => e.WithVimClipboard(settings.VimClipboard).WithVim(options.Vim ?? settings.Vim);
+editor = windowSettings(editor);
 notice ??= settingsProblem;
 
+// The last session's buffers come back unless told not to; a file named on the command line is put in front of them.
+var sessionFiles = new SessionStore(SessionStore.DefaultDirectory);
+RestoredSession? restored = null;
+if (settings.RestoreSession && !options.NoRestore)
+{
+    restored = SessionRestorer.Restore(sessionFiles, out var sessionProblem);
+    notice ??= sessionProblem;
+    if (restored is not null && options.File is { } launched) restored = restored.WithFile(launched, editor);
+    restored = restored?.WithEditors(windowSettings);
+}
+
 var connect = target is null ? ConnectState.Choose(profiles) : ConnectState.For(target, profiles);
+var start = KilnModel.Start(connect, editor, notice) with { StoredSettings = settings, SessionFiles = sessionFiles };
+if (restored is not null) start = start.WithRestored(restored) with { Notice = notice ?? restored.Notice };
 
 // Adaptive follows the terminal's own colours; bracketed paste keeps a pasted script from being typed key by key;
 // the mouse is the settings' to turn off, since reporting it takes plain drag-to-select away from the terminal.
-await App.Run(KilnModel.Start(connect, editor, notice) with { StoredSettings = settings }, theme: Theme.Adaptive, enableMouse: settings.Mouse, enableBracketedPaste: true);
+await App.Run(start, theme: Theme.Adaptive, enableMouse: settings.Mouse, enableBracketedPaste: true);
 return 0;

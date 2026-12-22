@@ -21,6 +21,9 @@ internal sealed partial record KilnModel
                     Info = ok.Info,
                     Catalog = ok.Catalog,
                     Opener = ok.Opener,
+                    // The window's first connection is the front buffer's; the others restored from a session on the same server share it.
+                    Deferred = null,
+                    Buffers = WithLaunchConnection(ok),
                     Connect = Connect with { Password = new TextInputState(), Error = null },
                 };
             case ConnectFailedMsg bad when bad.Attempt == Connect.Attempt && Connect.Phase == ConnectPhase.Connecting:

@@ -53,6 +53,13 @@ internal sealed record ScriptBuffer
     /// <summary>Reads the catalog of this buffer's server for the explorer; null before the first connection.</summary>
     public Data.Catalog.CatalogClient? Catalog { get; init; }
 
+    /// <summary>
+    /// Where a buffer restored from the last session was connected, without its password, until something opens a
+    /// connection for it: its first run (which asks for a password a SQL login needs), or a connection chosen for it.
+    /// Null for every other buffer.
+    /// </summary>
+    public Connection.ConnectionTarget? Deferred { get; init; }
+
     /// <summary>A change of this buffer's connection in flight, or null.</summary>
     public KilnModel.ConnectionSwitch? Switching { get; init; }
 

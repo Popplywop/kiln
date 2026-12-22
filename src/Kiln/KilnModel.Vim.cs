@@ -2,6 +2,8 @@ using ConsoleForge.Core;
 
 using Kiln.Editor;
 using Kiln.Files;
+using Kiln.Keys;
+using Kiln.Results;
 using Kiln.Settings;
 
 namespace Kiln;
@@ -82,6 +84,16 @@ internal sealed partial record KilnModel
                 return Set(ex.Args);
             case "use":
                 return UseCommand(ex.Args);
+            // The quickfix list, which here is the errors of the last run: next, previous, and the current or nth one.
+            case "cn" or "cnext" or "cne":
+                return StepError(1);
+            case "cp" or "cprev" or "cprevious" or "cN" or "cNext" or "cNe":
+                return StepError(-1);
+            case "cc":
+                return int.TryParse(ex.Args.Trim(), out var errorNumber) ? GoToError(errorNumber)
+                    : Results.ErrorCursor is { } current ? GoToLogLine(current) : StepError(1);
+            case "copen" or "cope" or "cw" or "cwindow":
+                return (this with { Results = Results.WithTab(ResultsTab.Messages), Focus = Pane.Results, Maximized = Maximized == Pane.Editor ? null : Maximized }).Relayout();
             case "connect" or "conn":
                 return ConnectCommand(ex.Args);
         }
@@ -163,6 +175,9 @@ internal sealed partial record KilnModel
         {
             case "vim": return SetVim(true);
             case "novim": return SetVim(false);
+            case "restore": return StoredSettings.RestoreSession ? Say("Session restore on") : ToggleRestoreSession();
+            case "norestore": return StoredSettings.RestoreSession ? ToggleRestoreSession() : Say("Session restore off");
+            case "restore!" or "invrestore": return ToggleRestoreSession();
             case "vim!" or "invvim": return SetVim(Editor.Vim is null);
             case "noclipboard": return SetVimClipboard(false);
             // Vim's value is a list; Kiln has one register to mirror, so the two ways of naming
