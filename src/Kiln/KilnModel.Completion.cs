@@ -202,8 +202,7 @@ internal sealed partial record KilnModel
     {
         var text = Editor.FullText;
         var offset = Editor.CursorOffset;
-        var remote = ServerKey is { } server ? new RemoteView(server, Schemas, Remotes) : null;
-        var result = SqlCompleter.Complete(text, offset, CurrentSchema, new CompletionOptions { KeywordCase = StoredSettings.Format.KeywordCase, Remote = remote });
+        var result = SqlCompleter.Complete(text, offset, CurrentSchema, CompletionOptionsNow());
         if (!result.HasItems) return null;
         var row = Editor.Text.CursorRow;
         var col = Editor.Text.CursorCol;
@@ -264,6 +263,9 @@ internal sealed partial record KilnModel
     private Step AcceptCompletion(CompletionState open)
     {
         var item = open.Picked;
+        // A snippet is expanded, not inserted: its body, indent and stops are the editor's to work out.
+        if (item.SnippetName is { } snippetName && Data.Snippets.SnippetLibrary.Find(SnippetList, snippetName) is { } snippet)
+            return ExpandSnippet(snippet, Editor.Text with { SelectionAnchor = (open.Row, open.StartCol), CursorRow = open.Row, CursorCol = open.EndCol }, open.Row, open.StartCol);
         var text = Editor.Text with { SelectionAnchor = (open.Row, open.StartCol), CursorRow = open.Row, CursorCol = open.EndCol };
         var (edited, cmd) = EditedWith(Editor.With(text.Insert(item.InsertText), out var changed), changed);
         var model = edited with { Completion = null };

@@ -114,6 +114,9 @@ internal sealed partial record KilnModel
                 return EndTransactionsNow(commit: false);
             case "env" or "environment":
                 return EnvCommand(ex.Args);
+            // `:snippet sel` puts the snippet in at the cursor; without a name the list opens.
+            case "snippet" or "snip":
+                return ex.Args.Trim().Length == 0 ? OpenSnippets() : InsertSnippet(ex.Args.Trim());
         }
         return Say($"Not an editor command: {ex.Name}", error: true);
     }
@@ -190,6 +193,7 @@ internal sealed partial record KilnModel
     {
         var option = args.Trim();
         if (SetSafety(option) is { } safety) return safety;
+        if (SetLimitOption(option) is { } limit) return limit;
         switch (option)
         {
             case "vim": return SetVim(true);

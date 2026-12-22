@@ -15,7 +15,7 @@ internal sealed partial record KilnModel
     {
         // A notice lives until the next key, so it is read once and does not need its own timer.
         var model = msg is KeyMsg && Notice is not null ? this with { Notice = null, NoticeIsError = false } : this;
-        return SessionScheduled(model.WithExplorerRoots(model.WithSchemaLoad(model.Route(msg), model.SchemaTouchedBy(msg))));
+        return SessionScheduled(model.WithExplorerRoots(model.WithSchemaLoad(model.SnippetTracked(model.Route(msg)), model.SchemaTouchedBy(msg))));
     }
 
     private Step Route(IMsg msg)
@@ -58,6 +58,8 @@ internal sealed partial record KilnModel
 
         if (UpdateExtras(msg) is { } extra) return extra;
         if (UpdateWorkflow(msg) is { } workflow) return workflow;
+        if (UpdateLimits(msg) is { } limits) return limits;
+        if (UpdateSnippets(msg) is { } snippets) return snippets;
 
         if (Find is { } find && Focus == Pane.Editor && msg is KeyMsg or PasteMsg && FindInput(find, msg) is { } handled)
             return handled;
@@ -67,6 +69,7 @@ internal sealed partial record KilnModel
 
         // An open completion list takes the keys that move, take or close it before the keymap sees them: Esc
         // would cancel a query, Enter and Tab would type.
+        if (msg is KeyMsg snippetKey && SnippetKey(snippetKey) is { } snippeting) return snippeting;
         if (msg is KeyMsg listKey && CompletionInput(listKey) is { } completing) return completing;
 
         switch (msg)
@@ -310,8 +313,11 @@ internal sealed partial record KilnModel
 
     // ── Editing ──────────────────────────────────────────────────────────────
 
-    private Step EditorKey(KeyMsg key) =>
-        TypedKey(key, Editor.Version, ActiveCompletion is not null, ActiveCompletion?.StartCol ?? -1, Editor.Vim?.Mode, EditorKeyEdited(key));
+    private Step EditorKey(KeyMsg key)
+    {
+        var self = WithSnippetUndoGroup();
+        return self.TypedKey(key, self.Editor.Version, self.ActiveCompletion is not null, self.ActiveCompletion?.StartCol ?? -1, self.Editor.Vim?.Mode, self.EditorKeyEdited(key));
+    }
 
     private Step EditorKeyEdited(KeyMsg key)
     {
@@ -411,7 +417,11 @@ internal sealed partial record KilnModel
         if (Session is null) return ConnectThenRun(new RunRequest(script, startLine, lastLine, mode));
         // The handle is a fresh cancellation source: allocation, not I/O. Nothing runs until the
         // subscription it keys is started by the loop.
-        var run = new Running.RunState { Id = NextRunId, Handle = new Running.RunHandle(), Script = script, StartLine = startLine, Plan = mode };
+        var run = new Running.RunState
+        {
+            Id = NextRunId, Handle = new Running.RunHandle(), Script = script, StartLine = startLine, Plan = mode,
+            TimeoutSeconds = EffectiveTimeout().Seconds, MaxRows = EffectiveMaxRows().Rows,
+        };
         return this with
         {
             Run = run,

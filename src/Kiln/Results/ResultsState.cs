@@ -208,6 +208,8 @@ internal sealed record ResultsState
             Tab = Sets.Count == 0 ? ResultsTab.Results : Tab,
         },
         RowsReceived r => UpdateSet(r.ResultSetIndex, set => set.AddRows(r.Rows)),
+        ResultSetTruncated t => Append(new LogLine(LogKind.Meta,
+            $"Showing first {t.Limit.ToString("N0", CultureInfo.InvariantCulture)} rows of result set {t.ResultSetIndex + 1} (maxRows); the rest were not loaded.")),
         ResultSetCompleted c => UpdateSet(c.ResultSetIndex, set => set.Complete()),
         RecordsAffected a => Append(new LogLine(LogKind.Rows,
             a.Count == 1 ? "(1 row affected)" : $"({a.Count.ToString("N0", CultureInfo.InvariantCulture)} rows affected)")),

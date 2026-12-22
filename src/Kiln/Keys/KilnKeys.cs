@@ -398,6 +398,8 @@ internal static partial class KilnKeys
 
         ExtraBindings(map, c);
         WorkflowBindings(map, c);
+        LimitBindings(map);
+        SnippetBindings(map, c);
 
         // Alt+1 to Alt+9: the buffer at that position. Unlisted, like the other families of keys.
         for (var i = 0; i < 9; i++)
