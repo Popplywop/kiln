@@ -113,7 +113,10 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
     public (string Query, SearchOptions Options) LastSearch { get; init; }
 
     /// <summary>Row and pane sizes for the current window.</summary>
-    public PaneLayout Layout => PaneLayout.Compute(Height, Maximized, SplitEditorRows);
+    public PaneLayout Layout => PaneLayout.Compute(Height, Maximized, SplitEditorRows, Boxed);
+
+    /// <summary>Whether the window is big enough to draw the panes in borders.</summary>
+    public bool Boxed => PaneLayout.FitsBorders(Width, Height);
 
     /// <summary>What decides which keys are active.</summary>
     public KeyContext KeyContext => new(
@@ -136,7 +139,7 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         new KilnModel { Connect = connect, Editor = editor, Notice = notice }.Relayout();
 
     /// <summary>Rows the find bar takes off the bottom of the editor pane: one, two with the replace row, none while closed or the pane is too small.</summary>
-    public int FindBarRows => Find is null ? 0 : Math.Min(Find.Replacing ? 2 : 1, Math.Max(0, Layout.EditorRows - 1));
+    public int FindBarRows => Find is null ? 0 : Math.Min(Find.Replacing ? 2 : 1, Math.Max(0, Layout.EditorInnerRows - 1));
 
     /// <summary>The model with every pane's viewport recomputed from the window size and layout.</summary>
     public KilnModel Relayout()

@@ -103,11 +103,11 @@ internal sealed partial record KilnModel
                 return (this with { Maximized = Maximized is null ? Focus : null }).Relayout();
             case ResizeSplitMsg r:
                 // Resizing a maximized pane shows the split first: there is no divider to move otherwise.
-                var split = PaneLayout.Compute(Height, null, SplitEditorRows).EditorRows;
+                var split = PaneLayout.Compute(Height, null, SplitEditorRows, Boxed).EditorRows;
                 return (this with
                 {
                     Maximized = null,
-                    SplitEditorRows = PaneLayout.ClampEditorRows(PaneLayout.FreeRows(Height), split + r.Rows),
+                    SplitEditorRows = PaneLayout.ClampEditorRows(PaneLayout.FreeRows(Height), split + r.Rows, Boxed),
                 }).Relayout();
             case ResetSplitMsg:
                 return (this with { Maximized = null, SplitEditorRows = null }).Relayout();

@@ -42,6 +42,8 @@ internal static class KilnView
     private static IWidget EditorPane(KilnModel m, int rows)
     {
         var e = m.Editor;
+        var boxed = m.Layout.Boxed;
+        var inner = boxed ? m.Layout.EditorInnerRows : rows;
         var bar = m.FindBarRows;
         var vim = e.SyncedVim;
         var text = new TextArea(vim?.DisplayText ?? e.Text, e.ScrollRow)
@@ -56,13 +58,19 @@ internal static class KilnView
             SelectionEnd = vim?.HighlightEnd,
             StyledLines = Styled(m),
             LineNumbers = true,
-            GutterMarkers = Markers(e, rows - bar),
+            GutterMarkers = Markers(e, inner - bar),
             GutterStyle = Theming.Muted,
-            Height = SizeConstraint.Fixed(rows - bar),
+            Height = SizeConstraint.Fixed(inner - bar),
         };
-        if (bar == 0 || m.Find is not { } find) return text;
         var focused = m.Focus == Pane.Editor && m.Overlay is null;
-        return new Container(Axis.Vertical, [text, .. FindBar.Render(find, e, focused, bar)]) { Height = SizeConstraint.Fixed(rows) };
+        IWidget body = text;
+        if (bar > 0 && m.Find is { } find)
+            body = new Container(Axis.Vertical, [text, .. FindBar.Render(find, e, focused, bar)]) { Height = SizeConstraint.Fixed(inner) };
+        if (!boxed) return body;
+
+        // The box is the pane's chrome: file name and dirty marker in the top edge, the border colour
+        // says where the keys go. The database is in the status bar; BorderBox has no right-aligned title.
+        return new BorderBox($" {e.DisplayName}{(e.IsDirty ? " ●" : "")} ", body, Theming.Border(focused)) { Height = SizeConstraint.Fixed(rows) };
     }
 
     /// <summary>The lines as the editor draws them: syntax colours, with the find matches laid over when the bar has any for this text.</summary>
@@ -95,26 +103,37 @@ internal static class KilnView
         var focused = m.Focus == Pane.Results && m.Overlay is null;
         // Tabs lays out its body below the bar (ISingleBodyWidget), so the grid's Table is given a region
         // and reports it as a RegionChangedMsg, the grid's viewport.
-        return new Tabs
+        var boxed = m.Layout.Boxed;
+        var tabs = new Tabs
         {
             Labels = [results, messages],
             ActiveIndex = r.Tab == ResultsTab.Results ? 0 : 1,
-            Body = r.Tab == ResultsTab.Results ? GridBody(r, focused) : MessagesBody(r),
-            Height = SizeConstraint.Fixed(rows),
+            Body = r.Tab == ResultsTab.Results ? GridBody(r, focused, boxed) : MessagesBody(r),
+            Height = boxed ? SizeConstraint.Flex(1) : SizeConstraint.Fixed(rows),
         };
+        // The set strip moves into the box's top edge, which gives the grid back a row.
+        return boxed
+            ? new BorderBox(r.Tab == ResultsTab.Results && r.CurrentSet is { } set ? Strip(r, set, boxed: true) : "", tabs, Theming.Border(focused)) { Height = SizeConstraint.Fixed(rows) }
+            : tabs;
     }
 
-    private static IWidget GridBody(ResultsState r, bool focused)
+    private static string Strip(ResultsState r, ResultSetState set, bool boxed)
+    {
+        var rowsText = set.Rows.Count.ToString("N0", CultureInfo.InvariantCulture) + (set.Rows.Count == 1 ? " row" : " rows");
+        var strip = $" Set {r.Current + 1} of {r.Sets.Count} · {rowsText}{(set.Completed ? "" : " …")} · {set.Columns.Count} columns"
+            + (set.Rows.Count > 0 ? $" · row {set.Grid.SelectedIndex + 1}, column {Math.Max(1, set.Grid.SelectedColumn)}" : "");
+        return boxed ? strip + " " : strip;
+    }
+
+    private static IWidget GridBody(ResultsState r, bool focused, bool boxed)
     {
         if (r.CurrentSet is not { } set)
             return new TextBlock("No result sets. Run a query with F5, or F8 for the statement under the cursor.", Theming.Muted);
 
-        var rowsText = set.Rows.Count.ToString("N0", CultureInfo.InvariantCulture) + (set.Rows.Count == 1 ? " row" : " rows");
-        var strip = $" Set {r.Current + 1} of {r.Sets.Count} · {rowsText}{(set.Completed ? "" : " …")} · {set.Columns.Count} columns"
-            + (set.Rows.Count > 0 ? $" · row {set.Grid.SelectedIndex + 1}, column {Math.Max(1, set.Grid.SelectedColumn)}" : "");
+        if (boxed) return ResultGrid.Build(set, focused);
         return new Container(Axis.Vertical,
         [
-            new TextBlock(strip, Theming.Muted) { Wrap = false },
+            new TextBlock(Strip(r, set, boxed: false), Theming.Muted) { Wrap = false },
             ResultGrid.Build(set, focused),
         ]);
     }

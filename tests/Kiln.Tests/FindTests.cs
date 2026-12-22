@@ -47,7 +47,7 @@ public class FindTests
         // The editor's room is what layout reports for it, so each step is a frame.
         var m = Frame.Settle(InMain(Script));
         var before = m.Editor.Viewport;
-        Assert.Equal(m.Layout.EditorRows, before);
+        Assert.Equal(m.Layout.EditorInnerRows, before);
         var open = Frame.Settle(CtrlF(m));
         Assert.NotNull(open.Find);
         Assert.Equal(before - 1, open.Editor.Viewport);
@@ -227,7 +227,7 @@ public class FindTests
         var withBar = Send(Searching(InMain("a", "/w/a.sql"), "a"), Key(ConsoleKey.N, 'n', ctrl: true));
         Assert.Null(withBar.Find);
         Assert.Equal("", withBar.Editor.FullText);
-        Assert.Equal(withBar.Layout.EditorRows, Frame.Settle(withBar).Editor.Viewport);
+        Assert.Equal(withBar.Layout.EditorInnerRows, Frame.Settle(withBar).Editor.Viewport);
     }
 
     // ── Replacing ────────────────────────────────────────────────────────────

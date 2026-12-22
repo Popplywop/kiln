@@ -10,13 +10,16 @@ namespace Kiln.Views;
 /// <summary>The bottom line: connection, run state, parse errors, file and cursor position.</summary>
 internal static class StatusBar
 {
-    /// <summary>The status bar widget.</summary>
+    /// <summary>The status bar widget: coloured segments on the terminal's own background, as lazygit draws it.</summary>
     public static IWidget Render(KilnModel m) => new Container(Axis.Horizontal,
     [
-        new TextBlock(Left(m), Theming.Bar) { Wrap = false, Width = SizeConstraint.Flex(1) },
-        new TextBlock(Right(m), Theming.Bar) { Wrap = false, Width = SizeConstraint.Auto },
+        new TextBlock(Styled(LeftSegments(m)), Style.Default) { Wrap = false, Width = SizeConstraint.Flex(1) },
+        new TextBlock(Styled(RightSegments(m)), Style.Default) { Wrap = false, Width = SizeConstraint.Auto },
     ])
-    { Height = SizeConstraint.Fixed(1), Style = Theming.Bar };
+    { Height = SizeConstraint.Fixed(1) };
+
+    private static StyledText Styled(IEnumerable<(string Text, Style Style)> segments) =>
+        new([.. segments.Select(s => new StyledSpan(s.Text, s.Style))]);
 
     /// <summary>
     /// Vim's <c>:</c> or <c>/</c> line, which takes the last row (where the help bar is) while it is
@@ -30,29 +33,58 @@ internal static class StatusBar
     { Height = SizeConstraint.Fixed(1) };
 
     /// <summary>Left side of the bar as text.</summary>
-    public static string Left(KilnModel m)
+    public static string Left(KilnModel m) => string.Concat(LeftSegments(m).Select(s => s.Text));
+
+    /// <summary>Right side of the bar as text.</summary>
+    public static string Right(KilnModel m) => string.Concat(RightSegments(m).Select(s => s.Text));
+
+    // The mode is a reversed chip in the colour of what the keys do, the connection is plain, and
+    // the run state and errors take the colours they have in the results. The text is the same as
+    // it was in one colour, so Left and Right stay the source of what the bar says.
+    private static IEnumerable<(string Text, Style Style)> LeftSegments(KilnModel m)
     {
-        var parts = new List<string>();
+        var parts = new List<(string Text, Style Style)>();
         // First, as in Vim: what the editor is doing matters more than where it is connected.
         if (m.Editor.Vim is { } vim)
         {
-            parts.Add($"{vim.Label}{(vim.PendingKeys.Length > 0 ? " " + vim.PendingKeys : "")}");
-            if (vim.Message.Length > 0) parts.Add(vim.Message);
+            parts.Add(($" {vim.Label}{(vim.PendingKeys.Length > 0 ? " " + vim.PendingKeys : "")} ", Theming.ModeChip(vim.Mode)));
+            if (vim.Message.Length > 0) parts.Add((vim.Message, Style.Default));
         }
-        if (m.Info is { } info) parts.Add($"{info.Server} · {info.Database} · spid {info.Spid}");
-        parts.Add(m.Notice ?? State(m));
+        if (m.Info is { } info) parts.Add(($"{info.Server} · {info.Database} · spid {info.Spid}", Theming.Accent));
+        parts.Add((m.Notice ?? State(m), m.Notice is null ? StateStyle(m) : Style.Default));
         if (m.Editor.Errors.Count > 0)
         {
             var n = m.Editor.Errors.Count;
-            parts.Add($"✗ {n} parse error{(n == 1 ? "" : "s")}");
-            if (m.Editor.ErrorOn(m.Editor.Text.CursorRow + 1) is { } here) parts.Add(here.Message);
+            parts.Add(($"✗ {n} parse error{(n == 1 ? "" : "s")}", Theming.Error));
+            if (m.Editor.ErrorOn(m.Editor.Text.CursorRow + 1) is { } here) parts.Add((here.Message, Theming.Error));
         }
-        return " " + string.Join("  │  ", parts);
+
+        var first = m.Editor.Vim is not null;
+        for (var i = 0; i < parts.Count; i++)
+        {
+            // The chip is padded, so it needs no margin; every other part starts with a space or a separator.
+            if (i == 0 && !first) yield return (" ", Style.Default);
+            else if (i > 0) yield return (i == 1 && first ? " " : "  │  ", Theming.Muted);
+            yield return parts[i];
+        }
     }
 
-    /// <summary>Right side of the bar as text.</summary>
-    public static string Right(KilnModel m) =>
-        $" {m.Editor.DisplayName}{(m.Editor.IsDirty ? " [+]" : "")}  │  Ln {m.Editor.Text.CursorRow + 1}, Col {m.Editor.Text.CursorCol + 1} ";
+    private static IEnumerable<(string Text, Style Style)> RightSegments(KilnModel m)
+    {
+        yield return (" " + m.Editor.DisplayName, Style.Default);
+        if (m.Editor.IsDirty) yield return (" [+]", Theming.Warning);
+        yield return ("  │  ", Theming.Muted);
+        yield return ($"Ln {m.Editor.Text.CursorRow + 1}, Col {m.Editor.Text.CursorCol + 1} ", Theming.Muted);
+    }
+
+    private static Style StateStyle(KilnModel m) => m switch
+    {
+        { Run: not null } => Theming.Success,
+        { Last: null } => Theming.Muted,
+        { Last: { Failure: not null } } or { Last: { Errors: > 0 } } => Theming.Error,
+        { Last: { Cancelled: true } } => Theming.Warning,
+        _ => Theming.Success,
+    };
 
     private static string State(KilnModel m)
     {

@@ -3,6 +3,8 @@
 A terminal IDE for SQL Server and T-SQL, built on
 [ConsoleForge](https://github.com/Popplywop/ConsoleForge).
 
+![Kiln running a query against AdventureWorks](docs/images/kiln.png)
+
 > Early days: the editor shell works (connect, edit, run, results). Everything under "Planned" does not exist yet.
 
 ## What works
@@ -13,6 +15,7 @@ A terminal IDE for SQL Server and T-SQL, built on
 - A T-SQL editor with syntax highlighting and parse errors marked in the gutter, open (with path completion), new and save files
 - Run the whole script or selection (F5), or the statement under the cursor (F8), with results streaming in
   while you keep working, and cancel with Esc
+- Panes in rounded boxes: the focused one has the accent border; windows under 60 columns or 16 rows drop the boxes to keep room for text
 - Results as a scrollable grid (several result sets, sideways scrolling) and a Messages tab with `PRINT`
   output, errors with their line, and row counts
 

@@ -25,6 +25,24 @@ internal static class Theming
     /// <summary>The match the editor is on.</summary>
     public static readonly Style CurrentMatch = Style.Default.Background(Pair("#FF9E3D", "#A8550A")).Bold();
 
-    /// <summary>The status bar.</summary>
-    public static readonly Style Bar = Style.Default.Reverse(true);
+    /// <summary>Border of the pane that has the keys.</summary>
+    public static readonly IColor FocusedBorder = Pair("#0066CC", "#4EC9B0");
+
+    /// <summary>Border of a pane that does not. Dim enough that the focused one stands out at a glance, on either background.</summary>
+    public static readonly IColor IdleBorder = Pair("#B0B0B0", "#5C5C5C");
+
+    /// <summary>A rounded border in the focused or idle colour.</summary>
+    public static Style Border(bool focused) =>
+        Style.Default.Border(Borders.Rounded).BorderForeground(focused ? FocusedBorder : IdleBorder);
+
+    /// <summary>Something that needs a look but is not wrong, such as unsaved changes.</summary>
+    public static readonly Style Warning = Style.Default.Foreground(Pair("#B35900", "#E5C07B"));
+
+    /// <summary>The Vim mode in the status bar: a reversed chip, green for typing, accent for the rest.</summary>
+    public static Style ModeChip(ConsoleForge.Core.VimMode mode) => mode switch
+    {
+        ConsoleForge.Core.VimMode.Insert => Success.Bold().Reverse(true),
+        ConsoleForge.Core.VimMode.Visual or ConsoleForge.Core.VimMode.VisualLine => Warning.Bold().Reverse(true),
+        _ => Accent.Reverse(true),
+    };
 }

@@ -64,7 +64,7 @@ public class PaneLayoutTests
         var taller = Send(m, CtrlArrow(ConsoleKey.DownArrow));
         Assert.Equal(start + 2, taller.Layout.EditorRows);
         Assert.Equal(m.Layout.ResultsRows - 2, taller.Layout.ResultsRows);
-        Assert.Equal(start + 2, Frame.Settle(taller).Editor.Viewport);
+        Assert.Equal(taller.Layout.EditorInnerRows, Frame.Settle(taller).Editor.Viewport);
         Assert.Equal(taller.Layout.LogRows, taller.Results.LogScroll.ViewportHeight);
         Assert.Equal(start, Send(taller, CtrlArrow(ConsoleKey.UpArrow)).Layout.EditorRows);
     }
@@ -78,18 +78,19 @@ public class PaneLayoutTests
     }
 
     [Fact]
-    public void Resizing_stops_where_a_pane_would_have_fewer_than_three_rows()
+    public void Resizing_stops_where_a_pane_would_have_fewer_than_three_rows_inside_its_border()
     {
         var m = InMain();
         for (var i = 0; i < 40; i++) m = Send(m, CtrlArrow(ConsoleKey.DownArrow));
-        Assert.Equal(3, m.Layout.ResultsRows);
+        const int min = PaneLayout.MinPaneRows + PaneLayout.BorderRows;
+        Assert.Equal(min, m.Layout.ResultsRows);
         Assert.Equal(m.SplitEditorRows, m.Layout.EditorRows);
         // More presses change nothing.
         Assert.Equal(m.Layout.EditorRows, Send(m, CtrlArrow(ConsoleKey.DownArrow)).Layout.EditorRows);
 
         for (var i = 0; i < 40; i++) m = Send(m, CtrlArrow(ConsoleKey.UpArrow));
-        Assert.Equal(3, m.Layout.EditorRows);
-        Assert.Equal(3, Send(m, CtrlArrow(ConsoleKey.UpArrow)).Layout.EditorRows);
+        Assert.Equal(min, m.Layout.EditorRows);
+        Assert.Equal(min, Send(m, CtrlArrow(ConsoleKey.UpArrow)).Layout.EditorRows);
     }
 
     [Fact]
@@ -101,7 +102,9 @@ public class PaneLayoutTests
         var smaller = Send(m, new WindowResizeMsg(80, 14)); // 12 free rows: at most 9 for the editor
         Assert.Equal(9, smaller.Layout.EditorRows);
         Assert.Equal(3, smaller.Layout.ResultsRows);
-        Assert.Equal(smaller.Layout.EditorRows, Frame.Settle(smaller).Editor.Viewport);
+        // 14 rows is too short for borders, so the small window gives its rows to text.
+        Assert.False(smaller.Layout.Boxed);
+        Assert.Equal(smaller.Layout.EditorInnerRows, Frame.Settle(smaller).Editor.Viewport);
 
         var back = Send(smaller, new WindowResizeMsg(80, 30));
         Assert.Equal(19, back.Layout.EditorRows); // the request is kept, not the clamped value
@@ -141,7 +144,7 @@ public class PaneLayoutTests
     public void The_find_bar_stays_inside_the_editor_pane_when_the_split_moves()
     {
         var m = Send(Send(InMain(), new KeyMsg(ConsoleKey.F, 'f', Ctrl: true)), CtrlArrow(ConsoleKey.DownArrow));
-        Assert.Equal(m.Layout.EditorRows - 1, Frame.Settle(m).Editor.Viewport);
+        Assert.Equal(m.Layout.EditorInnerRows - 1, Frame.Settle(m).Editor.Viewport);
     }
 
     [Fact]

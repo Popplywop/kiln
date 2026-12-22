@@ -11,8 +11,8 @@ internal static class OverlayView
     /// <summary>The widget for the open overlay.</summary>
     public static IWidget Render(KilnModel m) => m.Overlay switch
     {
-        PaletteOverlay p => new Modal("Commands", new CommandPalette(p.State), 60, p.State.Selection.ViewportHeight + 3),
-        ConfirmUnsavedOverlay c => new Modal(
+        PaletteOverlay p => Dialog(m, "Commands", new CommandPalette(p.State), 60, p.State.Selection.ViewportHeight + 3),
+        ConfirmUnsavedOverlay c => Dialog(m,
             "Unsaved changes",
             new Container(Axis.Vertical,
             [
@@ -21,7 +21,7 @@ internal static class OverlayView
             ]),
             56, 5),
         OpenFileOverlay o => OpenFile(o, m),
-        SaveProfileOverlay p => new Modal(
+        SaveProfileOverlay p => Dialog(m,
             "Save connection",
             new Container(Axis.Vertical,
             [
@@ -32,7 +32,7 @@ internal static class OverlayView
                 new TextBlock("enter to save · esc to cancel", Theming.Muted),
             ]),
             62, 6),
-        SaveAsOverlay a => new Modal(
+        SaveAsOverlay a => Dialog(m,
             "Save as",
             new Container(Axis.Vertical,
             [
@@ -42,6 +42,13 @@ internal static class OverlayView
             60, 5),
         _ => new TextBlock(""),
     };
+
+    /// <summary>
+    /// A dialog in the same rounded box as the panes, in the focus colour: it has the keys while it is open.
+    /// It keeps a column of margin on each side of a narrow window, and does not grow past what it asked for.
+    /// </summary>
+    private static IWidget Dialog(KilnModel m, string title, IWidget body, int width, int height) =>
+        new Modal($" {title} ", body, Math.Min(width, Math.Max(20, m.Width - 2)), Math.Min(height, Math.Max(3, m.Height - 2)), style: Theming.Border(true));
 
     private static string Verb(PendingAction then) => then switch
     {
@@ -71,6 +78,6 @@ internal static class OverlayView
                 _ => new TextBlock(" tab completes · ↑/↓ choose · enter opens · esc cancels", Theming.Muted) { Wrap = false },
             },
         };
-        return new Modal("Open file", new Container(Axis.Vertical, [.. body]), Math.Min(78, Math.Max(40, m.Width - 4)), OpenFileOverlay.Rows + 6);
+        return Dialog(m, "Open file", new Container(Axis.Vertical, [.. body]), 78, OpenFileOverlay.Rows + 6);
     }
 }

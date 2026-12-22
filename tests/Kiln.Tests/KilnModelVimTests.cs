@@ -337,7 +337,7 @@ public sealed class KilnModelVimTests : IDisposable
     public void The_editor_region_is_the_viewport_and_changes_with_the_find_bar()
     {
         var m = Laid(Vim(Lines(100)));
-        Assert.Equal(m.Layout.EditorRows, m.Editor.Viewport);
+        Assert.Equal(m.Layout.EditorInnerRows, m.Editor.Viewport);
         Assert.Equal(m.Editor.Viewport, m.Editor.SyncedVim!.ViewportHeight);
 
         var withBar = Laid(Send(m, new FindMsg()));
@@ -449,7 +449,7 @@ public sealed class KilnModelVimTests : IDisposable
         var m = Laid(Vim(Lines(100)));
         m = Laid(Send(m, Key(ConsoleKey.D, 'd', ctrl: true)));
         var screen = TextScreen.Draw(m.View(), m.Width, m.Height);
-        Assert.Contains(screen, l => l.Contains($"row{m.Editor.ScrollRow + 1}") && l.TrimStart().StartsWith($"{m.Editor.ScrollRow + 1} "));
+        Assert.Contains(screen, l => l.Contains($"row{m.Editor.ScrollRow + 1}") && l.TrimStart('│', ' ').StartsWith($"{m.Editor.ScrollRow + 1} "));
 
         var results = m with { Focus = Pane.Results };
         Assert.Equal(Pane.Editor, Send(results, new FocusRequestedMsg(Kiln.Views.KilnView.EditorKey)).Focus);
