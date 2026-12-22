@@ -27,6 +27,12 @@ internal sealed record KilnSettings
     /// </summary>
     public bool Autocomplete { get; init; } = true;
 
+    /// <summary>
+    /// Whether every run is appended to the history file. On when the file does not say, as a shell's history
+    /// is; <c>"history": false</c> stops Kiln writing scripts to disk.
+    /// </summary>
+    public bool History { get; init; } = true;
+
     /// <summary>The object explorer's visibility and width.</summary>
     public ExplorerSettings Explorer { get; init; } = new();
 

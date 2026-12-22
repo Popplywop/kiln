@@ -1,0 +1,35 @@
+using ConsoleForge.Core;
+
+using Kiln.History;
+
+namespace Kiln;
+
+// The entry point for the messages of the features added after the first release (history, export, the
+// database picker, the mouse). One place, so a merge with other work on Update has one line to settle.
+internal sealed partial record KilnModel
+{
+    /// <summary>The model's answer to <paramref name="msg"/> when it is one of this file's, or null.</summary>
+    private Step? UpdateExtras(IMsg msg)
+    {
+        switch (msg)
+        {
+            case HistoryMsg:
+                return OpenHistory();
+            case HistoryLoadedMsg loaded:
+                return OnHistoryLoaded(loaded);
+            case HistoryWriteFailedMsg failed:
+                return Say("Could not write history: " + failed.Error, error: true);
+        }
+        return null;
+    }
+
+    private Step? UpdateExtraOverlay(IMsg msg)
+    {
+        switch (Overlay)
+        {
+            case HistoryOverlay h:
+                return UpdateHistory(h, msg);
+        }
+        return null;
+    }
+}
