@@ -79,7 +79,7 @@ internal sealed partial record KilnModel
             arg = Editor.Path;
         }
         var full = PathPrompt.Resolve(arg, BaseDirectory, HomeDirectory);
-        var overlay = new OpenFileOverlay(new TextInputState(arg), BaseDirectory, Reading: full, Discard: ex.Force);
+        var overlay = new OpenFileOverlay(new TextInputState(arg), BaseDirectory, Reading: full, Discard: ex.Force, InPlace: true);
         return (this with { Overlay = overlay }, Commands.ReadFile(full));
     }
 

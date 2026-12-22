@@ -147,7 +147,7 @@ public sealed class KilnModelVimTests : IDisposable
         m = Keys(m, "i");
         Assert.Equal(VimMode.Insert, Mode(m));
         var path = Path.Combine(_dir, "b.sql");
-        m = m with { Overlay = new OpenFileOverlay(new TextInputState(path), _dir, Reading: path) };
+        m = m with { Overlay = new OpenFileOverlay(new TextInputState(path), _dir, Reading: path, InPlace: true) };
         m = Send(m, new FileReadMsg(path, "new text"));
 
         Assert.Equal("new text", Text(m));
