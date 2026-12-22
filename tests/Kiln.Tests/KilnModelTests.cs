@@ -347,8 +347,131 @@ public class KilnModelTests
     {
         var m = Send(InMain(), new WindowResizeMsg(120, 50));
         Assert.Equal(m.Layout.EditorRows, m.Editor.Viewport);
-        Assert.Equal(m.Layout.GridRows, m.Results.Viewport);
-        Assert.Equal(120, m.Results.ViewportWidth);
+        Assert.Equal(m.Layout.LogRows, m.Results.LogScroll.ViewportHeight);
+    }
+
+    // ── Grid viewport from the table's region ────────────────────────────────
+
+    private static RegionChangedMsg GridRegion(int height, int width = 80) =>
+        new(Kiln.Views.ResultGrid.Key, new ConsoleForge.Layout.Region(0, 2, width, height));
+
+    private static KilnModel WithRows(KilnModel m, int sets, int rows)
+    {
+        m = WithRun(m) with { Focus = Pane.Results };
+        for (var s = 0; s < sets; s++)
+        {
+            m = Event(m, new ResultSetStarted(s, 0, OneColumn));
+            m = Event(m, new RowsReceived(s, 0, [.. Enumerable.Range(0, rows).Select(i => new object?[] { i })]));
+        }
+        return m;
+    }
+
+    [Fact]
+    public void Window_size_alone_does_not_set_the_grid_viewport()
+    {
+        var m = WithRows(InMain(), 1, 50);
+        var before = m.Results.CurrentSet!.Grid.ViewportHeight;
+        var resized = Send(m, new WindowResizeMsg(120, 60));
+        Assert.Equal(before, resized.Results.CurrentSet!.Grid.ViewportHeight);
+    }
+
+    [Fact]
+    public void The_grid_region_less_its_header_row_is_the_viewport()
+    {
+        var m = Send(WithRows(InMain(), 1, 50), GridRegion(12, 70));
+        var grid = m.Results.CurrentSet!.Grid;
+        Assert.Equal(11, grid.ViewportHeight);
+        Assert.Equal(70, grid.ViewportWidth);
+        Assert.Equal(11, m.Results.Viewport);
+    }
+
+    [Fact]
+    public void A_grid_with_no_region_yet_starts_from_a_default_so_paging_still_moves()
+    {
+        var m = WithRows(InMain(), 1, 50);
+        Assert.Equal(ResultsState.DefaultGridRows, m.Results.CurrentSet!.Grid.ViewportHeight);
+        var paged = Send(m, Key(ConsoleKey.PageDown));
+        Assert.True(paged.Results.CurrentSet!.Grid.SelectedIndex > 0);
+    }
+
+    [Fact]
+    public void The_viewport_survives_switching_result_sets_and_reaches_sets_that_start_later()
+    {
+        var m = Send(WithRows(InMain(), 2, 50), GridRegion(15));
+        m = Send(m, Key(ConsoleKey.Oem6, ']'));
+        Assert.Equal(1, m.Results.Current);
+        Assert.Equal(14, m.Results.CurrentSet!.Grid.ViewportHeight);
+
+        m = Event(m, new ResultSetStarted(2, 0, OneColumn));
+        Assert.Equal(14, m.Results.Sets[2].Grid.ViewportHeight);
+
+        // A new run keeps the size too: the region only comes again if the table moves.
+        m = Send(m, GridRegion(9));
+        Assert.Equal(8, m.Results.ForNewRun().Viewport);
+    }
+
+    [Fact]
+    public void PageDown_and_PageUp_page_by_the_height_the_table_reported()
+    {
+        var m = Send(WithRows(InMain(), 1, 200), GridRegion(12)); // 11 data rows
+        m = Send(m, Key(ConsoleKey.PageDown));
+        var grid = m.Results.CurrentSet!.Grid;
+        Assert.Equal(11, grid.SelectedIndex); // a page is the data rows the table shows
+        Assert.InRange(grid.SelectedIndex - grid.ScrollOffset, 0, 10);
+
+        m = Send(m, Key(ConsoleKey.PageDown));
+        Assert.Equal(22, m.Results.CurrentSet!.Grid.SelectedIndex);
+        m = Send(m, Key(ConsoleKey.PageUp));
+        Assert.Equal(11, m.Results.CurrentSet!.Grid.SelectedIndex);
+    }
+
+    [Fact]
+    public void A_new_region_after_a_resize_or_maximize_changes_the_page_and_keeps_the_row_in_view()
+    {
+        var m = Send(WithRows(InMain(), 1, 200), GridRegion(12));
+        m = Send(m, Key(ConsoleKey.PageDown));
+
+        var taller = Send(m, GridRegion(25)); // maximized
+        Assert.Equal(24, taller.Results.CurrentSet!.Grid.ViewportHeight);
+        taller = Send(taller, Key(ConsoleKey.PageDown));
+        Assert.Equal(11 + 24, taller.Results.CurrentSet!.Grid.SelectedIndex);
+
+        var shorter = Send(taller, GridRegion(5)); // split dragged up
+        var grid = shorter.Results.CurrentSet!.Grid;
+        Assert.Equal(4, grid.ViewportHeight);
+        Assert.InRange(grid.SelectedIndex - grid.ScrollOffset, 0, 3);
+    }
+
+    [Fact]
+    public void An_empty_set_a_missing_set_and_a_zero_height_region_are_harmless()
+    {
+        var empty = Send(WithRows(InMain(), 1, 0), GridRegion(12));
+        Assert.Equal(11, empty.Results.CurrentSet!.Grid.ViewportHeight);
+        Assert.Equal(0, Send(empty, Key(ConsoleKey.PageDown)).Results.CurrentSet!.Grid.SelectedIndex);
+
+        var none = Send(InMain() with { Focus = Pane.Results }, GridRegion(12));
+        Assert.Null(none.Results.CurrentSet);
+        Assert.Equal(11, none.Results.Viewport);
+
+        var flat = Send(WithRows(InMain(), 1, 50), GridRegion(0));
+        Assert.Equal(0, flat.Results.CurrentSet!.Grid.ViewportHeight);
+        Assert.Equal(0, Send(flat, GridRegion(1)).Results.CurrentSet!.Grid.ViewportHeight);
+    }
+
+    [Fact]
+    public void Another_widgets_region_is_not_the_grid()
+    {
+        var m = WithRows(InMain(), 1, 50);
+        var other = Send(m, new RegionChangedMsg("something-else", new ConsoleForge.Layout.Region(0, 0, 10, 4)));
+        Assert.Equal(m.Results.Viewport, other.Results.Viewport);
+    }
+
+    [Fact]
+    public void Clicking_the_grid_focuses_the_results_pane_but_not_behind_an_overlay()
+    {
+        var m = InMain();
+        Assert.Equal(Pane.Results, Send(m, new FocusRequestedMsg(Kiln.Views.ResultGrid.Key)).Focus);
+        Assert.Equal(Pane.Editor, Send(m, new FocusRequestedMsg("other")).Focus);
     }
 
     [Fact]

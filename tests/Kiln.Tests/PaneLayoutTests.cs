@@ -64,7 +64,7 @@ public class PaneLayoutTests
         Assert.Equal(start + 2, taller.Layout.EditorRows);
         Assert.Equal(m.Layout.ResultsRows - 2, taller.Layout.ResultsRows);
         Assert.Equal(start + 2, taller.Editor.Viewport);
-        Assert.Equal(taller.Layout.GridRows, taller.Results.Viewport);
+        Assert.Equal(taller.Layout.LogRows, taller.Results.LogScroll.ViewportHeight);
         Assert.Equal(start, Send(taller, CtrlArrow(ConsoleKey.UpArrow)).Layout.EditorRows);
     }
 
