@@ -40,6 +40,13 @@ internal sealed record KilnSettings
     /// </summary>
     public bool Mouse { get; init; } = true;
 
+    /// <summary>
+    /// Whether the open buffers, their cursors and connections, and the text that is not saved to a file come back at the next
+    /// launch (written to <c>session.json</c> and <c>autosave/</c> beside this file; never a password). On when the file does
+    /// not say. <c>kiln --no-restore</c> skips reading it once.
+    /// </summary>
+    public bool RestoreSession { get; init; } = true;
+
     /// <summary>The object explorer's visibility and width.</summary>
     public ExplorerSettings Explorer { get; init; } = new();
 

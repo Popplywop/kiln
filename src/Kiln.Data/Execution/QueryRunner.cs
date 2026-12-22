@@ -134,7 +134,7 @@ public sealed class QueryRunner
                     for (var iteration = 1; iteration <= batch.Repeat; iteration++)
                     {
                         _batchIndex = i;
-                        _batchScriptLine = startLine - 1 + batch.StartLine;
+                        _batchScriptLine = Scripting.ScriptLines.BatchStart(startLine, batch.StartLine);
                         _batchErrors = 0;
                         await WriteAsync(new BatchStarted(i, iteration, batch.Repeat, _batchScriptLine)).ConfigureAwait(false);
                         var sw = Stopwatch.StartNew();
@@ -375,7 +375,7 @@ public sealed class QueryRunner
         private ServerMessage ToMessage(SqlError error, bool forceError)
         {
             var procedure = string.IsNullOrEmpty(error.Procedure) ? null : error.Procedure;
-            int? scriptLine = procedure is null && error.LineNumber > 0 ? _batchScriptLine + error.LineNumber - 1 : null;
+            var scriptLine = Scripting.ScriptLines.OfError(_batchScriptLine, error.LineNumber, procedure is not null);
             if (forceError || error.Class > 10)
             {
                 return new QueryError

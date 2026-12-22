@@ -75,6 +75,66 @@ internal sealed record ResultsState
     /// <summary>Errors reported by the last run.</summary>
     public int ErrorCount { get; init; }
 
+    /// <summary>Errors of the last run that name a script line (what <see cref="ErrorTargets"/> would hold), counted as they arrive so a frame need not scan the log.</summary>
+    public int JumpableErrors { get; init; }
+
+    /// <summary>
+    /// Index in <see cref="Log"/> of the error header last jumped to, for the next and previous error to step on
+    /// from, as a quickfix list's current entry; null before any jump in this run.
+    /// </summary>
+    public int? ErrorCursor { get; init; }
+
+    /// <summary>Indexes in <see cref="Log"/> of the errors that name a script line: the places next and previous error visit.</summary>
+    public List<int> ErrorTargets => Log.Select((l, i) => (l, i)).Where(t => t.l is { IsHeader: true, ScriptLine: not null }).Select(t => t.i).ToList();
+
+    /// <summary>The script line of the Messages line the cursor is on, or null when it is not on an error with a line.</summary>
+    public int? SelectedErrorLine => Log.Count > 0 && LogScroll.SelectedIndex < Log.Count ? Log[LogScroll.SelectedIndex].ScriptLine : null;
+
+    /// <summary>
+    /// The error line at Log index <paramref name="index"/> made the current one, with the Messages cursor on its header.
+    /// <paramref name="scriptLine"/> is the script line to go to, or null when that line is no error.
+    /// </summary>
+    public ResultsState WithErrorAt(int index, out int? scriptLine)
+    {
+        scriptLine = index >= 0 && index < Log.Count ? Log[index].ScriptLine : null;
+        if (scriptLine is null) return this;
+        // The header, not the line under the cursor: that is the entry next/previous continue from.
+        var header = index;
+        while (header > 0 && !Log[header].IsHeader) header--;
+        return this with { ErrorCursor = header, LogScroll = LogScroll.MoveTo(header) };
+    }
+
+    /// <summary>
+    /// The error <paramref name="delta"/> entries on from the current one (wrapping; from none, the first or the last),
+    /// made current; <paramref name="scriptLine"/> is where it points. Unchanged with a null line when the run had no
+    /// error that names a line.
+    /// </summary>
+    public ResultsState StepError(int delta, out int? scriptLine)
+    {
+        var targets = ErrorTargets;
+        scriptLine = null;
+        if (targets.Count == 0) return this;
+        int at;
+        if (ErrorCursor is { } current)
+        {
+            var i = targets.IndexOf(current);
+            at = i < 0 ? 0 : ((i + delta) % targets.Count + targets.Count) % targets.Count;
+        }
+        else
+        {
+            at = delta >= 0 ? 0 : targets.Count - 1;
+        }
+        return WithErrorAt(targets[at], out scriptLine);
+    }
+
+    /// <summary>The <paramref name="number"/>th error (1-based) made current, as <c>:cc N</c> says; null line when there is no such error.</summary>
+    public ResultsState NthError(int number, out int? scriptLine)
+    {
+        var targets = ErrorTargets;
+        scriptLine = null;
+        return number >= 1 && number <= targets.Count ? WithErrorAt(targets[number - 1], out scriptLine) : this;
+    }
+
     /// <summary>The set in view, or null.</summary>
     public ResultSetState? CurrentSet => Current >= 0 && Current < Sets.Count ? Sets[Current] : null;
 
@@ -151,7 +211,7 @@ internal sealed record ResultsState
         ResultSetCompleted c => UpdateSet(c.ResultSetIndex, set => set.Complete()),
         RecordsAffected a => Append(new LogLine(LogKind.Rows,
             a.Count == 1 ? "(1 row affected)" : $"({a.Count.ToString("N0", CultureInfo.InvariantCulture)} rows affected)")),
-        QueryError q => (this with { ErrorCount = ErrorCount + 1 }).Append(ErrorLines(q)),
+        QueryError q => (this with { ErrorCount = ErrorCount + 1, JumpableErrors = JumpableErrors + (q.ScriptLine is null ? 0 : 1) }).Append(ErrorLines(q)),
         ServerMessage m => Append([.. SplitLines(m.Message).Select(l => new LogLine(LogKind.Info, l))]),
         QueryCompleted done => Finish(done.Elapsed, done.ErrorCount > 0 ? "Query completed with errors." : null, started),
         QueryCancelled cancelled => Finish(cancelled.Elapsed, "Query cancelled.", started),
@@ -211,8 +271,8 @@ internal sealed record ResultsState
         // The line in the editor, not in the batch, so it can be found without counting.
         var shown = q.ScriptLine ?? (q.LineNumber > 0 ? q.LineNumber : null);
         if (shown is { } line) header += $", Line {line}";
-        var lines = new List<LogLine> { new(LogKind.Error, header) { ScriptLine = q.ScriptLine } };
-        lines.AddRange(SplitLines(q.Message).Select(l => new LogLine(LogKind.Error, l)));
+        var lines = new List<LogLine> { new(LogKind.Error, header) { ScriptLine = q.ScriptLine, IsHeader = true } };
+        lines.AddRange(SplitLines(q.Message).Select(l => new LogLine(LogKind.Error, l) { ScriptLine = q.ScriptLine }));
         return lines;
     }
 

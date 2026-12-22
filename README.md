@@ -21,6 +21,8 @@ A terminal IDE for SQL Server and T-SQL, built on
 - An object explorer on the left (Ctrl+B or F2; the help bar says "F2 explorer" while it is hidden): a root for each server in use, with databases, tables, views, procedures and functions with their columns, indexes and parameters, loaded as you open them; see [Object explorer](#object-explorer)
 - Panes in rounded boxes: the focused one has the accent border; windows under 60 columns or 16 rows drop the boxes to keep room for text
 - Execution plans, estimated (Ctrl+L) or actual (Alt+M), as a tree in a Plan tab with the costly operators, bad estimates, warnings and missing indexes marked; see [Execution plans](#execution-plans)
+- Go from an error in the Messages tab to its line in the editor (Enter, a click, Alt+. and Alt+, between errors, `:cn`/`:cp`), with the failed lines marked in the gutter; see [Going to an error](#going-to-an-error)
+- Your buffers come back at the next launch, with their cursors, connections and unsaved text; see [Session restore](#session-restore)
 - Results as a scrollable grid (several result sets, sideways scrolling) and a Messages tab with `PRINT`
   output, errors with their line, and row counts
 
@@ -29,6 +31,7 @@ kiln [file.sql] [-S server] [-d database] [-U user | -E] [-C]
 kiln [file.sql] --connection-string "<connection string>"
 kiln [file.sql] --profile <name>        # from ~/.config/kiln/connections.json
 kiln [file.sql] --vim                   # Vim keys in the editor for this run (--no-vim: off)
+kiln [file.sql] --no-restore            # start without the buffers of the last session
 ```
 
 With nothing to connect to, Kiln lists the saved connections. There, `n` adds one, `e` edits and `d` deletes the
@@ -68,6 +71,8 @@ is used when no option names a server.
 | Ctrl+L | Show the estimated execution plan of the selection, or the whole script, without running it; see [Execution plans](#execution-plans) |
 | Alt+M | Include the actual execution plan with every run, or stop (SSMS's Ctrl+M is the same byte as Enter in a terminal) |
 | F7 | Go round Results, Messages and (when a run brought a plan) Plan |
+| Enter | In the Messages tab, on an error: go to its line in the editor (also a click on it); see [Going to an error](#going-to-an-error) |
+| Alt+. / Alt+, | Go to the next / previous error of the last run in the editor, wrapping round (also `:cn` / `:cp`) |
 | `[` `]`, Alt+Left/Right | Previous / next result set |
 | Arrows, PgUp/PgDn, Home/End | In the grid: move the cell cursor (scrolls sideways too) |
 | Ctrl+C | In the grid: copy the row, tab separated |
@@ -76,7 +81,7 @@ is used when no option names a server.
 | Ctrl+U | Switch the buffer's database from a list (also `:use <db>`; with Vim keys on, or on the Plan tab, it is palette-only); see [Switching database](#switching-database) |
 | `y`, `Y`, `c`, `C` | In the grid: copy the cell, the row with headers, the column, the column with its header |
 | Ctrl+P, F1 | Command palette: every command with its key |
-| Ctrl+Q | Quit (one question listing every buffer with unsaved changes: save all, discard all, cancel) |
+| Ctrl+Q | Quit (one question listing every buffer with unsaved changes: save all, discard all, cancel; with [session restore](#session-restore) on, unsaved work is kept instead and nothing is asked) |
 
 ## Buffers
 
@@ -138,6 +143,30 @@ node's server**: for a node of the server the buffer in front is on they work as
 node's database (the script has no `USE`), and `i` and `u` are refused with a note, since the buffer in front cannot see
 that object. `n` opens an empty buffer on the node's server and database from any node.
 
+## Session restore
+
+Kiln keeps the session in `~/.config/kiln/session.json`, next to `settings.json`: the open buffers in order, the one in
+front, each buffer's file, cursor and scroll position, and the connection and database it was on. It is written about
+5 seconds after something changes (an edit, opening, closing or switching a buffer, a new connection or database) and when
+you quit; each write is a temporary file then a rename, so a crash leaves the old session or the new one. The text of a
+buffer with no file, and the unsaved changes of a file, go to `~/.config/kiln/autosave/<id>.sql` (the directory is mode
+0700 and the files 0600, since scripts are private); the file itself is never touched until you save.
+
+At the next launch the buffers come back: a file reloads from disk and unsaved changes are put back on top and the buffer
+is marked modified; a buffer with no file comes back from its autosave; a file that has gone is left out with a notice
+(unless it had unsaved text, which stays as a new file of that name). A file named on the command line is put in front
+(an open buffer for it is switched to). Autosave files of closed buffers are removed.
+
+A password is never written: a connection is stored as server, database, sign-in and user. No connection is opened for
+restoring. The front buffer connects as you launched Kiln; other buffers on the same server and sign-in share that
+connection's credential and open their session on their first run; a buffer that was on another server asks for a
+SQL login's password when first run (say F5 again once connected), and an integrated or Entra one just connects.
+
+Since unsaved work is kept, Ctrl+Q does not ask about unsaved buffers while this is on (closing a single buffer still does).
+`"restoreSession": false` in `settings.json`, "toggle session restore" in the palette or `:set norestore` turns it off
+(and deletes what was kept); `kiln --no-restore` skips reading it for one run, and the new session replaces the old one.
+Two Kilns open at once share one session file: the last to write wins.
+
 ## Query history
 
 Every run (F5, F8, `:run`) is appended to `~/.config/kiln/history.jsonl`, next to `settings.json`: one JSON
@@ -149,6 +178,24 @@ the file is private to you (mode 0600). `"history": false` in `settings.json` sw
 Alt+H (or "query history..." in the palette) lists the runs newest first, loaded in the background. Type to
 filter, Up/Down to move, Enter opens the run in a new buffer, Tab inserts it at the cursor of the current one,
 Esc closes. The preview under the list shows the whole text.
+
+## Going to an error
+
+An error in the Messages tab (F7) reads `Msg 208, Level 16, State 1, Line 7`, and the line is the one in the editor, not
+the line within the batch: Kiln adds the line the batch starts on (after `GO` splitting) and, for a selection or F8, the
+line the selection or statement starts on. Errors raised inside a stored procedure, function or trigger carry the object's
+own line numbers and have no line to go to.
+
+With the Messages tab focused, the cursor line is drawn reversed. Enter on an error, or on any line of its text (or a
+click on it), puts the editor's cursor on the first non-blank character of that line, scrolls it into view and gives the
+editor the keys (closing the find bar, and un-maximizing the results if it filled the screen). Alt+. and Alt+, step to
+the next and previous error from the editor, wrapping round, and the Messages cursor follows; in Vim `:cn`, `:cp`
+do the same, `:cc` goes to the current error again and `:cc N` to the Nth, and `:copen` shows the Messages tab. "go to
+error" is in the palette too.
+
+The lines the run failed on are marked `✗` in the gutter (beside the `●` of parse errors) until the next edit, which
+moves lines, or the next run. A jump goes by the line number the run reported, so after editing above it the line may
+be a few off; run again to refresh. There is no timed highlight: the gutter mark stays instead.
 
 ## Exporting and copying results
 
@@ -424,6 +471,8 @@ Ex commands:
 | `:ls`, `:buffers`, `:files` | The list of buffers |
 | `:connect`, `:connect <name>` | The list of connections to point the buffer at, or go straight to an open or saved one (a part of the name will do); see [Connections per buffer](#connections-per-buffer) |
 | `:run` | Run the script, like F5 |
+| `:cn`, `:cp`, `:cc [N]`, `:copen` | Next / previous error of the last run, the current (or Nth) one, and show the Messages tab; see [Going to an error](#going-to-an-error) |
+| `:set restore`, `:set norestore` | Session restore on or off, remembered (`restoreSession` in `settings.json`, on when missing); see [Session restore](#session-restore) |
 | `:fmt`, `:format`, `:Format` | Format the script, like "format document" (no range: select and press Shift+Alt+F to format part) |
 | `:set vim`, `:set novim` | Vim keys on or off, remembered |
 | `:set clipboard=unnamedplus`, `:set clipboard=` (or `:set noclipboard`) | Yanks and deletes mirrored to the system clipboard or not, remembered (`vimClipboard` in `settings.json`, on when missing) |

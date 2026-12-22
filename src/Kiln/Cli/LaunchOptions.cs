@@ -35,6 +35,9 @@ internal sealed record LaunchOptions
     /// <summary><c>--vim</c> (true) or <c>--no-vim</c> (false) for this run; null leaves it to the saved setting.</summary>
     public bool? Vim { get; init; }
 
+    /// <summary><c>--no-restore</c>: start with the file argument (or an empty buffer) instead of the last session, for this run.</summary>
+    public bool NoRestore { get; init; }
+
     /// <summary>Whether anything names a server, so the connect screen need not offer a choice.</summary>
     public bool HasTarget => Server is not null || ConnectionString is not null || Profile is not null;
 

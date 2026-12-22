@@ -98,6 +98,12 @@ internal sealed record EditorState
     /// <summary>1-based, inclusive lines of the text that is running, shown in the gutter; null when idle.</summary>
     public (int From, int To)? RunLines { get; init; }
 
+    /// <summary>
+    /// 1-based lines the last run's errors point at, marked in the gutter until the next edit (which moves lines, so the
+    /// marks would be wrong) or the next run.
+    /// </summary>
+    public ImmutableHashSet<int> RunErrorLines { get; init; } = [];
+
     /// <summary>True when the buffer differs from what is on disk.</summary>
     public bool IsDirty => Version != SavedVersion && !AtSavedText;
 
@@ -172,6 +178,7 @@ internal sealed record EditorState
             AtSavedText = !changed && AtSavedText,
             // An edit moves lines, so a stale gutter marker would point at the wrong one.
             RunLines = changed ? null : RunLines,
+            RunErrorLines = changed ? [] : RunErrorLines,
         };
         return state.Reveal();
     }
@@ -300,6 +307,23 @@ internal sealed record EditorState
     /// <summary>The cursor moved to the start of a 1-based line.</summary>
     public EditorState GoToLine(int line) =>
         With(Text with { CursorRow = Math.Clamp(line - 1, 0, Text.Lines.Count - 1), CursorCol = 0, SelectionAnchor = null }, out _);
+
+    /// <summary>
+    /// The cursor moved to the first non-blank character of a 1-based line, which is scrolled into view. A line past
+    /// the end (the script was shortened since the run) goes to the last line.
+    /// </summary>
+    public EditorState GoToLineText(int line)
+    {
+        var row = Math.Clamp(line - 1, 0, Text.Lines.Count - 1);
+        var text = Text.Lines[row];
+        var col = 0;
+        while (col < text.Length && char.IsWhiteSpace(text[col])) col++;
+        // A blank line has no first non-blank: its start.
+        if (col == text.Length) col = 0;
+        // Vim's Normal and Visual modes have no cursor past the last character.
+        if (Vim is { Mode: VimMode.Normal or VimMode.Visual or VimMode.VisualLine }) col = Math.Min(col, Math.Max(0, text.Length - 1));
+        return With(Text with { CursorRow = row, CursorCol = col, SelectionAnchor = null }, out _);
+    }
 
     /// <summary>The buffer marked as written to disk at <paramref name="version"/>.</summary>
     public EditorState MarkSaved(string path, int version) => this with
