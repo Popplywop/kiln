@@ -10,6 +10,14 @@ internal static class TestServer
 {
     private const string Variable = "KILN_TEST_CONNECTION";
 
+    /// <summary>The connection string, or a skipped test when none is set.</summary>
+    public static string ConnectionString()
+    {
+        var connectionString = Environment.GetEnvironmentVariable(Variable);
+        Assert.SkipWhen(string.IsNullOrWhiteSpace(connectionString), $"{Variable} is not set; integration tests need a SQL Server.");
+        return connectionString!;
+    }
+
     public static async Task<SqlSession> OpenAsync()
     {
         var connectionString = Environment.GetEnvironmentVariable(Variable);

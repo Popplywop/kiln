@@ -61,18 +61,30 @@ public sealed class SqlSession : IAsyncDisposable
     public bool IsRunning => Volatile.Read(ref _running) != 0;
 
     /// <summary>Switches the current database, like <c>USE</c>.</summary>
-    /// <exception cref="InvalidOperationException">A run is in progress.</exception>
+    /// <exception cref="InvalidOperationException">A run is in progress, or the server refused the database (it does not exist, or this login cannot open it).</exception>
     public async Task ChangeDatabaseAsync(string database, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(database);
         if (!TryBeginRun()) throw new InvalidOperationException("A query is running on this session.");
+        // The connection reports errors as InfoMessage events instead of throwing (see OpenAsync), so a
+        // refused database would otherwise look like a change that did nothing.
+        string? refused = null;
+        void OnInfo(object sender, SqlInfoMessageEventArgs e)
+        {
+            foreach (SqlError error in e.Errors)
+                if (error.Class > 10) refused ??= error.Message;
+        }
+
+        Connection.InfoMessage += OnInfo;
         try
         {
             // SqlConnection.ChangeDatabase has no async form; it is a single short round trip.
             await Task.Run(() => Connection.ChangeDatabase(database), cancellationToken).ConfigureAwait(false);
+            if (refused is not null) throw new InvalidOperationException(refused);
         }
         finally
         {
+            Connection.InfoMessage -= OnInfo;
             EndRun();
         }
     }

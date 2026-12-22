@@ -16,7 +16,7 @@ internal enum Screen
     /// <summary>Choosing and opening a connection.</summary>
     Connect,
 
-    /// <summary>Editor and results.</summary>
+    /// <summary>Object explorer, editor and results.</summary>
     Main,
 }
 
@@ -129,7 +129,10 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         Finding: Find is not null && Focus == Pane.Editor,
         Replacing: Find is { Replacing: true },
         Vim: Editor.Vim?.Mode,
-        VimBusy: Editor.Vim is { } vim && (vim.Mode != ConsoleForge.Core.VimMode.Normal || vim.PendingKeys.Length > 0));
+        VimBusy: Editor.Vim is { } vim && (vim.Mode != ConsoleForge.Core.VimMode.Normal || vim.PendingKeys.Length > 0),
+        ExplorerShown: ExplorerShown,
+        Node: Explorer.Selected?.Kind,
+        ExplorerFiltering: Explorer.Filtering && Focus == Pane.Explorer);
 
     /// <summary>
     /// The first model for a launch: connecting at once when the target is known (and needs no
@@ -147,6 +150,8 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         var layout = Layout;
         return this with
         {
+            // The explorer goes when the window gets too small for it; focus must not stay on something that is not there.
+            Focus = Focus == Pane.Explorer && !ExplorerShown ? Pane.Editor : Focus,
             // Neither the editor's nor the grid's size is worked out here: each is a keyed widget whose
             // region comes back as a RegionChangedMsg (the find bar's rows included). Only the log, a
             // TextBlock, has no region to report.

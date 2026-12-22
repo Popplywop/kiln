@@ -170,7 +170,8 @@ public class KilnViewTests
     [Fact]
     public void Parse_errors_mark_the_gutter_and_the_status_bar()
     {
-        var m = Model("selec 1") with { Width = 140 };
+        // 140 columns shows the explorer by default; this is about the editor's own left edge.
+        var m = Model("selec 1") with { Width = 140, StoredSettings = new Kiln.Settings.KilnSettings { Explorer = new() { Visible = false } } };
         m = (KilnModel)m.Update(new DiagnosticsMsg(m.Editor.Version, [new Kiln.Data.Scripting.ScriptError(1, 1, 0, "Incorrect syntax near 'selec'.")])).Model;
         var screen = Draw(m);
         Assert.StartsWith("│●1 selec 1", screen[1]);

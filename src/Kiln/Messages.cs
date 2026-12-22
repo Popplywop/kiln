@@ -11,8 +11,8 @@ namespace Kiln;
 /// <summary>What the connect command learned about a new session, read where I/O is allowed.</summary>
 internal sealed record SessionInfo(string Server, string Database, int Spid);
 
-/// <summary>A connection attempt succeeded.</summary>
-internal sealed record ConnectedMsg(int Attempt, SqlSession Session, SessionInfo Info) : IMsg;
+/// <summary>A connection attempt succeeded; <paramref name="Catalog"/> reads the server's catalog for the explorer, on connections of its own.</summary>
+internal sealed record ConnectedMsg(int Attempt, SqlSession Session, SessionInfo Info, Data.Catalog.CatalogClient? Catalog = null) : IMsg;
 
 /// <summary>A connection attempt failed; <paramref name="Error"/> is the server's or driver's message.</summary>
 internal sealed record ConnectFailedMsg(int Attempt, string Error) : IMsg;
@@ -151,6 +151,9 @@ internal sealed record SettingsSaveFailedMsg(string Error) : IMsg;
 /// <summary>Move focus between the editor and the results.</summary>
 internal sealed record SwitchFocusMsg : IMsg;
 
+/// <summary>Focus <paramref name="Pane"/>, restoring the split if it was hidden by maximizing.</summary>
+internal sealed record FocusPaneMsg(Keys.Pane Pane) : IMsg;
+
 /// <summary>Maximize the focused pane, or restore the split.</summary>
 internal sealed record ToggleMaximizeMsg : IMsg;
 
@@ -189,3 +192,47 @@ internal sealed record RedoMsg : IMsg;
 
 /// <summary>Jump the editor cursor to the error on <paramref name="Line"/> (1-based).</summary>
 internal sealed record GoToLineMsg(int Line) : IMsg;
+
+// ── Object explorer ──────────────────────────────────────────────────────────
+
+/// <summary>Show or hide the object explorer.</summary>
+internal sealed record ToggleExplorerMsg : IMsg;
+
+/// <summary>Make the explorer <paramref name="Columns"/> columns wider (narrower when negative).</summary>
+internal sealed record ResizeExplorerMsg(int Columns) : IMsg;
+
+/// <summary>Put <c>SELECT TOP 1000 *</c> for the selected table or view in the editor, and run it when <paramref name="Run"/>.</summary>
+internal sealed record ExplorerSelectMsg(bool Run) : IMsg;
+
+/// <summary>Put a <c>CREATE</c> script for the selected object in the editor.</summary>
+internal sealed record ExplorerScriptMsg : IMsg;
+
+/// <summary>Put the selected node's quoted name at the editor's cursor.</summary>
+internal sealed record ExplorerInsertNameMsg : IMsg;
+
+/// <summary>Make the selected node's database the editor session's current one.</summary>
+internal sealed record ExplorerUseMsg : IMsg;
+
+/// <summary>Read the selected node's part of the tree from the server again.</summary>
+internal sealed record ExplorerRefreshMsg : IMsg;
+
+/// <summary>Start typing a filter for the tree.</summary>
+internal sealed record ExplorerFilterMsg : IMsg;
+
+/// <summary>The children of node <paramref name="NodeId"/> were read.</summary>
+internal sealed record ExplorerLoadedMsg(string NodeId, IReadOnlyList<Explorer.ExplorerNodeInfo> Children) : IMsg;
+
+/// <summary>Reading the children of node <paramref name="NodeId"/> failed; <paramref name="Error"/> is the server's or driver's message.</summary>
+internal sealed record ExplorerLoadFailedMsg(string NodeId, string Error) : IMsg;
+
+/// <summary>The definition asked for by <see cref="ExplorerScriptMsg"/> was read.</summary>
+internal sealed record ScriptReadyMsg(Explorer.ExplorerNodeInfo Node, string Definition) : IMsg;
+
+/// <summary>The definition could not be read.</summary>
+internal sealed record ScriptFailedMsg(string Error) : IMsg;
+
+/// <summary>The session's database is now <paramref name="Database"/>.</summary>
+internal sealed record DatabaseChangedMsg(string Database) : IMsg;
+
+/// <summary>Switching database failed.</summary>
+internal sealed record UseFailedMsg(string Error) : IMsg;
