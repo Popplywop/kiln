@@ -37,6 +37,10 @@ internal sealed partial record KilnModel
                 return OnDatabasesListed(listed);
             case UseDatabaseMsg use:
                 return UseDatabase(use.Database);
+            case ConnectionsMsg:
+                return OpenConnections();
+            case NewConnectionMsg:
+                return NewConnection();
             case ExportMsg:
                 return OpenExport();
             case ExportChosenMsg chosen:
@@ -59,6 +63,8 @@ internal sealed partial record KilnModel
                 return UpdateHistory(h, msg);
             case PickerOverlay p:
                 return UpdatePicker(p, msg);
+            case ConnectPasswordOverlay pw:
+                return UpdateConnectPassword(pw, msg);
             case ExportPathOverlay e:
                 return UpdateExportPath(e, msg);
         }

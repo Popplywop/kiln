@@ -33,8 +33,20 @@ internal sealed partial record KilnModel
     /// <summary>The buffer that was active before this one, for <c>:b#</c>.</summary>
     public int? AlternateId { get; init; }
 
-    /// <summary>Opens the sessions of buffers after the first; null before connecting.</summary>
+    /// <summary>
+    /// Opens sessions to the active buffer's server, with its credential; null before connecting. Each buffer has
+    /// its own, since a buffer can be pointed at another server (see <see cref="ChangeConnection"/>).
+    /// </summary>
     public Connection.SessionOpener? Opener { get; init; }
+
+    /// <summary>A change of the active buffer's connection in flight, or null.</summary>
+    public ConnectionSwitch? Switching { get; init; }
+
+    /// <summary>
+    /// A change of a buffer's connection that is being opened: <paramref name="Token"/> tells its reply from one
+    /// the user has since abandoned, <paramref name="Name"/> is what the status bar says it is connecting to.
+    /// </summary>
+    internal sealed record ConnectionSwitch(int Token, string Name);
 
     /// <summary>A run of the active buffer waiting for its session to open.</summary>
     public RunRequest? PendingRun { get; init; }
@@ -54,6 +66,9 @@ internal sealed partial record KilnModel
         Info = Info,
         Find = Find,
         PendingRun = PendingRun,
+        Opener = Opener,
+        Catalog = Catalog,
+        Switching = Switching,
     };
 
     /// <summary>Every buffer, the active one as it is now.</summary>
@@ -73,6 +88,9 @@ internal sealed partial record KilnModel
         Info = b.Info,
         Find = b.Find,
         PendingRun = b.PendingRun,
+        Opener = b.Opener,
+        Catalog = b.Catalog,
+        Switching = b.Switching,
     };
 
     private KilnModel Entered(int index)
@@ -112,8 +130,18 @@ internal sealed partial record KilnModel
     }
 
     /// <summary>The buffers as the tab strip and the picker list them.</summary>
-    internal IReadOnlyList<BufferTab> Tabs =>
-        [.. AllBuffers.Select((b, i) => new BufferTab(i + 1, b.Editor.DisplayName, b.Editor.IsDirty, b.IsBusy, i == ActiveIndex, b.Info?.Database))];
+    internal IReadOnlyList<BufferTab> Tabs
+    {
+        get
+        {
+            var all = AllBuffers;
+            string? KeyOf(ScriptBuffer b) => b.Opener?.Key ?? b.Info?.Server;
+            var front = KeyOf(all[ActiveIndex]);
+            // Only a buffer somewhere else than the one in front is marked, and only when there is a choice of servers at all.
+            return [.. all.Select((b, i) => new BufferTab(i + 1, b.Editor.DisplayName, b.Editor.IsDirty, b.IsBusy, i == ActiveIndex, b.Info?.Database,
+                i != ActiveIndex && KeyOf(b) is { } key && key != front ? b.Opener?.Server ?? b.Info?.Server : null))];
+        }
+    }
 
     // ── Switching ────────────────────────────────────────────────────────────
 
@@ -165,6 +193,11 @@ internal sealed partial record KilnModel
                 if (index < 0) return (this, Commands.Discard(m.Session));
                 break;
             case BufferConnectFailedMsg m: index = IndexOfBuffer(m.BufferId); break;
+            case BufferSwitchedMsg m:
+                index = IndexOfBuffer(m.BufferId);
+                if (index < 0) return (this, Commands.Discard(m.Session));
+                break;
+            case BufferSwitchFailedMsg m: index = IndexOfBuffer(m.BufferId); break;
             default: return null;
         }
         if (index == ActiveIndex) return null;
@@ -236,6 +269,9 @@ internal sealed partial record KilnModel
             Results = new ResultsState().WithGridViewport(Results.Viewport, Results.ViewportWidth).WithLogRows(Layout.LogRows),
             // Opens in the database this buffer is in; SPID 0 marks that it has no session yet.
             Info = Info is null ? null : Info with { Database = Session?.Database ?? Info.Database, Spid = 0 },
+            // Joins the server this buffer is on, with the same credential: no second password prompt.
+            Opener = Opener,
+            Catalog = Catalog,
         };
     }
 
@@ -315,4 +351,5 @@ internal sealed partial record KilnModel
 /// <param name="Running">A query is running, or about to be.</param>
 /// <param name="Active">The buffer in front.</param>
 /// <param name="Database">The database its session is in.</param>
-internal sealed record BufferTab(int Number, string Name, bool Dirty, bool Running, bool Active, string? Database = null);
+/// <param name="OtherServer">The server it is on, when that is not the server of the buffer in front; null otherwise.</param>
+internal sealed record BufferTab(int Number, string Name, bool Dirty, bool Running, bool Active, string? Database = null, string? OtherServer = null);

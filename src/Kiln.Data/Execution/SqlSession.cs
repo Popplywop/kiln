@@ -12,8 +12,10 @@ namespace Kiln.Data.Execution;
 public sealed class SqlSession : IAsyncDisposable
 {
     private int _running;
+    private int _disposed;
 
-    private SqlSession(SqlConnection connection, string connectionString)
+    // Internal so a test can stand in a session that was never opened; real ones come from OpenAsync.
+    internal SqlSession(SqlConnection connection, string connectionString)
     {
         Connection = connection;
         ConnectionString = connectionString;
@@ -100,6 +102,13 @@ public sealed class SqlSession : IAsyncDisposable
 
     internal void EndRun() => Volatile.Write(ref _running, 0);
 
+    /// <summary>Whether <see cref="DisposeAsync"/> has been called, which a test reads to see that a session nobody wants was closed.</summary>
+    internal bool IsDisposed => Volatile.Read(ref _disposed) != 0;
+
     /// <summary>Closes the connection. A running query is not waited for: cancel it first.</summary>
-    public ValueTask DisposeAsync() => Connection.DisposeAsync();
+    public ValueTask DisposeAsync()
+    {
+        Volatile.Write(ref _disposed, 1);
+        return Connection.DisposeAsync();
+    }
 }

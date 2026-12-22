@@ -1,20 +1,53 @@
 using Kiln.Data.Execution;
 
+using Microsoft.Data.SqlClient;
+
 namespace Kiln.Connection;
 
 /// <summary>
-/// Opens further sessions to the server Kiln connected to, one per buffer. It holds the connection
-/// string (which may carry a password) so that nothing else in the model has to, and never prints it.
+/// Opens sessions to one server, one per buffer. It holds the connection string (which may carry a
+/// password, in memory only) so that nothing else in the model has to, and never prints it. A buffer has
+/// the opener of the connection it was last pointed at; a buffer made from it takes the same one, so a
+/// SQL login's password is asked for once and not again.
 /// </summary>
 internal sealed class SessionOpener
 {
     private readonly string _connectionString;
 
-    /// <summary>An opener for <paramref name="connectionString"/>.</summary>
-    public SessionOpener(string connectionString)
+    /// <summary>An opener for <paramref name="connectionString"/>; <paramref name="name"/> is what the UI calls it (the server when null).</summary>
+    public SessionOpener(string connectionString, string? name = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         _connectionString = connectionString;
+        Server = new SqlConnectionStringBuilder(connectionString).DataSource;
+        Key = KeyOf(connectionString);
+        Name = string.IsNullOrWhiteSpace(name) ? Server : name;
+    }
+
+    /// <summary>The server as the connection string names it.</summary>
+    public string Server { get; }
+
+    /// <summary>What the UI calls this connection: the saved connection's name, or the server.</summary>
+    public string Name { get; }
+
+    /// <summary>Which server and sign-in this is; see <see cref="KeyOf"/>.</summary>
+    public string Key { get; }
+
+    /// <summary>Where this opener goes, as a target that can connect again; its string is never printed.</summary>
+    public ConnectionTarget Target => new(Name, _connectionString);
+
+    /// <summary>
+    /// What makes two connections the same server for the explorer, which shows one root for each: the
+    /// server's name as given (so <c>localhost</c> and <c>127.0.0.1</c> are two, as they are in SSMS) and who
+    /// signs in. Not the database, which a buffer changes at will, nor the password.
+    /// </summary>
+    public static string KeyOf(string connectionString)
+    {
+        var b = new SqlConnectionStringBuilder(connectionString);
+        var who = b.IntegratedSecurity ? "integrated"
+            : b.Authentication != SqlAuthenticationMethod.NotSpecified ? b.Authentication + ":" + b.UserID
+            : "sql:" + b.UserID;
+        return b.DataSource.Trim().ToLowerInvariant() + "\n" + who.ToLowerInvariant();
     }
 
     /// <summary>

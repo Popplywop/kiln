@@ -98,6 +98,7 @@ internal static class StatusBar
 
     private static string State(KilnModel m)
     {
+        if (m.Switching is { } switching) return $"connecting to {switching.Name}… (esc cancels)";
         if (m.Run is { } run)
             return (run.Cancelling ? "cancelling " : "▶ running ") + Elapsed(run.Elapsed);
         return m.Last switch

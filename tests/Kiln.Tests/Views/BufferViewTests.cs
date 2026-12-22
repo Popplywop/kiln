@@ -116,14 +116,14 @@ public class BufferViewTests
     }
 
     [Fact]
-    public void Several_buffers_put_a_strip_of_tabs_in_the_editor_box_with_the_database_at_the_right()
+    public void Several_buffers_put_a_strip_of_tabs_in_the_editor_box_with_the_server_and_database_at_the_right()
     {
         var m = Window(3) with { Info = new SessionInfo("srv", "Sales", 55) };
         var top = Draw(m)[0];
         Assert.Contains(" 1 a.sql ", top);
         Assert.Contains(" 2 [No Name] ", top);
         Assert.Contains(" 3 [No Name] ", top);
-        Assert.EndsWith("─ Sales ─╮", top.TrimEnd());
+        Assert.EndsWith("─ srv · Sales ─╮", top.TrimEnd());
     }
 
     [Fact]

@@ -56,16 +56,69 @@ internal sealed partial record KilnModel
     /// </summary>
     internal (KilnModel Model, ICmd? Cmd) StartedExplorer()
     {
-        if (!ExplorerShown || Explorer.Started || Catalog is not { } catalog || Info is not { } info) return (this, null);
-        var (state, loads) = ExplorerState.Start(info.Server, Session?.Database ?? info.Database);
-        return (this with { Explorer = state }, LoadCmds(catalog, loads));
+        if (!ExplorerShown || Explorer.Started || Catalog is null || Info is not { } info) return (this, null);
+        var (state, loads) = ExplorerState.Start(ServersInUse(), ServerKey, Session?.Database ?? info.Database);
+        return (this with { Explorer = state }, LoadCmds(loads));
     }
 
-    private static ICmd? LoadCmds(Data.Catalog.CatalogClient catalog, IReadOnlyList<ExplorerNodeInfo> loads) =>
-        loads.Count == 0 ? null : Cmd.Batch([.. loads.Select(node => Commands.LoadExplorer(catalog, node))]);
+    // ── One root for each server the buffers are on ──────────────────────────
+
+    /// <summary>
+    /// The servers some buffer is on, in the order they were first used: their key and the name the explorer
+    /// shows. Two sign-ins to one host are told apart by the user (<c>host (sa)</c>).
+    /// </summary>
+    internal IReadOnlyList<(string Key, string Label)> ServersInUse()
+    {
+        var found = new List<(string Key, string Host, string User)>();
+        foreach (var b in AllBuffers)
+        {
+            var key = b.Opener?.Key ?? b.Info?.Server;
+            if (key is null || found.Any(f => f.Key == key)) continue;
+            found.Add((key, b.Opener?.Server ?? b.Info!.Server, b.Opener is { } o ? User(o) : ""));
+        }
+        return [.. found.Select(f => (f.Key, found.Count(g => string.Equals(g.Host, f.Host, StringComparison.OrdinalIgnoreCase)) > 1 ? $"{f.Host} ({f.User})" : f.Host))];
+    }
+
+    private static string User(Connection.SessionOpener opener) => opener.Target.UserName is { Length: > 0 } user ? user : "integrated";
+
+    /// <summary>The catalog client of a buffer on <paramref name="serverKey"/>, or null when none is.</summary>
+    internal Data.Catalog.CatalogClient? CatalogFor(string? serverKey) =>
+        serverKey is null ? Catalog : AllBuffers.FirstOrDefault(b => (b.Opener?.Key ?? b.Info?.Server) == serverKey && b.Catalog is not null)?.Catalog;
+
+    /// <summary>The buffer that holds the connection to <paramref name="serverKey"/>, the active one first.</summary>
+    internal Buffers.ScriptBuffer? BufferOn(string? serverKey) =>
+        serverKey is null ? null : AllBuffers.OrderByDescending(b => b.Id == ActiveId).FirstOrDefault(b => (b.Opener?.Key ?? b.Info?.Server) == serverKey);
+
+    private ICmd? LoadCmds(IReadOnlyList<ExplorerNodeInfo> loads)
+    {
+        var cmds = loads.Select(node => CatalogFor(node.ServerKey) is { } catalog ? Commands.LoadExplorer(catalog, node) : null).Where(c => c is not null).ToList();
+        return cmds.Count == 0 ? null : Cmd.Batch([.. cmds!]);
+    }
 
     private Step Stepped(ExplorerStep step) =>
-        (this with { Explorer = step.State }, Catalog is { } catalog ? LoadCmds(catalog, step.Loads) : null);
+        (this with { Explorer = step.State }, LoadCmds(step.Loads));
+
+    // After every message: the explorer has a root for each server the buffers are on and marks the active
+    // buffer's. Opening, closing or repointing a buffer changes that, and none of them has to say so.
+    private Step WithExplorerRoots(Step step)
+    {
+        var (m, cmd) = step;
+        var model = (KilnModel)m;
+        if (!model.Explorer.Started || model.Screen != Screen.Main) return step;
+
+        var servers = model.ServersInUse();
+        var next = model;
+        ICmd? loads = null;
+        if (!model.Explorer.Servers.SequenceEqual(servers))
+        {
+            var reconciled = model.Explorer.Reconciled(servers);
+            next = model with { Explorer = reconciled.State };
+            loads = next.LoadCmds(reconciled.Loads);
+        }
+        if (next.ServerKey is { } key && (next.Explorer.CurrentServer != key || !string.Equals(next.Explorer.Current, next.Info?.Database, StringComparison.OrdinalIgnoreCase)))
+            next = next with { Explorer = next.Explorer.WithCurrent(key, next.Info?.Database) };
+        return ReferenceEquals(next, model) ? step : (next, Cmd.Batch(cmd, loads));
+    }
 
     private Step CycleFocus()
     {
@@ -93,17 +146,21 @@ internal sealed partial record KilnModel
 
     // ── Actions on the selected node ─────────────────────────────────────────
 
+    // A node of another server than the active buffer's: what it asks for happens in a buffer on its own
+    // server (a new one), since the active buffer's session cannot see its objects.
+    private bool OnThisServer(ExplorerNodeInfo node) => node.ServerKey is null || node.ServerKey == ServerKey;
+
     private Step ExplorerSelect(bool run)
     {
-        if (Explorer.Selected is not { } node || ExplorerText.SelectTop(node, Info?.Database) is not { } sql)
+        if (Explorer.Selected is not { } node || ExplorerText.SelectTop(node, OnThisServer(node) ? Info?.Database : node.Database) is not { } sql)
             return Say("Select a table or view in the explorer first.");
-        return PutInEditor(sql, run);
+        return OnThisServer(node) ? PutInEditor(sql, run) : NewQueryOn(node, sql, run, "New query on " + ServerLabel(node));
     }
 
     private Step ExplorerScript()
     {
         if (Explorer.Selected is not { IsObject: true } node) return Say("Select a table, view, procedure or function in the explorer first.");
-        if (Catalog is not { } catalog) return Say("Not connected.", error: true);
+        if (CatalogFor(node.ServerKey) is not { } catalog) return Say("Not connected.", error: true);
         return (Say($"Reading {node.Label}…"), Commands.ReadDefinition(catalog, node));
     }
 
@@ -111,6 +168,7 @@ internal sealed partial record KilnModel
     {
         if (Explorer.Selected is not { } node || ExplorerText.Name(node, Info?.Database) is not { } name)
             return Say("Select a database, object, column or parameter in the explorer first.");
+        if (!OnThisServer(node)) return Say($"That is on {ServerLabel(node)}, not this buffer's server (n opens a query there).", error: true);
         var (model, cmd) = EditedWith(Editor.Insert(name, out var changed), changed);
         return (model with { Focus = Pane.Editor, Maximized = model.Maximized == Pane.Results ? null : model.Maximized }, cmd);
     }
@@ -118,12 +176,43 @@ internal sealed partial record KilnModel
     private Step ExplorerUse()
     {
         if (Explorer.Selected?.Database is not { } database) return Say("Select a database, or something inside one, first.");
+        if (!OnThisServer(Explorer.Selected)) return Say($"That is on {ServerLabel(Explorer.Selected)}, not this buffer's server (n opens a query there).", error: true);
         if (Run is not null) return Say("A query is running; cancel it or wait before changing database.", error: true);
         // A buffer that has not connected yet opens in the database it is set to.
         if (Session is null && Opener is not null && Info is { } pending)
             return (this with { Info = pending with { Database = database }, Explorer = Explorer.WithCurrent(database) }).Say($"Using {database}");
         if (Session is not { } session) return Say("Not connected.", error: true);
         return (Say($"Using {database}…"), Commands.UseDatabase(session, database, ActiveId));
+    }
+
+    /// <summary>A new, empty buffer connected to the selected node's server and database (the server's default for a server or the Databases folder).</summary>
+    private Step ExplorerNewQuery() =>
+        Explorer.Selected is { } node ? NewQueryOn(node, "", false, "New query on " + ServerLabel(node)) : Say("Select something in the explorer first.");
+
+    private string ServerLabel(ExplorerNodeInfo node) =>
+        Explorer.Servers.FirstOrDefault(s => s.Key == node.ServerKey).Label ?? "another server";
+
+    /// <summary>
+    /// A new buffer, with <paramref name="text"/>, on <paramref name="node"/>'s server and database. It connects when it first
+    /// runs, with the credential some buffer on that server already holds; with <paramref name="run"/> that is at once.
+    /// </summary>
+    private Step NewQueryOn(ExplorerNodeInfo node, string text, bool run, string notice)
+    {
+        if (BufferOn(node.ServerKey) is not { Opener: { } opener } source) return Say("Not connected to that server.", error: true);
+        var (created, cmd) = NewBuffer(text: text, notice: notice);
+        var database = node.Database ?? source.Info?.Database ?? "master";
+        var model = (KilnModel)created with
+        {
+            Opener = opener,
+            Catalog = source.Catalog,
+            Session = null,
+            Info = new SessionInfo(source.Info?.Server ?? opener.Server, database, 0),
+        };
+        if (!run) return (model, cmd);
+
+        var last = model.Editor.Text.Lines.Count;
+        var (running, runCmd) = model.StartRun(text, last - text.Count(c => c == '\n'), last);
+        return (running, Cmd.Batch(cmd, runCmd));
     }
 
     private Step ExplorerRefresh()
@@ -167,6 +256,10 @@ internal sealed partial record KilnModel
 
     private Step OnScriptReady(ScriptReadyMsg ready)
     {
+        // A definition from another server opens a buffer there, in the object's own database (no USE needed).
+        if (!OnThisServer(ready.Node))
+            return NewQueryOn(ready.Node, ExplorerText.CreateScript(ready.Node, ready.Definition, ready.Node.Database), false, $"Scripted {ready.Node.Label}");
+
         var script = ExplorerText.CreateScript(ready.Node, ready.Definition, Info?.Database);
         // A definition is something to read and change, not something to append to the query being written,
         // so it gets a buffer of its own; an untouched empty one is the exception, it is already that.

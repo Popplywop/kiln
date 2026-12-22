@@ -36,11 +36,13 @@ internal enum Pane
 /// <param name="MissingIndex">The statement the Plan tab's cursor is in has a missing index suggestion.</param>
 /// <param name="ActualPlan">Runs include their actual plan.</param>
 /// <param name="Completing">The completion list is open, so Up, Down, Enter, Tab and Esc are its.</param>
+/// <param name="ExplorerAvailable">The window has room for the object explorer, shown or not, so the help bar can say how to toggle it.</param>
 internal readonly record struct KeyContext(
     Pane Focus, bool Running, bool HasSelection, bool HasRows, bool CanUndo = false, bool CanRedo = false,
     bool Finding = false, bool Replacing = false, VimMode? Vim = null, bool VimBusy = false,
     bool ExplorerShown = false, Explorer.ExplorerKind? Node = null, bool ExplorerFiltering = false,
-    bool HasPlan = false, bool OnPlan = false, bool MissingIndex = false, bool ActualPlan = false, bool Completing = false)
+    bool HasPlan = false, bool OnPlan = false, bool MissingIndex = false, bool ActualPlan = false, bool Completing = false,
+    bool ExplorerAvailable = false)
 {
     /// <summary>The editor has the keyboard and Vim reads its keys.</summary>
     public bool VimEditing => Vim is not null && Focus == Pane.Editor && !Finding;
@@ -255,6 +257,7 @@ internal static partial class KilnKeys
     private static readonly KeyBinding ExplorerSelect = new("s", "explorer: SELECT TOP 1000", KeyPattern.OfChar('s'));
     private static readonly KeyBinding ExplorerSelectRun = new("S", "explorer: SELECT TOP 1000 and run", KeyPattern.OfChar('S'));
     private static readonly KeyBinding ExplorerScript = new("c", "explorer: script CREATE", KeyPattern.OfChar('c'));
+    private static readonly KeyBinding ExplorerNewQuery = new("n", "explorer: new query here", KeyPattern.OfChar('n'));
     private static readonly KeyBinding ExplorerInsert = new("i", "explorer: insert name", KeyPattern.OfChar('i'));
     private static readonly KeyBinding ExplorerUse = new("u", "explorer: USE database", KeyPattern.OfChar('u'));
     private static readonly KeyBinding ExplorerRefresh = new("r", "explorer: refresh", KeyPattern.OfChar('r'));
@@ -350,6 +353,7 @@ internal static partial class KilnKeys
             .On(InExplorer(ExplorerSelect, c, c.Node is ExplorerKind.Table or ExplorerKind.View), () => new ExplorerSelectMsg(false))
             .On(InExplorer(ExplorerSelectRun, c, c.Node is ExplorerKind.Table or ExplorerKind.View), () => new ExplorerSelectMsg(true))
             .On(InExplorer(ExplorerScript, c, c.Node is ExplorerKind.Table or ExplorerKind.View or ExplorerKind.Procedure or ExplorerKind.Function), () => new ExplorerScriptMsg())
+            .On(InExplorer(ExplorerNewQuery, c, c.Node is not null), () => new ExplorerNewQueryMsg())
             .On(InExplorer(ExplorerInsert, c, CanName(c.Node)), () => new ExplorerInsertNameMsg())
             .On(InExplorer(ExplorerUse, c, CanUse(c.Node)), () => new ExplorerUseMsg())
             .On(InExplorer(ExplorerRefresh, c, c.Node is not null), () => new ExplorerRefreshMsg())
@@ -434,6 +438,7 @@ internal static partial class KilnKeys
                 Save,
                 Undo with { Enabled = c.Focus == Pane.Editor && c.CanUndo, HelpDescription = "undo" },
                 SwitchFocus with { HelpDescription = "pane" },
+                ExplorerToggleHelp(c),
                 MissingIndexScript with { Enabled = results && c.OnPlan && c.MissingIndex, HelpDescription = "index script" },
                 results ? ToggleTab with { HelpDescription = c.OnPlan ? "tab" : "messages" } : Maximize with { HelpDescription = "maximize" },
                 results ? PreviousSet(c.Focus) with { HelpKey = "[ ]", HelpDescription = "set" } : Palette,
@@ -442,6 +447,11 @@ internal static partial class KilnKeys
             }.Where(b => b.Enabled).Distinct(),
         ];
     }
+
+    // The explorer's key is in the palette, but a user who never opened the palette would not know the pane is there to
+    // be shown: so the help bar says it wherever the window has room for the pane. F2, since Ctrl+B is Vim's page-up.
+    private static KeyBinding ExplorerToggleHelp(KeyContext c) =>
+        ToggleExplorer with { Enabled = c.ExplorerAvailable, HelpKey = "F2", HelpDescription = c.ExplorerShown ? "hide explorer" : "explorer" };
 
     private static IReadOnlyList<KeyBinding> ExplorerHelp(KeyContext c)
     {
@@ -455,6 +465,7 @@ internal static partial class KilnKeys
                 InExplorer(ExplorerSelect, c, table) with { HelpDescription = "select" },
                 InExplorer(ExplorerSelectRun, c, table) with { HelpDescription = "select + run" },
                 InExplorer(ExplorerScript, c, scriptable) with { HelpDescription = "script" },
+                InExplorer(ExplorerNewQuery, c, c.Node is not null) with { HelpDescription = "new query" },
                 InExplorer(ExplorerInsert, c, CanName(c.Node)) with { HelpDescription = "insert name" },
                 InExplorer(ExplorerUse, c, CanUse(c.Node)) with { HelpDescription = "use" },
                 InExplorer(ExplorerRefresh, c, c.Node is not null) with { HelpDescription = "refresh" },
@@ -490,7 +501,9 @@ internal static partial class KilnKeys
         [
             .. new[] { cancel }.Where(b => b.Enabled),
             .. mode,
-            Run with { HelpDescription = "run" }, Save, SwitchFocus with { HelpDescription = "pane" }, Palette, Quit,
+            Run with { HelpDescription = "run" }, Save, SwitchFocus with { HelpDescription = "pane" },
+            .. new[] { ExplorerToggleHelp(c) }.Where(b => b.Enabled),
+            Palette, Quit,
         ];
     }
 }

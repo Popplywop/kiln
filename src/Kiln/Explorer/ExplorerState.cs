@@ -3,6 +3,8 @@ using System.Globalization;
 
 using ConsoleForge.Core;
 
+using Kiln.Views;
+
 namespace Kiln.Explorer;
 
 /// <summary>What an explorer operation produced: the next state, and the nodes whose children the app must now fetch.</summary>
@@ -42,8 +44,11 @@ internal sealed record ExplorerState
     /// <summary>What each node id is.</summary>
     public ImmutableDictionary<string, ExplorerNodeInfo> Infos { get; init; } = ImmutableDictionary<string, ExplorerNodeInfo>.Empty;
 
-    /// <summary>The database the editor is using, drawn in the accent colour.</summary>
+    /// <summary>The database the editor is using, drawn in the accent colour (on <see cref="CurrentServer"/>).</summary>
     public string? Current { get; init; }
+
+    /// <summary>The server the editor's buffer is on, marked when more than one server is shown.</summary>
+    public string? CurrentServer { get; init; }
 
     /// <summary>Whether the tree has been built and has nodes to draw.</summary>
     public bool HasTree => Roots.Count > 0;
@@ -69,20 +74,88 @@ internal sealed record ExplorerState
     /// The tree for <paramref name="server"/>, with the server and its Databases folder open and the
     /// databases requested.
     /// </summary>
-    public static ExplorerStep Start(string server, string? current)
+    public static ExplorerStep Start(string server, string? current) => Start([(server, server)], server, current);
+
+    /// <summary>The tree for <paramref name="servers"/> (key and label each), the editor's buffer being on <paramref name="currentServer"/>.</summary>
+    public static ExplorerStep Start(IReadOnlyList<(string Key, string Label)> servers, string? currentServer, string? current) =>
+        new ExplorerState { Started = true, Current = current, CurrentServer = currentServer }.Reconciled(servers);
+
+    // ── Servers ──────────────────────────────────────────────────────────────
+
+    /// <summary>The servers that have a root, in the order they were added: key and label.</summary>
+    public IReadOnlyList<(string Key, string Label)> Servers =>
+        [.. Roots.Select(r => Infos.GetValueOrDefault(r.Id)).Where(i => i is { Kind: ExplorerKind.Server }).Select(i => (i!.ServerKey!, i.Label))];
+
+    /// <summary>
+    /// Makes the roots exactly <paramref name="servers"/>: a server nobody uses any more loses its root (and
+    /// whatever of it was loaded), a new one gets a root with its Databases folder open and requested, and a
+    /// root keeps its place, expansion and what was loaded under it otherwise. The one in use is marked once
+    /// there is more than one to tell apart.
+    /// </summary>
+    public ExplorerStep Reconciled(IReadOnlyList<(string Key, string Label)> servers)
     {
-        var builder = ImmutableDictionary.CreateBuilder<string, ExplorerNodeInfo>();
-        var root = ExplorerNodeInfo.ForServer(server).ToNode(builder, current);
-        var state = new ExplorerState
+        var state = this;
+        foreach (var root in Roots.ToList())
+            if (Infos.GetValueOrDefault(root.Id) is { Kind: ExplorerKind.Server } info && servers.All(s => s.Key != info.ServerKey))
+                state = state.Without(root.Id);
+
+        var loads = new List<ExplorerNodeInfo>();
+        foreach (var (key, label) in servers)
         {
-            Started = true,
-            Roots = [root],
-            Shown = [root],
-            Infos = builder.ToImmutable(),
-            Current = current,
-            Nav = new TreeState([root.Id], root.Id),
+            var existing = state.Roots.Select(r => state.Infos.GetValueOrDefault(r.Id)).FirstOrDefault(i => i is { Kind: ExplorerKind.Server } && i.ServerKey == key);
+            if (existing is null)
+            {
+                var step = state.WithServer(key, label);
+                state = step.State;
+                loads.AddRange(step.Loads);
+            }
+            else if (existing.Label != label)
+            {
+                var renamed = existing with { Label = label };
+                state = Reshown(state with { Infos = state.Infos.SetItem(existing.Id, renamed) }, TreeNode.Replace(state.Roots, existing.Id, n => n with { Label = label }));
+            }
+        }
+        return new ExplorerStep(state.Marked(), loads);
+    }
+
+    private ExplorerStep WithServer(string key, string label)
+    {
+        var builder = Infos.ToBuilder();
+        var root = ExplorerNodeInfo.ForServer(label, key).ToNode(builder, Current, CurrentServer);
+        var first = Roots.Count == 0;
+        var next = Reshown(this with { Infos = builder.ToImmutable() }, [.. Roots, root]);
+        // The first root is where the cursor starts; a later one opens without taking it.
+        next = next with { Nav = first ? new TreeState([root.Id], root.Id).WithViewport(Nav.ViewportHeight, next.Shown) : next.Nav.WithExpanded([root.Id]) };
+        return next.Open(root.Children![0].Id);
+    }
+
+    private ExplorerState Without(string rootId)
+    {
+        var infos = Infos.RemoveRange(Infos.Keys.Where(id => id == rootId || id.StartsWith(rootId + '\u001f', StringComparison.Ordinal)));
+        var nav = Nav with
+        {
+            Expanded = Nav.Expanded.Intersect(infos.Keys),
+            Loading = Nav.Loading.Intersect(infos.Keys),
         };
-        return state.Open(root.Children![0].Id);
+        return Reshown(this with { Infos = infos, Nav = nav }, [.. Roots.Where(r => r.Id != rootId)]);
+    }
+
+    // With several servers the one the editor is on is in the accent colour and says so; with one there is nothing to tell apart.
+    private ExplorerState Marked()
+    {
+        if (!Started) return this;
+        var roots = Roots;
+        var many = Servers.Count > 1;
+        foreach (var root in Roots)
+        {
+            if (Infos.GetValueOrDefault(root.Id) is not { Kind: ExplorerKind.Server } info) continue;
+            var active = many && info.ServerKey == CurrentServer;
+            var detail = active ? "active" : null;
+            ConsoleForge.Styling.Style? style = active ? Theming.Accent : null;
+            if (root.Detail != detail || !Equals(root.Style, style))
+                roots = TreeNode.Replace(roots, root.Id, n => n with { Detail = detail, Style = style });
+        }
+        return ReferenceEquals(roots, Roots) ? this : Reshown(this, roots);
     }
 
     // ── Keys and the tree ────────────────────────────────────────────────────
@@ -119,7 +192,7 @@ internal sealed record ExplorerState
         if (!Nav.IsLoading(id) || Info(id) is null) return ExplorerStep.Of(this);
 
         var infos = Infos.ToBuilder();
-        var nodes = children.Select(c => c.ToNode(infos, Current)).ToList();
+        var nodes = children.Select(c => c.ToNode(infos, Current, CurrentServer)).ToList();
         var roots = TreeNode.Replace(Roots, id, n => n with
         {
             Children = nodes,
@@ -145,7 +218,7 @@ internal sealed record ExplorerState
         if (Info(target) is not { } targetInfo) return ExplorerStep.Of(this);
 
         var infos = Infos.ToBuilder();
-        var fresh = targetInfo.ToNode(infos, Current);
+        var fresh = targetInfo.ToNode(infos, Current, CurrentServer);
         var roots = TreeNode.Replace(Roots, target, _ => fresh);
         // Answers still on their way for the old subtree are not waited for any more.
         var loading = Nav.Loading;
@@ -206,17 +279,21 @@ internal sealed record ExplorerState
     // ── The database in use ──────────────────────────────────────────────────
 
     /// <summary>The editor's database changed: the database nodes are redrawn, the one in use in the accent colour.</summary>
-    public ExplorerState WithCurrent(string? database)
+    public ExplorerState WithCurrent(string? database) => WithCurrent(CurrentServer, database);
+
+    /// <summary>The editor is on <paramref name="database"/> of <paramref name="serverKey"/>: that database, and the server when there are several, are marked.</summary>
+    public ExplorerState WithCurrent(string? serverKey, string? database)
     {
-        if (string.Equals(database, Current, StringComparison.OrdinalIgnoreCase) || !Started) return this with { Current = database };
+        if (!Started) return this with { Current = database, CurrentServer = serverKey };
+        if (string.Equals(database, Current, StringComparison.OrdinalIgnoreCase) && serverKey == CurrentServer) return this with { Current = database };
         var roots = Roots;
-        foreach (var info in Infos.Values.Where(i => i.Kind == ExplorerKind.Database && (Matches(i, Current) || Matches(i, database))))
-            roots = TreeNode.Replace(roots, info.Id, n => n with { Style = info.StyleFor(database) });
-        return Reshown(this with { Current = database }, roots);
+        foreach (var info in Infos.Values.Where(i => i.Kind == ExplorerKind.Database && (IsCurrent(i, Current, CurrentServer) || IsCurrent(i, database, serverKey))))
+            roots = TreeNode.Replace(roots, info.Id, n => n with { Style = info.StyleFor(database, serverKey) });
+        return Reshown(this with { Current = database, CurrentServer = serverKey }, roots).Marked();
     }
 
-    private static bool Matches(ExplorerNodeInfo info, string? database) =>
-        database is not null && string.Equals(info.Name, database, StringComparison.OrdinalIgnoreCase);
+    private static bool IsCurrent(ExplorerNodeInfo info, string? database, string? serverKey) =>
+        database is not null && info.ServerKey == serverKey && string.Equals(info.Name, database, StringComparison.OrdinalIgnoreCase);
 
     // ── Filter ───────────────────────────────────────────────────────────────
 

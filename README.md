@@ -14,11 +14,11 @@ A terminal IDE for SQL Server and T-SQL, built on
 - Find and replace in the editor, with whole-word and case options
 - Autocomplete from the connected database: tables, views, columns (aliases resolved), procedures, functions and keywords; see [Autocomplete](#autocomplete)
 - Format the document or the selection through Microsoft's T-SQL parser, comments kept, in one undo step: see [Formatting](#formatting)
-- Several buffers, like SSMS query tabs: each has its own file, undo history, results and connection, so a long query in one does not hold up another; see [Buffers](#buffers)
+- Several buffers, like SSMS query tabs: each has its own file, undo history, results and connection, so a long query in one does not hold up another; a buffer can be pointed at another server (Alt+C) and the object explorer shows every server in use; see [Buffers](#buffers) and [Connections per buffer](#connections-per-buffer)
 - A T-SQL editor with syntax highlighting and parse errors marked in the gutter, open (with path completion), new and save files
 - Run the whole script or selection (F5), or the statement under the cursor (F8), with results streaming in
   while you keep working, and cancel with Esc
-- An object explorer on the left (Ctrl+B or F2): databases, tables, views, procedures and functions with their columns, indexes and parameters, loaded as you open them; see [Object explorer](#object-explorer)
+- An object explorer on the left (Ctrl+B or F2; the help bar says "F2 explorer" while it is hidden): a root for each server in use, with databases, tables, views, procedures and functions with their columns, indexes and parameters, loaded as you open them; see [Object explorer](#object-explorer)
 - Panes in rounded boxes: the focused one has the accent border; windows under 60 columns or 16 rows drop the boxes to keep room for text
 - Execution plans, estimated (Ctrl+L) or actual (Alt+M), as a tree in a Plan tab with the costly operators, bad estimates, warnings and missing indexes marked; see [Execution plans](#execution-plans)
 - Results as a scrollable grid (several result sets, sideways scrolling) and a Messages tab with `PRINT`
@@ -46,7 +46,8 @@ is used when no option names a server.
 | Esc, Ctrl+C | Cancel the running query (Ctrl+C copies when idle) |
 | Ctrl+S | Save (asks for a path if the buffer has none) |
 | Ctrl+O | Open a file: type a path, Tab completes, Up/Down pick an entry, Enter opens it in a new buffer (or in the current one if that is empty and never used; a file that is open already is switched to; relative paths start at the current file's directory, else where Kiln was started; files over 10 MB and binary files are refused) |
-| Ctrl+N, Ctrl+T | New empty buffer |
+| Ctrl+N, Ctrl+T | New empty buffer, on the connection of the one it was made from |
+| Alt+C | Change the buffer's connection (also `:connect`, or "change connection…" in the palette); see [Connections per buffer](#connections-per-buffer). While the find bar is open Alt+C is "match case" instead |
 | Ctrl+W | Close the buffer (asks about unsaved changes and about a running query; the last buffer becomes an empty one) |
 | Ctrl+PageDown / Ctrl+PageUp, Ctrl+Tab / Ctrl+Shift+Tab | Next / previous buffer, wrapping round (Ctrl+Tab needs a terminal with the Kitty keyboard protocol or xterm's modifyOtherKeys) |
 | Alt+1 to Alt+9 | Go to that buffer |
@@ -61,7 +62,7 @@ is used when no option names a server.
 | Ctrl+Y, Ctrl+Shift+Z | Redo (Ctrl+Shift+Z needs a terminal with the Kitty keyboard protocol) |
 | Ctrl+Space, Alt+/ | Open the completion list at the cursor (see [Autocomplete](#autocomplete)); while it is open Up/Down/PgUp/PgDn choose, Enter or Tab accept, Esc closes it. Terminals that send Ctrl+Space as NUL work too; Alt+/ is for terminals, input methods and multiplexers that swallow Ctrl+Space |
 | F6 | Cycle explorer (when shown), editor, results (Tab also leaves the results and the explorer for the editor; in the editor Tab indents) |
-| Ctrl+B, F2 | Show or hide the object explorer (with Vim keys on, Ctrl+B is Vim's page-up in Normal and Visual mode: use F2 there); see [Object explorer](#object-explorer) |
+| F2, Ctrl+B | Show or hide the object explorer; the help bar at the bottom lists it as `F2 explorer` (or `F2 hide explorer`) whenever the window is wide enough for it, and the palette lists it as "toggle object explorer". With Vim keys on, Ctrl+B is Vim's page-up in Normal and Visual mode: use F2 there; see [Object explorer](#object-explorer) |
 | F9 | Maximize the focused pane, or restore the split |
 | Ctrl+Down / Ctrl+Up, Alt+Down / Alt+Up | Give the editor / the results two more rows (each pane keeps at least 3; kept for the session; "reset pane sizes" in the palette). Some terminals swallow one of the two families (Ctrl+Arrow in macOS Mission Control, Alt+Arrow in some multiplexers), so both are bound |
 | Ctrl+L | Show the estimated execution plan of the selection, or the whole script, without running it; see [Execution plans](#execution-plans) |
@@ -84,11 +85,13 @@ its results and messages, its run, and **its own connection to the server**. Tha
 why a `WAITFOR` or a big `SELECT` in one buffer leaves the others free, and why `USE`, `SET` options, temp
 tables and open transactions stay in the buffer that made them. The first buffer uses the connection Kiln
 opened at start; each later one opens its own on its first run (the status bar says "connects on run" until
-then) in the database the buffer it was made from is in, and closes it with the buffer.
+then) on the **same server and sign-in as the buffer it was made from**, in the database that buffer is in (a SQL
+login's password is kept in memory for that, never on disk, so it is not asked for again), and closes it with the buffer.
 
 - **Tabs** are drawn in the editor's top edge when more than one buffer is open: `1 a.sql ● │ 2 [No Name] ▶`,
-  the one in front as a reversed chip, `●` for unsaved changes, `▶` for a running query, the database of the
-  buffer in front at the right-hand end. With more tabs than room the strip scrolls around the active one and
+  the one in front as a reversed chip, `●` for unsaved changes, `▶` for a running query, the server and database of the
+  buffer in front at the right-hand end (the database alone when the window is too narrow for both). When the buffers
+  are not all on one server, those on another server than the one in front carry `@server` (`2 q.sql @127.0.0.1`). With more tabs than room the strip scrolls around the active one and
   shows how many are hidden at each end (`‹3 … 5›`). Windows too small for boxes show `buffer 2/3` in the
   status bar instead; the status bar also says when queries run in buffers that are not in front.
 - **Running in the background**: switch away from a running buffer and its rows keep streaming into it. Esc
@@ -103,7 +106,37 @@ then) in the database the buffer it was made from is in, and closes it with the 
 - **Explorer** actions work on the buffer in front. `s` and `S` put their `SELECT` there; `c` (script CREATE)
   opens the definition in a new buffer, since it is something to read and change rather than to append to a
   query (an empty unused buffer is used as it is). `u` changes the database of that buffer's connection only.
+  A node of another server than the buffer in front sends its action to a new buffer on its own server; see
+  [Connections per buffer](#connections-per-buffer).
 - Vim keys and the clipboard setting are the same in every buffer. Vim's registers belong to the buffer.
+
+## Connections per buffer
+
+A buffer's connection is its own, as in SSMS: Alt+C (also "change connection…" in the palette, and `:connect` in Vim's
+command line) lists where it can go, filtered as you type: the connection it is on (`current`), the others that some
+buffer is on (`open`: their password is already in memory, so none is asked), the saved connections (`saved`; one that
+is already open is listed once, as open), and **New connection…**, which opens the connect form (the same one as at
+start) over the window. Enter on the form saves the connection (no password) and points the buffer at it; Esc comes back
+to the editor with nothing changed. `:connect <name>` goes straight to an open or saved connection (part of the name will
+do, if only one matches). A SQL login asks for its password in a small prompt, used for that connection only; Windows and
+Entra sign-in need none.
+
+The change opens a **new session first** ("Connecting to X…" in the status bar, Esc gives up) and closes the old one only
+when the new one is open, so a wrong password or an unreachable server leaves the buffer as it was, with the error shown.
+It is refused while the buffer's query runs. What lived on the old session (the current database, `SET` options, temp
+tables, an open transaction) goes with it, as in SSMS; the buffer opens in the new connection's database (the saved
+connection's, else the login's default). The buffer's text, undo history, results, messages and plans stay: they are what
+it produced and are still worth reading. Autocomplete reads the new server's schema (the cache is keyed by server and
+database), and a completion list that was open is closed.
+
+The object explorer shows **one root for each server any open buffer is on**, each with its Databases folder; the root of
+the buffer in front is in the accent colour and marked `active` once there is more than one. Two sign-ins to the same host
+are told apart by user (`localhost (sa)`, `localhost (alice)`); `localhost` and `127.0.0.1` are two servers, as in SSMS. A
+root goes when no buffer is on its server any more (there is no separate "disconnect"). Actions on a node use **that
+node's server**: for a node of the server the buffer in front is on they work as described under
+[Object explorer](#object-explorer); for another server's node `s`, `S` and `c` open a new buffer connected there, in the
+node's database (the script has no `USE`), and `i` and `u` are refused with a note, since the buffer in front cannot see
+that object. `n` opens an empty buffer on the node's server and database from any node.
 
 ## Query history
 
@@ -161,7 +194,7 @@ Ctrl+Left and Ctrl+Right (or Alt+Left and Right, for terminals that swallow the 
 while it is focused, and the width is remembered.
 
 ```
-Server
+Server            (one root for each server a buffer is on, see Connections per buffer)
 └ Databases
   └ AdventureWorks2022            (accent colour: the editor's current database)
     ├ Tables  ─ Sales.SalesOrderHeader (31k rows) ─ Columns, Indexes
@@ -180,6 +213,7 @@ and `◆` for primary key columns; tables show a row count (9,876, 31k, 1.2M: th
 | `s` | Put `SELECT TOP 1000 * FROM [schema].[table];` for the table or view in the editor |
 | `S` | The same, and run just that statement |
 | `c` | Put a `CREATE` script for the table, view, procedure or function in the editor |
+| `n` | A new, empty buffer on the node's server and database (a server or Databases node: that server, in the database of a buffer on it) |
 | `i` | Put the node's name at the editor's cursor (`[Sales].[Order]`, a column, `@parameter`, a database) |
 | `u` | `USE` the node's database for the editor's session (refused while a query runs) |
 | `r` | Read the node's folder again; whatever was open below it is reopened |
@@ -360,6 +394,7 @@ Ex commands:
 | `:b <n>`, `:b <name>`, `:b#` | Go to buffer *n* (its number in the tab strip), the one whose file name matches, or the one before. Plain `:b` says which buffer this is |
 | `:bd`, `:bd!`, `:bd <n>` | Close the buffer (`:bw` and `:bun` are the same); `!` discards changes and cancels a running query; with a number it closes that buffer if it is clean and idle |
 | `:ls`, `:buffers`, `:files` | The list of buffers |
+| `:connect`, `:connect <name>` | The list of connections to point the buffer at, or go straight to an open or saved one (a part of the name will do); see [Connections per buffer](#connections-per-buffer) |
 | `:run` | Run the script, like F5 |
 | `:fmt`, `:format`, `:Format` | Format the script, like "format document" (no range: select and press Shift+Alt+F to format part) |
 | `:set vim`, `:set novim` | Vim keys on or off, remembered |

@@ -268,6 +268,9 @@ internal sealed record ExplorerInsertNameMsg : IMsg;
 /// <summary>Make the selected node's database the editor session's current one.</summary>
 internal sealed record ExplorerUseMsg : IMsg;
 
+/// <summary>Open a new buffer connected to the selected node's server and database.</summary>
+internal sealed record ExplorerNewQueryMsg : IMsg;
+
 /// <summary>Read the selected node's part of the tree from the server again.</summary>
 internal sealed record ExplorerRefreshMsg : IMsg;
 

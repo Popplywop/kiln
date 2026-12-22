@@ -20,6 +20,7 @@ internal static class ConnectView
     private static readonly KeyBinding NextField = new("tab", "next field", KeyPattern.Of(ConsoleKey.Tab));
     private static readonly KeyBinding Change = new("←/→", "change", KeyPattern.Of(ConsoleKey.LeftArrow));
     private static readonly KeyBinding SaveForm = new("enter", "save", KeyPattern.Of(ConsoleKey.Enter));
+    private static readonly KeyBinding SaveAndConnect = new("enter", "save and connect", KeyPattern.Of(ConsoleKey.Enter));
     private static readonly KeyBinding Cancel = new("esc", "cancel", KeyPattern.Of(ConsoleKey.Escape));
     private static readonly KeyBinding Quit = new("ctrl+q", "quit", KeyPattern.WithCtrl(ConsoleKey.Q));
 
@@ -74,7 +75,7 @@ internal static class ConnectView
             case ConnectPhase.EditingProfile when c.Form is { } form:
                 var rows = FormRows(form).ToList();
                 body.Add(Section(form.Index is null ? "New connection" : "Edit connection", new Container(Axis.Vertical, [.. rows]), rows.Count));
-                help = [NextField, Change, SaveForm, Cancel];
+                help = [NextField, Change, c.ReturnTo is null ? SaveForm : SaveAndConnect, Cancel];
                 break;
             case ConnectPhase.Password:
                 body.Add(Para($"Connecting to {c.Target?.DisplayName} as {c.Target?.UserName}"));
@@ -96,7 +97,7 @@ internal static class ConnectView
         // A card taller than the window would push the help bar off it, so the body scrolls out of sight
         // before that: the window is the limit.
         var cardHeight = Math.Min(rowsNeeded + 2, Math.Max(3, m.Height - 3));
-        var card = new BorderBox(" Kiln ", new Container(Axis.Vertical, [.. body.Select(b => b.Widget)]), Theming.Border(true))
+        var card = new BorderBox(c.ReturnTo is null ? " Kiln " : " Change connection ", new Container(Axis.Vertical, [.. body.Select(b => b.Widget)]), Theming.Border(true))
         {
             Width = SizeConstraint.Fixed(cardWidth),
             Height = SizeConstraint.Fixed(cardHeight),

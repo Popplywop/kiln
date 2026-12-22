@@ -56,6 +56,13 @@ internal sealed record ConnectState
     /// <summary>Whether <see cref="Note"/> is a problem.</summary>
     public bool NoteIsError { get; init; }
 
+    /// <summary>
+    /// The buffer whose connection the form is for, when the screen was opened by "New connection…" from the
+    /// main screen: Esc goes back to that buffer instead of the list, and saving the form connects the buffer to
+    /// the new connection. Null for the start screen proper.
+    /// </summary>
+    public int? ReturnTo { get; init; }
+
     /// <summary>Identifies the attempt in flight, so a reply to an abandoned one is ignored.</summary>
     public int Attempt { get; init; }
 

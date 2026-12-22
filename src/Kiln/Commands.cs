@@ -16,7 +16,7 @@ internal static class Commands
         try
         {
             var session = await SqlSession.OpenAsync(target.ConnectionString, ct).ConfigureAwait(false);
-            return new ConnectedMsg(attempt, session, new SessionInfo(session.Server, session.Database, session.Spid), new Data.Catalog.CatalogClient(target.ConnectionString), new Connection.SessionOpener(target.ConnectionString));
+            return new ConnectedMsg(attempt, session, new SessionInfo(session.Server, session.Database, session.Spid), new Data.Catalog.CatalogClient(target.ConnectionString), new Connection.SessionOpener(target.ConnectionString, target.DisplayName));
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -174,6 +174,25 @@ internal static class Commands
         catch (Exception e) when (e is not OperationCanceledException)
         {
             return new BufferConnectFailedMsg(bufferId, e.Message);
+        }
+    });
+
+    /// <summary>
+    /// Opens a session to <paramref name="target"/> for buffer <paramref name="bufferId"/>, with the opener and
+    /// catalog client that go with it; replies with <see cref="BufferSwitchedMsg"/> or <see cref="BufferSwitchFailedMsg"/>.
+    /// The buffer's old session is left alone until the reply arrives.
+    /// </summary>
+    public static ICmd SwitchConnection(ConnectionTarget target, int bufferId, int token) => Cmd.Run(async ct =>
+    {
+        try
+        {
+            var session = await SqlSession.OpenAsync(target.ConnectionString, ct).ConfigureAwait(false);
+            return new BufferSwitchedMsg(bufferId, token, session, new SessionInfo(session.Server, session.Database, session.Spid),
+                new Connection.SessionOpener(target.ConnectionString, target.DisplayName), new Data.Catalog.CatalogClient(target.ConnectionString));
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            return new BufferSwitchFailedMsg(bufferId, token, e.Message);
         }
     });
 

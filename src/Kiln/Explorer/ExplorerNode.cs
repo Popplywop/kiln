@@ -79,6 +79,12 @@ internal sealed record ExplorerNodeInfo(string Id, ExplorerKind Kind, string Lab
 {
     private const char Separator = '\u001f';
 
+    /// <summary>
+    /// Which server it is on (<see cref="Connection.SessionOpener.Key"/>), so an action on it goes to that server
+    /// whichever buffer is in front. Set on every node below the server root.
+    /// </summary>
+    public string? ServerKey { get; init; }
+
     /// <summary>The database it belongs to, or null above the databases.</summary>
     public string? Database { get; init; }
 
@@ -120,8 +126,9 @@ internal sealed record ExplorerNodeInfo(string Id, ExplorerKind Kind, string Lab
         _ => null,
     };
 
-    /// <summary>The root of a tree for <paramref name="server"/>.</summary>
-    public static ExplorerNodeInfo ForServer(string server) => new(Separator + "server", ExplorerKind.Server, server);
+    /// <summary>The root of a tree for <paramref name="server"/>; <paramref name="key"/> tells servers apart (the name when null).</summary>
+    public static ExplorerNodeInfo ForServer(string server, string? key = null) =>
+        new(Separator + "server" + Separator + (key ?? server), ExplorerKind.Server, server) { ServerKey = key ?? server };
 
     /// <summary>The nodes that are there without asking the server, or none.</summary>
     public IReadOnlyList<ExplorerNodeInfo> StaticChildren() => Kind switch
@@ -140,6 +147,7 @@ internal sealed record ExplorerNodeInfo(string Id, ExplorerKind Kind, string Lab
 
     private ExplorerNodeInfo Folder(ExplorerKind kind, string label) => new(Child(kind.ToString().ToLowerInvariant(), ""), kind, label)
     {
+        ServerKey = ServerKey,
         Database = Database,
         ObjectId = ObjectId,
         Schema = Schema,
@@ -155,6 +163,7 @@ internal sealed record ExplorerNodeInfo(string Id, ExplorerKind Kind, string Lab
     [
         .. databases.Select(d => new ExplorerNodeInfo(Child("db", d.Name), ExplorerKind.Database, d.Name)
         {
+            ServerKey = ServerKey,
             Database = d.Name,
             Name = d.Name,
             IsSystem = d.IsSystem,
@@ -174,6 +183,7 @@ internal sealed record ExplorerNodeInfo(string Id, ExplorerKind Kind, string Lab
             _ => ExplorerKind.Function,
         }, o.Schema + "." + o.Name)
         {
+            ServerKey = ServerKey,
             Database = Database,
             Schema = o.Schema,
             Name = o.Name,
@@ -195,6 +205,7 @@ internal sealed record ExplorerNodeInfo(string Id, ExplorerKind Kind, string Lab
     [
         .. columns.Select(c => new ExplorerNodeInfo(Child("column", c.Name), ExplorerKind.Column, c.Name)
         {
+            ServerKey = ServerKey,
             Database = Database,
             Schema = Schema,
             Name = c.Name,
@@ -210,6 +221,7 @@ internal sealed record ExplorerNodeInfo(string Id, ExplorerKind Kind, string Lab
     [
         .. indexes.Select(i => new ExplorerNodeInfo(Child("index", i.Name), ExplorerKind.Index, i.Name)
         {
+            ServerKey = ServerKey,
             Database = Database,
             Schema = Schema,
             Name = i.Name,
@@ -223,6 +235,7 @@ internal sealed record ExplorerNodeInfo(string Id, ExplorerKind Kind, string Lab
     [
         .. parameters.Select(p => new ExplorerNodeInfo(Child("param", p.Name), ExplorerKind.Parameter, p.Name)
         {
+            ServerKey = ServerKey,
             Database = Database,
             Schema = Schema,
             Name = p.Name,
@@ -238,7 +251,7 @@ internal sealed record ExplorerNodeInfo(string Id, ExplorerKind Kind, string Lab
     /// <paramref name="infos"/>), and a lazy node's children left <c>null</c> for the tree to ask for.
     /// <paramref name="current"/> is the database the editor is using, which is drawn in the accent colour.
     /// </summary>
-    public TreeNode ToNode(ImmutableDictionary<string, ExplorerNodeInfo>.Builder infos, string? current)
+    public TreeNode ToNode(ImmutableDictionary<string, ExplorerNodeInfo>.Builder infos, string? current, string? currentServer = null)
     {
         infos[Id] = this;
         var statics = StaticChildren();
@@ -246,9 +259,9 @@ internal sealed record ExplorerNodeInfo(string Id, ExplorerKind Kind, string Lab
         {
             Icon = IconFor(),
             Detail = Detail,
-            Style = StyleFor(current),
+            Style = StyleFor(current, currentServer),
         };
-        if (statics.Count > 0) return node with { Children = [.. statics.Select(c => c.ToNode(infos, current))] };
+        if (statics.Count > 0) return node with { Children = [.. statics.Select(c => c.ToNode(infos, current, currentServer))] };
         // A leaf unless it is a folder the server fills in.
         return IsLazy ? node with { HasChildren = true } : node with { HasChildren = false };
     }
@@ -267,9 +280,13 @@ internal sealed record ExplorerNodeInfo(string Id, ExplorerKind Kind, string Lab
         _ => null,
     };
 
-    public Style? StyleFor(string? current) => Kind switch
+    /// <summary>
+    /// The row's style. <paramref name="current"/> is the database the editor is in and <paramref name="currentServer"/>
+    /// the server it is on: only that server's database of that name is the one in use.
+    /// </summary>
+    public Style? StyleFor(string? current, string? currentServer) => Kind switch
     {
-        ExplorerKind.Database when string.Equals(Name, current, StringComparison.OrdinalIgnoreCase) => Theming.Accent,
+        ExplorerKind.Database when string.Equals(Name, current, StringComparison.OrdinalIgnoreCase) && ServerKey == currentServer => Theming.Accent,
         ExplorerKind.Database when Unavailable || IsSystem => Theming.Muted,
         ExplorerKind.Databases or ExplorerKind.Tables or ExplorerKind.Views or ExplorerKind.Programmability or ExplorerKind.Procedures
             or ExplorerKind.Functions or ExplorerKind.Columns or ExplorerKind.Indexes or ExplorerKind.Parameters => Theming.Muted,
