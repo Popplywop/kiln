@@ -47,6 +47,9 @@ internal static class KilnView
             // So does Vim's `:` line, which draws its own cursor in the status bar.
             HasFocus = m.Focus == Pane.Editor && m.Overlay is null && m.Find is null && vim?.Prompt is null,
             CursorShape = vim?.CursorShape ?? ConsoleForge.Layout.CursorShape.Default,
+            // DisplayText keeps the real cursor and puts only the far end of a Visual selection in the
+            // anchor; the highlight runs on past the cursor to this end, so it covers the cursor's character.
+            SelectionEnd = vim?.HighlightEnd,
             StyledLines = Styled(m),
             LineNumbers = true,
             GutterMarkers = Markers(e, rows - bar),
