@@ -86,8 +86,8 @@ public static class DebugBatch
         ArgumentNullException.ThrowIfNull(row);
         var values = ImmutableDictionary.CreateBuilder<string, object?>();
         var at = Fixed;
-        foreach (var v in r.Inputs) values[v.Name.ToLowerInvariant()] = At(row, at++);
-        foreach (var d in r.Declares) values[d.Name.ToLowerInvariant()] = At(row, at++);
+        foreach (var v in r.Inputs) values[v.Name.ToLowerInvariant()] = Value(row, ref at, v.Type);
+        foreach (var d in r.Declares) values[d.Name.ToLowerInvariant()] = Value(row, ref at, d.Type);
 
         var tranCount = Int(At(row, 5)) ?? r.System.TranCount;
         var system = new SystemValues(
@@ -125,9 +125,45 @@ public static class DebugBatch
             ? "ERROR_NUMBER(), ERROR_MESSAGE(), ERROR_SEVERITY(), ERROR_STATE(), ERROR_LINE(), ERROR_PROCEDURE(), "
             : "NULL, NULL, NULL, NULL, NULL, NULL, ");
         sql.Append(SqlRewriter.Condition);
-        foreach (var v in r.Inputs) sql.Append(", ").Append(v.Name);
-        foreach (var d in r.Declares) sql.Append(", ").Append(d.Name);
+        foreach (var v in r.Inputs) Column(sql, v.Name, v.Type);
+        foreach (var d in r.Declares) Column(sql, d.Name, d.Type);
         return sql.ToString();
+    }
+
+    private static bool IsVariant(string type) => type.Trim().Equals("sql_variant", StringComparison.OrdinalIgnoreCase);
+
+    // A sql_variant comes back as the .NET value alone, which would go back as an N'' string, a datetime2 or a decimal
+    // of another precision: so its base type comes too, in the column after it, and the literal is cast to it.
+    private static void Column(StringBuilder sql, string name, string type)
+    {
+        sql.Append(", ").Append(name);
+        if (!IsVariant(type)) return;
+        // The properties are sql_variants themselves, which CONCAT will not take: hence the casts.
+        string P(string property) => property == "BaseType"
+            ? $"SQL_VARIANT_PROPERTY({name}, '{property}')"
+            : $"CAST(SQL_VARIANT_PROPERTY({name}, '{property}') AS int)";
+        sql.Append(CultureInfo.InvariantCulture, $"""
+            , CASE CAST({P("BaseType")} AS sysname)
+              WHEN 'decimal' THEN CONCAT('decimal(', {P("Precision")}, ',', {P("Scale")}, ')')
+              WHEN 'numeric' THEN CONCAT('numeric(', {P("Precision")}, ',', {P("Scale")}, ')')
+              WHEN 'varchar' THEN CONCAT('varchar(', {P("MaxLength")}, ')')
+              WHEN 'char' THEN CONCAT('char(', {P("MaxLength")}, ')')
+              WHEN 'varbinary' THEN CONCAT('varbinary(', {P("MaxLength")}, ')')
+              WHEN 'binary' THEN CONCAT('binary(', {P("MaxLength")}, ')')
+              WHEN 'nvarchar' THEN CONCAT('nvarchar(', {P("MaxLength")} / 2, ')')
+              WHEN 'nchar' THEN CONCAT('nchar(', {P("MaxLength")} / 2, ')')
+              WHEN 'datetime2' THEN CONCAT('datetime2(', {P("Scale")}, ')')
+              WHEN 'datetimeoffset' THEN CONCAT('datetimeoffset(', {P("Scale")}, ')')
+              WHEN 'time' THEN CONCAT('time(', {P("Scale")}, ')')
+              ELSE CAST({P("BaseType")} AS sysname) END
+            """);
+    }
+
+    private static object? Value(IReadOnlyList<object?> row, ref int at, string type)
+    {
+        var value = At(row, at++);
+        if (!IsVariant(type)) return value;
+        return At(row, at++) is string baseType && value is not null ? new SqlVariant(value, baseType) : value;
     }
 
     // Binary goes through CAST so a CLR type (hierarchyid, geography) declared from its bytes gets them.

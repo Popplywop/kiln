@@ -96,4 +96,16 @@ public class DebugBatchTests
         Assert.Equal("0x00FF", SqlLiteral.Of(new byte[] { 0, 255 }));
         Assert.Equal("CONVERT(uniqueidentifier, '00000000-0000-0000-0000-000000000001')", SqlLiteral.Of(Guid.Parse("00000000-0000-0000-0000-000000000001")));
     }
+
+    [Fact]
+    public void A_sql_variant_comes_back_with_its_base_type_and_goes_out_cast_to_it()
+    {
+        var r = Request(DebugRequestKind.Statement, "SET @v = @v;", inputs: new DebugVariable("@v", "sql_variant", null));
+        Assert.Contains("SQL_VARIANT_PROPERTY(@v, 'BaseType')", DebugBatch.Build(r).Sql, StringComparison.Ordinal);
+
+        var row = new object?[15].Concat(["ascii", "varchar(20)"]).ToArray();
+        var read = Assert.IsType<SqlVariant>(DebugBatch.Read(r, row).Values["@v"]);
+        Assert.Equal(new SqlVariant("ascii", "varchar(20)"), read);
+        Assert.Equal("CAST(N'ascii' AS varchar(20))", SqlLiteral.Of(read));
+    }
 }

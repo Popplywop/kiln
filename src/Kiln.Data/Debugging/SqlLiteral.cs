@@ -4,6 +4,15 @@ using System.Text;
 
 namespace Kiln.Data.Debugging;
 
+/// <summary>A <c>sql_variant</c>'s value with the base type it had on the server (<c>varchar(20)</c>, <c>decimal(10,2)</c>), so it goes back as that type.</summary>
+/// <param name="Value">The value as SqlClient read it.</param>
+/// <param name="BaseType">The base type, with its length, precision or scale, as T-SQL writes it.</param>
+public sealed record SqlVariant(object Value, string BaseType)
+{
+    /// <inheritdoc/>
+    public override string ToString() => Convert.ToString(Value, CultureInfo.InvariantCulture) ?? "";
+}
+
 /// <summary>
 /// A value Kiln read back from the server, written as T-SQL that gives it again, for the next statement's
 /// <c>DECLARE</c>. Not parameters: a parameterized command runs through <c>sp_executesql</c>, a scope of its own,
@@ -16,6 +25,7 @@ public static class SqlLiteral
     public static string Of(object? value) => value switch
     {
         null or DBNull => "NULL",
+        SqlVariant v => $"CAST({Of(v.Value)} AS {v.BaseType})",
         string s => "N'" + s.Replace("'", "''", StringComparison.Ordinal) + "'",
         bool b => b ? "1" : "0",
         byte or short or int or long or sbyte or ushort or uint or ulong => Convert.ToString(value, CultureInfo.InvariantCulture)!,

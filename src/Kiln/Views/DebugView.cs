@@ -147,6 +147,7 @@ internal static class DebugView
     private static string Value(object? value, string type)
     {
         if (value is null or DBNull) return CellFormatter.Null;
+        if (value is SqlVariant variant) return Value(variant.Value, variant.BaseType) + "  (" + variant.BaseType + ")";
         var paren = type.IndexOf('(');
         var text = CellFormatter.Format(value, (paren < 0 ? type : type[..paren]).Trim());
         if (value is string or System.Data.SqlTypes.SqlString) text = "'" + text + "'";
