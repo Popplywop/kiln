@@ -119,8 +119,11 @@ internal sealed record EditorState
     /// <summary>True when the buffer differs from what is on disk.</summary>
     public bool IsDirty => Version != SavedVersion && !AtSavedText;
 
+    /// <summary>A name for a buffer that has no file: the object whose definition it holds. Null for any other.</summary>
+    public string? Title { get; init; }
+
     /// <summary>The name shown for the buffer.</summary>
-    public string DisplayName => Path is null ? "[No Name]" : System.IO.Path.GetFileName(Path);
+    public string DisplayName => Path is null ? Title ?? "[No Name]" : System.IO.Path.GetFileName(Path);
 
     /// <summary>A buffer holding <paramref name="text"/>, as just read from <paramref name="path"/>.</summary>
     public static EditorState Open(string? path, string text)

@@ -34,6 +34,7 @@ internal static class OverlayView
         ConfirmTransactionOverlay t => SafetyView.Transactions(m, t),
         ConfirmDangerousOverlay d => SafetyView.Dangerous(m, d),
         BuffersOverlay b => Buffers(m, b),
+        PeekOverlay p => AssistView.Peek(m, p),
         OpenFileOverlay o => OpenFile(o, m),
         HistoryOverlay h => HistoryView.Render(m, h),
         PickerOverlay p => Dialog(m, p.Title, new CommandPalette(p.State), 60, p.State.Selection.ViewportHeight + 3),

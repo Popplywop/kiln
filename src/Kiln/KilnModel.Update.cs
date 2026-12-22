@@ -15,7 +15,13 @@ internal sealed partial record KilnModel
     {
         // A notice lives until the next key, so it is read once and does not need its own timer.
         var model = msg is KeyMsg && Notice is not null ? this with { Notice = null, NoticeIsError = false } : this;
-        return SessionScheduled(model.WithExplorerRoots(model.WithSchemaLoad(model.SnippetTracked(model.Route(msg)), model.SchemaTouchedBy(msg))));
+        // The hover box closes with the next key; Esc only closes it (it would otherwise cancel a query).
+        if (msg is KeyMsg hoverKey && Hover is not null)
+        {
+            model = model with { Hover = null };
+            if (hoverKey is { Key: ConsoleKey.Escape, Shift: false, Alt: false, Ctrl: false } && ActiveHover is not null) return (model, null);
+        }
+        return SessionScheduled(model.WithExplorerRoots(model.WithSchemaLoad(model.WithAssist(model.SnippetTracked(model.Route(msg))), model.SchemaTouchedBy(msg))));
     }
 
     private Step Route(IMsg msg)
@@ -54,9 +60,10 @@ internal sealed partial record KilnModel
 
     private Step UpdateMain(IMsg msg)
     {
-        if (Overlay is not null && msg is KeyMsg or PasteMsg) return UpdateExtraOverlay(msg) ?? UpdateOverlay(msg);
+        if (Overlay is not null && msg is KeyMsg or PasteMsg) return UpdateAssistOverlay(msg) ?? UpdateExtraOverlay(msg) ?? UpdateOverlay(msg);
 
         if (UpdateExtras(msg) is { } extra) return extra;
+        if (UpdateAssist(msg) is { } assist) return assist;
         if (UpdateWorkflow(msg) is { } workflow) return workflow;
         if (UpdateLimits(msg) is { } limits) return limits;
         if (UpdateSnippets(msg) is { } snippets) return snippets;
@@ -72,6 +79,10 @@ internal sealed partial record KilnModel
         // would cancel a query, Enter and Tab would type.
         if (msg is KeyMsg snippetKey && SnippetKey(snippetKey) is { } snippeting) return snippeting;
         if (msg is KeyMsg listKey && CompletionInput(listKey) is { } completing) return completing;
+
+        // With the list closed, Esc closes the signature help for this call (Vim's Esc leaves Insert mode, which hides it anyway).
+        if (msg is KeyMsg { Key: ConsoleKey.Escape, Shift: false, Alt: false, Ctrl: false } && Run is null && Editor.Vim is null && ActiveSignature is { } shown)
+            return this with { Signature = shown with { Dismissed = true } };
 
         switch (msg)
         {

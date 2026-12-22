@@ -264,6 +264,7 @@ internal static partial class KilnKeys
     private static readonly KeyBinding ExplorerSelect = new("s", "explorer: SELECT TOP 1000", KeyPattern.OfChar('s'));
     private static readonly KeyBinding ExplorerSelectRun = new("S", "explorer: SELECT TOP 1000 and run", KeyPattern.OfChar('S'));
     private static readonly KeyBinding ExplorerScript = new("c", "explorer: script CREATE", KeyPattern.OfChar('c'));
+    private static readonly KeyBinding ExplorerModify = new("m", "explorer: open as CREATE OR ALTER", KeyPattern.OfChar('m'));
     private static readonly KeyBinding ExplorerNewQuery = new("n", "explorer: new query here", KeyPattern.OfChar('n'));
     private static readonly KeyBinding ExplorerInsert = new("i", "explorer: insert name", KeyPattern.OfChar('i'));
     private static readonly KeyBinding ExplorerUse = new("u", "explorer: USE database", KeyPattern.OfChar('u'));
@@ -360,6 +361,7 @@ internal static partial class KilnKeys
             .On(InExplorer(ExplorerSelect, c, c.Node is ExplorerKind.Table or ExplorerKind.View), () => new ExplorerSelectMsg(false))
             .On(InExplorer(ExplorerSelectRun, c, c.Node is ExplorerKind.Table or ExplorerKind.View), () => new ExplorerSelectMsg(true))
             .On(InExplorer(ExplorerScript, c, c.Node is ExplorerKind.Table or ExplorerKind.View or ExplorerKind.Procedure or ExplorerKind.Function), () => new ExplorerScriptMsg())
+            .On(InExplorer(ExplorerModify, c, c.Node is ExplorerKind.Procedure or ExplorerKind.Function or ExplorerKind.View), () => new ExplorerModifyMsg())
             .On(InExplorer(ExplorerNewQuery, c, c.Node is not null), () => new ExplorerNewQueryMsg())
             .On(InExplorer(ExplorerInsert, c, CanName(c.Node)), () => new ExplorerInsertNameMsg())
             .On(InExplorer(ExplorerUse, c, CanUse(c.Node)), () => new ExplorerUseMsg())
@@ -404,6 +406,7 @@ internal static partial class KilnKeys
         LimitBindings(map);
         SnippetBindings(map, c);
         DiagnosticsBindings(map, c);
+        AssistBindings(map, c);
 
         // Alt+1 to Alt+9: the buffer at that position. Unlisted, like the other families of keys.
         for (var i = 0; i < 9; i++)
@@ -479,6 +482,7 @@ internal static partial class KilnKeys
                 InExplorer(ExplorerSelect, c, table) with { HelpDescription = "select" },
                 InExplorer(ExplorerSelectRun, c, table) with { HelpDescription = "select + run" },
                 InExplorer(ExplorerScript, c, scriptable) with { HelpDescription = "script" },
+                InExplorer(ExplorerModify, c, c.Node is ExplorerKind.Procedure or ExplorerKind.Function or ExplorerKind.View) with { HelpDescription = "modify" },
                 InExplorer(ExplorerNewQuery, c, c.Node is not null) with { HelpDescription = "new query" },
                 InExplorer(ExplorerInsert, c, CanName(c.Node)) with { HelpDescription = "insert name" },
                 InExplorer(ExplorerUse, c, CanUse(c.Node)) with { HelpDescription = "use" },

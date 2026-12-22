@@ -76,7 +76,8 @@ internal sealed partial record KilnModel
     // read, failed) is never asked for again: a failure stays until the cache is refreshed, so a dead linked server costs one timeout.
     private (KilnModel Model, ICmd? Cmd) RemotesRequested()
     {
-        if (ActiveCompletion is not { Needs: { Count: > 0 } needs } || Catalog is not { } catalog || ServerKey is not { } server) return (this, null);
+        var needs = (ActiveCompletion?.Needs ?? []).Concat(AssistNeeds()).ToList();
+        if (needs.Count == 0 || Catalog is not { } catalog || ServerKey is not { } server) return (this, null);
         var model = this;
         var commands = new List<ICmd>();
         foreach (var key in needs)

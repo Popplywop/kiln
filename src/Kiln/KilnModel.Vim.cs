@@ -1,5 +1,6 @@
 using ConsoleForge.Core;
 
+using Kiln.Assist;
 using Kiln.Editor;
 using Kiln.Files;
 using Kiln.Keys;
@@ -15,7 +16,22 @@ internal sealed partial record KilnModel
     /// find, the palette), so what arrives here is Vim's: Esc included, which only reaches it when the
     /// keymap leaves it, see <see cref="Keys.KeyContext.VimBusy"/>.
     /// </summary>
-    private Step VimKey(KeyMsg key) => Vimmed(Editor.HandleVimKey(key));
+    private Step VimKey(KeyMsg key)
+    {
+        if (key is { Ctrl: false, Alt: false } && Editor.Vim is { Mode: VimMode.Normal } vim)
+        {
+            // Vim's own go to definition and hover, which its key reader has no place for: K is unused by it, and `g` waits for a second key.
+            if (key.Character == 'K' && vim.PendingKeys.Length == 0) return RunAssist(AssistAction.Hover);
+            if (key.Character == 'd' && vim.PendingKeys == "g")
+            {
+                // The pair goes to Vim first (which drops it as unknown), so the pending `g` is cleared.
+                var (cleared, cmd) = Vimmed(Editor.HandleVimKey(key));
+                var (defined, defineCmd) = ((KilnModel)cleared).RunAssist(AssistAction.Define);
+                return (defined, Cmd.Batch(cmd, defineCmd));
+            }
+        }
+        return Vimmed(Editor.HandleVimKey(key));
+    }
 
     private Step VimPaste(string text) => Vimmed(Editor.PasteVim(text));
 
@@ -121,6 +137,10 @@ internal sealed partial record KilnModel
                 return Route(new ActivityMsg());
             case "stats" or "statistics":
                 return Route(new ToggleStatisticsMsg());
+            case "def" or "definition":
+                return DefineNamed(ex.Args, DefinitionMode.Open);
+            case "peek":
+                return DefineNamed(ex.Args, DefinitionMode.Peek);
         }
         return Say($"Not an editor command: {ex.Name}", error: true);
     }
