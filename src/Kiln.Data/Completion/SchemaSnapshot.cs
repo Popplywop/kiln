@@ -74,6 +74,15 @@ public sealed class SchemaSnapshot
         _routinesByName = Routines.GroupBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToFrozenDictionary(g => g.Key, g => g.ToArray(), StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>The database this was read from, or null when not known (a hand-built snapshot). A name that is this one is read from here, not asked for again.</summary>
+    public string? Database { get; init; }
+
+    /// <summary>The databases of the server that the sign-in can reach, by name: what <c>db.</c> is completed from.</summary>
+    public IReadOnlyList<string> Databases { get; init; } = [];
+
+    /// <summary>The linked servers of the server, by name: what <c>ls.</c> is completed from.</summary>
+    public IReadOnlyList<string> LinkedServers { get; init; } = [];
+
     /// <summary>Every table and view.</summary>
     public IReadOnlyList<SchemaObject> Objects { get; }
 
@@ -106,6 +115,12 @@ public sealed class SchemaSnapshot
         return candidates.FirstOrDefault(r => string.Equals(r.Schema, DefaultSchema, StringComparison.OrdinalIgnoreCase))
             ?? candidates.OrderBy(r => r.Schema, StringComparer.OrdinalIgnoreCase).First();
     }
+
+    /// <summary>Whether <paramref name="name"/> is a database of the server, as far as this knows.</summary>
+    public bool HasDatabase(string name) => Databases.Contains(name, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Whether <paramref name="name"/> is a linked server of the server, as far as this knows.</summary>
+    public bool HasLinkedServer(string name) => LinkedServers.Contains(name, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Whether a schema called <paramref name="name"/> holds anything.</summary>
     public bool HasSchema(string name) => Schemas.Contains(name, StringComparer.OrdinalIgnoreCase);

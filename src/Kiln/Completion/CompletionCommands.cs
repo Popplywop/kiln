@@ -17,7 +17,7 @@ internal static class CompletionCommands
     {
         try
         {
-            var snapshot = await catalog.LoadSchemaAsync(database, ct).ConfigureAwait(false);
+            var snapshot = await catalog.LoadSchemaAsync(database, ct: ct).ConfigureAwait(false);
             SqlCompleter.Complete("SELECT a. FROM Sales.t a", 9, snapshot);
             return new SchemaLoadedMsg(server, database, snapshot, bufferId);
         }
