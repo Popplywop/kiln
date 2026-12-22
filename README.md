@@ -8,6 +8,7 @@ A terminal IDE for SQL Server and T-SQL, built on
 ## What works
 
 - Connect from the command line, a saved connection or `KILN_CONNECTION`; a SQL login's password is asked for
+- Optional Vim editing in the editor (`--vim`, or "toggle Vim mode" in the palette), see [Vim mode](#vim-mode)
 - Find and replace in the editor, with whole-word and case options
 - A T-SQL editor with syntax highlighting and parse errors marked in the gutter, open (with path completion), new and save files
 - Run the whole script or selection (F5), or the statement under the cursor (F8), with results streaming in
@@ -19,6 +20,7 @@ A terminal IDE for SQL Server and T-SQL, built on
 kiln [file.sql] [-S server] [-d database] [-U user | -E] [-C]
 kiln [file.sql] --connection-string "<connection string>"
 kiln [file.sql] --profile <name>        # from ~/.config/kiln/connections.json
+kiln [file.sql] --vim                   # Vim keys in the editor for this run (--no-vim: off)
 ```
 
 With nothing to connect to, Kiln lists the saved connections. There, `n` adds one, `e` edits and `d` deletes the
@@ -53,6 +55,51 @@ is used when no option names a server.
 | Ctrl+C | In the grid: copy the row, tab separated |
 | Ctrl+P, F1 | Command palette: every command with its key |
 | Ctrl+Q | Quit (asks if there are unsaved changes) |
+
+## Vim mode
+
+Off by default. Turn it on with `kiln --vim` (this run only), with "toggle Vim mode" in the command palette
+(Ctrl+P), or `:set vim`; the last two are remembered in `~/.config/kiln/settings.json`, next to the saved
+connections, and `--no-vim` switches it off for one run. A missing or unreadable settings file means the
+defaults.
+
+With it on, the editor is modal: Normal, Insert (`i a I A o O`, Esc to leave), Visual (`v`, `V`), and the `:` and
+`/` `?` lines. The status bar names the mode and the half-typed command (`NORMAL 2d`), the `:` line takes
+the bottom row as in Vim, and the cursor is a block in Normal and Visual and a bar in Insert. The help bar lists
+what the current mode can do. The results grid is unchanged: Vim keys are for the editor only.
+
+- Motions: `h j k l`, `w b e`, `W B E`, `0 ^ $`, `gg G` (`5G`), `f F t T` with `;` `,`, `n N`, all with counts
+- Operators: `d c y > <` with a motion (`d2w`, `cw`, `y$`), doubled for lines (`dd`, `2yy`, `>>`), and on a Visual selection; `x X D C s S Y`
+- `p P` (also with a count), `u` and Ctrl+R, `J`, `r`, `/` and `?` (literal, smartcase)
+- Yanks and deletes also go to the system clipboard; a bracketed paste is typed in Insert mode
+- Not there: named registers, macros, text objects (`diw`), `.`, counts on inserts, `%`, marks, ranges and regexes in `:` and `/`
+
+Ex commands:
+
+| Command | Does |
+|---|---|
+| `:w`, `:w <path>` | Save (to the path given, which then becomes the buffer's file); without a file, asks for one. `!` changes nothing |
+| `:q` | Quit; asks first if there are unsaved changes. `:q!` discards them |
+| `:wq`, `:x` | Save and quit |
+| `:e <path>` | Open a file as Ctrl+O does: asks first if there are unsaved changes; `:e! <path>` discards them. `:e!` alone reloads the current file |
+| `:run` | Run the script, like F5 |
+| `:set vim`, `:set novim` | Vim keys on or off, remembered |
+| `:<n>`, `:$` | Go to a line |
+
+Anything else says `Not an editor command: foo`.
+
+Kiln's own keys keep working in every mode: F5/F8 run, F6/F9, Ctrl+P, Ctrl+S, Ctrl+O, Ctrl+N, Ctrl+F (find),
+Ctrl+Q. Where they overlap Vim's:
+
+- **Esc** leaves Insert, Visual and the `:` line, and drops half a command, before anything else. It cancels a running
+  query only when Vim is already in Normal mode with nothing pending, so one Esc from Insert and a second one cancels.
+  Ctrl+C cancels in any mode.
+- **Ctrl+R** is Vim's redo in Normal and Visual mode, so Kiln's replace is not on it there. Ctrl+H and the palette
+  still open find and replace, and Ctrl+R does in Insert mode.
+- **Ctrl+Z / Ctrl+Y** are unbound while Vim is on: `u` and Ctrl+R undo and redo, in steps the way Vim counts them
+  (a whole Insert session is one). Undoing back to the saved text clears `[+]` as before.
+- **Ctrl+A** (select all) is unbound; Ctrl+E (run) and Ctrl+F (find) win over Vim's scroll and page keys. PgUp/PgDn work.
+- Tab in Insert mode indents four spaces and Enter keeps the line's indentation, as in the plain editor.
 
 ## Planned
 
