@@ -10,8 +10,8 @@ internal readonly record struct PaneLayout(int EditorRows, int ResultsRows)
     /// <summary>Rows taken by the status bar and the help bar.</summary>
     public const int BottomRows = 2;
 
-    /// <summary>Tab bar, result set strip and table header: rows of the results pane that are not data.</summary>
-    public const int GridChrome = 3;
+    /// <summary>Rows of the results pane taken by its tab bar.</summary>
+    public const int TabBarRows = 1;
 
     /// <summary>Share of the free rows the editor gets when neither pane is maximized, in percent.</summary>
     public const int EditorPercent = 55;
@@ -19,8 +19,11 @@ internal readonly record struct PaneLayout(int EditorRows, int ResultsRows)
     /// <summary>The fewest rows either pane keeps when the split is resized: room for a few lines of script, or the results' tab bar and a row or two.</summary>
     public const int MinPaneRows = 3;
 
-    /// <summary>Rows of grid data in the results pane.</summary>
-    public int GridRows => Math.Max(0, ResultsRows - GridChrome);
+    /// <summary>
+    /// Rows of the Messages log. Only the log needs this: the grid is a keyed <c>Table</c>, so its size
+    /// comes back from layout as a <c>RegionChangedMsg</c> rather than from arithmetic here.
+    /// </summary>
+    public int LogRows => Math.Max(0, ResultsRows - TabBarRows);
 
     /// <summary>
     /// The split for a window <paramref name="height"/> rows tall. <paramref name="editorRows"/> is the

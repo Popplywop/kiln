@@ -3,6 +3,7 @@ using ConsoleForge.Core;
 using Kiln.Connection;
 using Kiln.Data.Execution;
 using Kiln.Editor;
+using Kiln.Keys;
 using Kiln.Results;
 using Kiln.Running;
 using Kiln.Views;
@@ -28,6 +29,45 @@ public class KilnViewTests
         }).Relayout();
 
     private static string[] Draw(KilnModel m) => TextScreen.Draw(m.View(), m.Width, m.Height);
+
+    [Fact]
+    public void The_focused_grid_draws_its_selected_row_in_the_focused_style_and_an_unfocused_one_does_not()
+    {
+        var m = Model();
+        m = m with { Run = new RunState { Id = 1, Handle = new RunHandle(), Script = "x", Started = default, Now = default } };
+        m = (KilnModel)m.Update(new QueryEventMsg(1, new ResultSetStarted(0, 0, Columns))).Model;
+        m = (KilnModel)m.Update(new QueryEventMsg(1, new RowsReceived(0, 0, [new object?[] { 1, "ada" }, new object?[] { 2, "bob" }]))).Model;
+
+        // Theme.Default's focused style is empty, so a themed screen is needed to see the difference.
+        TextScreen Paint(KilnModel model) => TextScreen.Paint(model.View(), model.Width, model.Height, Theme.Dark);
+        static int RowOf(TextScreen s, string text) => Array.FindIndex(s.Lines, l => l.Contains(text));
+
+        var unfocused = Paint(m with { Focus = Pane.Editor });
+        var focused = Paint(m with { Focus = Pane.Results });
+
+        Assert.True(RowOf(focused, "ada") >= 0);
+        Assert.NotEqual(focused.StyleAt(10, RowOf(focused, "ada")), focused.StyleAt(10, RowOf(focused, "bob")));
+        Assert.Equal(unfocused.StyleAt(10, RowOf(unfocused, "ada")), unfocused.StyleAt(10, RowOf(unfocused, "bob")));
+    }
+
+    [Fact]
+    public void Layout_gives_the_grid_a_region_whose_height_is_the_pane_less_its_tab_bar()
+    {
+        // The grid's viewport is whatever the framework reports for this key. Tabs.Body is not
+        // traversed by layout, so a grid built inside it would silently never be reported.
+        var m = Model();
+        m = m with { Run = new RunState { Id = 1, Handle = new RunHandle(), Script = "x", Started = default, Now = default } };
+        m = (KilnModel)m.Update(new QueryEventMsg(1, new ResultSetStarted(0, 0, Columns))).Model;
+
+        var view = m.View();
+        var layout = ConsoleForge.Layout.LayoutEngine.Resolve(view, m.Width, m.Height);
+        var grid = ConsoleForge.Core.FocusManager.CollectFocusable(view).Single(f => f.FocusKey == ResultGrid.Key);
+
+        Assert.True(layout.TryGetRegion(grid, out var region));
+        // Tab bar, set strip; the Table's own header row is still inside the region.
+        Assert.Equal(m.Layout.ResultsRows - PaneLayout.TabBarRows - 1, region.Height);
+        Assert.Equal(m.Width, region.Width);
+    }
 
     [Fact]
     public void Main_screen_has_gutter_text_tabs_status_and_help()

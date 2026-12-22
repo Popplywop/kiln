@@ -10,9 +10,16 @@ namespace Kiln.Views;
 /// The result grid: key handling and the <see cref="Table"/> for one result set. Selection and
 /// scrolling are ConsoleForge's <see cref="TableState"/> (cell cursor, sideways scrolling); this file
 /// only connects it to Kiln's data, and is the one place that would change if the grid did.
+/// Keys go to the state, not to <c>Table.Update</c>: the model holds states, never the widget.
 /// </summary>
 internal static class ResultGrid
 {
+    /// <summary>
+    /// The table's <c>FocusKey</c>. One key for every set: only the set in view is drawn, so only one
+    /// table exists at a time and its region is the viewport of whichever set that is.
+    /// </summary>
+    public const string Key = "results-grid";
+
     /// <summary>Applies a navigation key; returns the same set when the key does nothing.</summary>
     public static ResultSetState HandleKey(ResultSetState set, KeyMsg key)
     {
@@ -32,6 +39,10 @@ internal static class ResultGrid
         {
             Separator = '│',
             HeaderStyle = Style.Default.Bold(true).Underline(),
+            // The key makes the framework report the table's region (the viewport) and highlight the
+            // selected row when HasFocus; Kiln's Focus, not ConsoleForge's, decides who has it.
+            FocusKey = Key,
+            HasFocus = focused,
         };
         // An unfocused grid shows no cursor, so it is clear which pane takes the keys.
         return focused ? table : table with { SelectedIndex = -1, SelectedColumn = -1 };

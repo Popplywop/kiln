@@ -13,7 +13,7 @@ public class ResultsStateTests
     private static ResultsState Fold(ResultsState state, params QueryEvent[] events) =>
         events.Aggregate(state, (s, e) => s.Apply(e));
 
-    private static ResultsState Sized() => new ResultsState().WithViewport(10, 80);
+    private static ResultsState Sized() => new ResultsState().WithGridViewport(10, 80);
 
     [Fact]
     public void Rows_stream_into_the_set_they_belong_to()

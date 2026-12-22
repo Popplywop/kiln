@@ -39,11 +39,18 @@ internal sealed record ResultsState
     /// <summary>Scroll of the Messages tab; selected index is the last line while following the tail.</summary>
     public ListState LogScroll { get; init; } = new();
 
-    /// <summary>Rows the grid and the log show at once; kept from layout so new sets start with it.</summary>
-    public int Viewport { get; init; }
+    /// <summary>Rows the grid shows at once, from the table's region; new sets start with it.</summary>
+    public int Viewport { get; init; } = DefaultGridRows;
 
-    /// <summary>Width of the pane, for the grid's sideways scrolling.</summary>
-    public int ViewportWidth { get; init; }
+    /// <summary>Width of the grid, for its sideways scrolling.</summary>
+    public int ViewportWidth { get; init; } = DefaultGridWidth;
+
+    /// <summary>
+    /// What the grid is assumed to be until its first region arrives (one frame after the first set is
+    /// drawn). Zero would make PageUp and PageDown do nothing; a typical pane is close enough that the
+    /// first frame scrolls sensibly and the real size corrects it at once.
+    /// </summary>
+    public const int DefaultGridRows = 10, DefaultGridWidth = 80;
 
     /// <summary>Errors reported by the last run.</summary>
     public int ErrorCount { get; init; }
@@ -60,22 +67,28 @@ internal sealed record ResultsState
         Tab = Tab,
         Viewport = Viewport,
         ViewportWidth = ViewportWidth,
-        LogScroll = new ListState(0, viewportHeight: Viewport + 2),
+        LogScroll = new ListState(0, viewportHeight: LogScroll.ViewportHeight),
     };
 
-    /// <summary>The pane resized to show <paramref name="rows"/> rows of grid or log.</summary>
-    public ResultsState WithViewport(int rows, int width)
+    /// <summary>
+    /// The grid's room, from the table's region. Every set takes it, not just the one in view: they
+    /// share one table, so switching sets must not bring back a size from an earlier layout.
+    /// </summary>
+    public ResultsState WithGridViewport(int rows, int width)
     {
         rows = Math.Max(0, rows);
+        width = Math.Max(0, width);
         if (rows == Viewport && width == ViewportWidth) return this;
         return this with
         {
             Viewport = rows,
             ViewportWidth = width,
             Sets = [.. Sets.Select(s => s.WithViewport(rows, width))],
-            LogScroll = LogScroll.WithViewport(rows + 2),
         };
     }
+
+    /// <summary>The Messages log resized to show <paramref name="rows"/> lines.</summary>
+    public ResultsState WithLogRows(int rows) => this with { LogScroll = LogScroll.WithViewport(Math.Max(0, rows)) };
 
     /// <summary>Show another tab.</summary>
     public ResultsState WithTab(ResultsTab tab) => this with { Tab = tab };

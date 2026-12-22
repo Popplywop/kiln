@@ -84,6 +84,12 @@ internal sealed partial record KilnModel
             case SaveFailedMsg failed:
                 return (this with { AfterSave = null }).Say("Save failed: " + failed.Error, error: true);
 
+            // The grid's room, from layout: its region less the header row (done in ResultsState).
+            case RegionChangedMsg { FocusKey: Views.ResultGrid.Key } region:
+                return this with { Results = Results.WithGridViewport(region.Region.Height - 1, region.Region.Width) };
+            // A click on the grid. Kiln keeps its own focus (F6), so the framework's Tab order is not used.
+            case FocusRequestedMsg { Key: Views.ResultGrid.Key } when Overlay is null:
+                return (this with { Focus = Pane.Results }).Relayout();
             case SwitchFocusMsg:
                 // Focusing a pane that is hidden by the other's maximizing would show nothing, so it restores the split.
                 return (this with { Focus = Focus == Pane.Editor ? Pane.Results : Pane.Editor, Maximized = null }).Relayout();

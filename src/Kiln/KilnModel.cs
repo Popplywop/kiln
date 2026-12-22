@@ -134,8 +134,8 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         return this with
         {
             Editor = Editor.WithViewport(Math.Max(1, layout.EditorRows - FindBarRows)),
-            // The log has no set strip or header, so it shows two more rows than the grid.
-            Results = Results.WithViewport(layout.GridRows, Width),
+            // The grid's size is not worked out here: its Table reports it as a RegionChangedMsg.
+            Results = Results.WithLogRows(layout.LogRows),
         };
     }
 
