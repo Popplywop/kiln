@@ -25,6 +25,12 @@ internal sealed partial record KilnModel
                 return CopyFromGrid(row.WithHeaders ? GridPart.RowWithHeaders : GridPart.Row);
             case CopyColumnMsg column:
                 return CopyFromGrid(column.WithHeader ? GridPart.ColumnWithHeader : GridPart.Column);
+            case DatabasesMsg:
+                return OpenDatabases();
+            case DatabasesListedMsg listed:
+                return OnDatabasesListed(listed);
+            case UseDatabaseMsg use:
+                return UseDatabase(use.Database);
             case ExportMsg:
                 return OpenExport();
             case ExportChosenMsg chosen:

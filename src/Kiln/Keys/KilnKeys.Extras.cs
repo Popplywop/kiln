@@ -16,6 +16,12 @@ internal static partial class KilnKeys
 
     // The grid's copy keys are bare letters, so they exist as keys only while the grid has the keyboard; from
     // anywhere else (and in the palette) they are the same commands without one.
+    /// <summary>
+    /// Switch the buffer's database. Ctrl+U is SSMS's key; Vim keeps it for half a page up, and the Plan tab for
+    /// scrolling its details, so there it is a palette entry (and Vim has <c>:use</c>).
+    /// </summary>
+    public static readonly KeyBinding SwitchDatabase = new("ctrl+u", "switch database…", KeyPattern.WithCtrl(ConsoleKey.U));
+
     private static readonly KeyBinding CopyCell = new("y", "grid: copy cell", KeyPattern.OfChar('y'));
     private static readonly KeyBinding CopyRowWithHeaders = new("Y", "grid: copy row with headers", KeyPattern.OfChar('Y'));
     private static readonly KeyBinding CopyColumn = new("c", "grid: copy column", KeyPattern.OfChar('c'));
@@ -37,6 +43,8 @@ internal static partial class KilnKeys
         map.On(InGrid(CopyColumnWithHeader, c), () => new CopyColumnMsg(true));
         map.On(CopyAll with { Enabled = c.HasRows && !c.OnPlan }, () => new ExportChosenMsg(Data.Export.ExportFormat.Tsv, ToFile: false));
         map.On(History, () => new HistoryMsg());
+        var ctrlUTaken = c.VimEditing || c is { Focus: Pane.Results, OnPlan: true };
+        map.On(ctrlUTaken ? SwitchDatabase with { Patterns = [], HelpKey = "" } : SwitchDatabase, () => new DatabasesMsg());
         map.On(Export with { Enabled = c.HasRows && !c.OnPlan }, () => new ExportMsg());
     }
 }

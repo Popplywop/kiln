@@ -36,3 +36,14 @@ internal sealed record CopyRowMsg(bool WithHeaders) : IMsg;
 
 /// <summary>Copy the grid's current column, with its name first when <paramref name="WithHeader"/>.</summary>
 internal sealed record CopyColumnMsg(bool WithHeader) : IMsg;
+
+// ── Databases ────────────────────────────────────────────────────────────────
+
+/// <summary>Open the database switcher.</summary>
+internal sealed record DatabasesMsg : IMsg;
+
+/// <summary>The server's databases, read for buffer <paramref name="BufferId"/>'s switcher.</summary>
+internal sealed record DatabasesListedMsg(int BufferId, IReadOnlyList<Data.Catalog.CatalogDatabase> Databases, string? Error) : IMsg;
+
+/// <summary>Switch the active buffer to <paramref name="Database"/>.</summary>
+internal sealed record UseDatabaseMsg(string Database) : IMsg;

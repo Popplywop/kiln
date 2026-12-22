@@ -80,6 +80,8 @@ internal sealed partial record KilnModel
                 return SaveAll(new QuitAction());
             case "set":
                 return Set(ex.Args);
+            case "use":
+                return UseCommand(ex.Args);
         }
         return Say($"Not an editor command: {ex.Name}", error: true);
     }
