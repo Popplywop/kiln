@@ -15,7 +15,7 @@ namespace Kiln.Data.Catalog;
 /// of SQL here. The connection string can hold a password, so the type never prints it.
 /// </para>
 /// </summary>
-public sealed class CatalogClient
+public sealed partial class CatalogClient
 {
     private readonly string _connectionString;
 
