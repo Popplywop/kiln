@@ -33,6 +33,11 @@ internal sealed record ConfirmUnsavedOverlay(PendingAction Then) : Overlay;
 /// <param name="Then">What to do once it is written, if the save was asked for by one.</param>
 internal sealed record SaveAsOverlay(TextInputState Path, PendingAction? Then = null) : Overlay;
 
+/// <summary>A prompt for the name to save the current connection under.</summary>
+/// <param name="Name">The name typed so far.</param>
+/// <param name="Error">Why it cannot be used.</param>
+internal sealed record SaveProfileOverlay(TextInputState Name, string? Error = null) : Overlay;
+
 /// <summary>
 /// The open-file prompt: a path being typed and the entries of the directory it points into.
 /// The listing is read by a command and arrives as a message; what matches the typed name is

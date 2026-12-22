@@ -17,6 +17,15 @@ internal sealed record ConnectedMsg(int Attempt, SqlSession Session, SessionInfo
 /// <summary>A connection attempt failed; <paramref name="Error"/> is the server's or driver's message.</summary>
 internal sealed record ConnectFailedMsg(int Attempt, string Error) : IMsg;
 
+/// <summary>The saved connections were written to disk.</summary>
+internal sealed record ProfilesSavedMsg : IMsg;
+
+/// <summary>Writing the saved connections failed.</summary>
+internal sealed record ProfilesSaveFailedMsg(string Error) : IMsg;
+
+/// <summary>Ask for a name and save the connection in use as a profile.</summary>
+internal sealed record SaveConnectionMsg : IMsg;
+
 // ── Editing and highlighting ─────────────────────────────────────────────────
 
 /// <summary>Typing paused: tokenize and parse the buffer as it was at <paramref name="Version"/>.</summary>

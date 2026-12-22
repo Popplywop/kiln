@@ -293,4 +293,61 @@ public class KilnViewTests
         Assert.DoesNotContain("Find", Draw(m)[m.Layout.EditorRows - 1]);
         Assert.Null(screen.StyleAt(3, 0).Bg);
     }
+
+    // ── Saved connections ────────────────────────────────────────────────────
+
+    private static KilnModel OnConnectScreen(params Kiln.Data.Connections.ConnectionProfile[] profiles) =>
+        KilnModel.Start(ConnectState.Choose(profiles), new EditorState()) with { Width = 100, Height = 24 };
+
+    private static KilnModel Press(KilnModel m, ConsoleKey key, char? c = null) => (KilnModel)m.Update(new KeyMsg(key, c)).Model;
+
+    [Fact]
+    public void Connect_screen_lists_profiles_and_the_keys_to_manage_them()
+    {
+        var m = OnConnectScreen(new Kiln.Data.Connections.ConnectionProfile("dev", "localhost", "master"), new Kiln.Data.Connections.ConnectionProfile("prod", "db"));
+        var screen = Draw(m);
+        Assert.Contains(screen, l => l.Contains("dev") && l.Contains("localhost/master"));
+        Assert.Contains("n new", screen[^1]);
+        Assert.Contains("e edit", screen[^1]);
+        Assert.Contains("d delete", screen[^1]);
+
+        Assert.Contains(Draw(OnConnectScreen()), l => l.Contains("Press n to add one"));
+    }
+
+    [Fact]
+    public void Connect_screen_draws_the_form_with_no_password_field()
+    {
+        var m = Press(OnConnectScreen(new Kiln.Data.Connections.ConnectionProfile("dev", "localhost", "master", Kiln.Data.Connections.AuthenticationKind.SqlLogin, "sa")), ConsoleKey.E, 'e');
+        var screen = Draw(m);
+        Assert.Contains(screen, l => l.Contains("Edit connection"));
+        Assert.Contains(screen, l => l.Contains("Name") && l.Contains("dev"));
+        Assert.Contains(screen, l => l.Contains("Server") && l.Contains("localhost"));
+        Assert.Contains(screen, l => l.Contains("Database") && l.Contains("master"));
+        Assert.Contains(screen, l => l.Contains("Sign in") && l.Contains("SQL login"));
+        Assert.Contains(screen, l => l.Contains("User") && l.Contains("sa"));
+        Assert.DoesNotContain(screen, l => l.Contains("Password"));
+        Assert.Contains("enter save", screen[^1]);
+
+        // Integrated sign-in has no user row.
+        var integrated = Press(Press(Press(Press(m, ConsoleKey.Tab), ConsoleKey.Tab), ConsoleKey.Tab), ConsoleKey.RightArrow);
+        Assert.DoesNotContain(Draw(integrated), l => l.TrimStart().StartsWith("│User") || l.Contains(" User "));
+        Assert.Contains(Draw(integrated), l => l.Contains("Windows integrated"));
+    }
+
+    [Fact]
+    public void Connect_screen_asks_before_deleting()
+    {
+        var m = Press(OnConnectScreen(new Kiln.Data.Connections.ConnectionProfile("dev", "localhost")), ConsoleKey.D, 'd');
+        Assert.Contains(Draw(m), l => l.Contains("Delete 'dev'?"));
+    }
+
+    [Fact]
+    public void Save_connection_prompt_names_what_it_stores()
+    {
+        var m = Model() with { Connect = ConnectState.For(ConnectionTarget.FromConnectionString("Server=x;Integrated Security=true"), []) };
+        m = (KilnModel)m.Update(new SaveConnectionMsg()).Model;
+        var screen = Draw(m);
+        Assert.Contains(screen, l => l.Contains("Save connection"));
+        Assert.Contains(screen, l => l.Contains("never the password"));
+    }
 }

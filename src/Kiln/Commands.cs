@@ -47,6 +47,25 @@ internal static class Commands
         }
     });
 
+    /// <summary>
+    /// Writes the saved connections to <paramref name="path"/>. Takes profiles, which have no password
+    /// field, so there is nothing secret to leak into the file from here; replies with
+    /// <see cref="ProfilesSavedMsg"/> or <see cref="ProfilesSaveFailedMsg"/>.
+    /// </summary>
+    public static ICmd SaveProfiles(string path, IReadOnlyList<Data.Connections.ConnectionProfile> profiles) => Cmd.Run(ct =>
+        Task.Run(() =>
+        {
+            try
+            {
+                new Data.Connections.ProfileStore(path).Save(profiles);
+                return (IMsg)new ProfilesSavedMsg();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                return new ProfilesSaveFailedMsg(e.Message);
+            }
+        }, ct));
+
     /// <summary>Lists <paramref name="directory"/>; replies with <see cref="DirectoryListedMsg"/>.</summary>
     public static ICmd ListDirectory(string directory) => Cmd.Run(ct =>
         Task.Run(() =>

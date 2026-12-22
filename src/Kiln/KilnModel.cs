@@ -88,6 +88,9 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
     /// <summary>What to do as soon as the save in flight succeeds: quit, or replace the buffer.</summary>
     public PendingAction? AfterSave { get; init; }
 
+    /// <summary>The file the saved connections live in.</summary>
+    public string ProfilesPath { get; init; } = Data.Connections.ProfileStore.DefaultPath;
+
     /// <summary>The directory Kiln was started in; where a relative path starts when the buffer has no file.</summary>
     public string WorkingDirectory { get; init; } = Environment.CurrentDirectory;
 

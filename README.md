@@ -21,7 +21,10 @@ kiln [file.sql] --connection-string "<connection string>"
 kiln [file.sql] --profile <name>        # from ~/.config/kiln/connections.json
 ```
 
-With nothing to connect to, Kiln lists the saved connections. `KILN_CONNECTION` holds a connection string and
+With nothing to connect to, Kiln lists the saved connections. There, `n` adds one, `e` edits and `d` deletes the
+selected one (name, server, database, SQL login or integrated sign-in, and whether to trust the server
+certificate); "save connection as profile" in the palette (Ctrl+P) saves the one in use. Passwords are never
+saved: a SQL login is asked for its password each time. `KILN_CONNECTION` holds a connection string and
 is used when no option names a server.
 
 ## Keys

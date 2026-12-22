@@ -85,6 +85,9 @@ internal static class KilnKeys
     private static readonly KeyBinding EnterNext = new("enter", "next");
     private static readonly KeyBinding ShiftEnterPrevious = new("shift+enter", "previous");
 
+    /// <summary>Save the connection in use as a profile; reachable from the palette only.</summary>
+    public static readonly KeyBinding SaveConnection = new("", "save connection as profile");
+
     /// <summary>Move focus between editor and results.</summary>
     public static readonly KeyBinding SwitchFocus = new("F6", "switch pane", KeyPattern.Of(ConsoleKey.F6));
 
@@ -151,6 +154,7 @@ internal static class KilnKeys
             .On(Run, () => new RunScriptMsg())
             .On(RunStatement, () => new RunStatementMsg())
             .On(Save, () => new SaveMsg())
+            .On(SaveConnection, () => new SaveConnectionMsg())
             .On(OpenFile, () => new OpenFileMsg())
             .On(NewFile, () => new NewFileMsg())
             .On(SwitchFocus, () => new SwitchFocusMsg())

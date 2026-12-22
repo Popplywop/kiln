@@ -21,6 +21,17 @@ internal static class OverlayView
             ]),
             56, 5),
         OpenFileOverlay o => OpenFile(o, m),
+        SaveProfileOverlay p => new Modal(
+            "Save connection",
+            new Container(Axis.Vertical,
+            [
+                new TextInput(p.Name, "name") { HasFocus = true },
+                p.Error is { } error
+                    ? new TextBlock(" " + error, Theming.Error) { Wrap = false }
+                    : new TextBlock(" Saves server, database and login; never the password.", Theming.Muted) { Wrap = false },
+                new TextBlock("enter to save · esc to cancel", Theming.Muted),
+            ]),
+            62, 6),
         SaveAsOverlay a => new Modal(
             "Save as",
             new Container(Axis.Vertical,

@@ -18,6 +18,12 @@ internal enum ConnectPhase
 
     /// <summary>The last attempt failed; <see cref="ConnectState.Error"/> says why.</summary>
     Failed,
+
+    /// <summary>Adding or editing a saved connection in <see cref="ConnectState.Form"/>.</summary>
+    EditingProfile,
+
+    /// <summary>Asking whether to delete the selected saved connection.</summary>
+    ConfirmingDelete,
 }
 
 /// <summary>The connect screen's state.</summary>
@@ -40,6 +46,15 @@ internal sealed record ConnectState
 
     /// <summary>The server's or driver's message for the last failure.</summary>
     public string? Error { get; init; }
+
+    /// <summary>The add/edit form, while <see cref="Phase"/> is <see cref="ConnectPhase.EditingProfile"/>.</summary>
+    public ProfileForm? Form { get; init; }
+
+    /// <summary>A line under the list: what was just saved or deleted, or why saving failed.</summary>
+    public string? Note { get; init; }
+
+    /// <summary>Whether <see cref="Note"/> is a problem.</summary>
+    public bool NoteIsError { get; init; }
 
     /// <summary>Identifies the attempt in flight, so a reply to an abandoned one is ignored.</summary>
     public int Attempt { get; init; }

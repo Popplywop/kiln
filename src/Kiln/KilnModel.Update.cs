@@ -109,6 +109,12 @@ internal sealed partial record KilnModel
                 return Editor.IsDirty ? this with { Overlay = new ConfirmUnsavedOverlay(new QuitAction()) } : Perform(new QuitAction());
             case OpenFileMsg:
                 return OpenPrompt();
+            case SaveConnectionMsg:
+                return SaveConnectionPrompt();
+            case ProfilesSavedMsg:
+                return this;
+            case ProfilesSaveFailedMsg bad:
+                return Say("Could not save connections: " + bad.Error, error: true);
             case NewFileMsg:
                 return Editor.IsDirty ? this with { Overlay = new ConfirmUnsavedOverlay(new NewFileAction()) } : Perform(new NewFileAction());
             case DirectoryListedMsg listed:
@@ -359,6 +365,9 @@ internal sealed partial record KilnModel
 
             case OpenFileOverlay open:
                 return UpdateOpenPrompt(open, msg);
+
+            case SaveProfileOverlay save:
+                return UpdateSaveProfile(save, msg);
         }
         return this;
     }
