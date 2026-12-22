@@ -8,15 +8,17 @@
   </PropertyGroup>
 
   <!--
-    Kiln grows with ConsoleForge: a gap found here is filled in the framework, and Kiln
-    uses it before ConsoleForge ships it. So a ConsoleForge checkout next to this one
-    (../ConsoleForge, or ConsoleForgeRoot) is referenced as source. Without one, or with
-    UseConsoleForgePackage=true (releases), the NuGet package is used instead.
+    Kiln builds against the ConsoleForge NuGet package (ConsoleForgeVersion), so a plain clone
+    builds on its own. Kiln also grows with ConsoleForge: a gap found here is filled in the
+    framework and used here before it ships. For that, set UseConsoleForgeSource=true (as a
+    property or an environment variable) to reference a ConsoleForge checkout as source:
+    ../ConsoleForge, or ConsoleForgeRoot. Opt-in, because an old checkout that merely sits next
+    to Kiln would otherwise be built in place of the package and fail with missing types.
   -->
   <PropertyGroup>
     <ConsoleForgeRoot Condition="'$(ConsoleForgeRoot)' == ''">$(MSBuildThisFileDirectory)..\ConsoleForge\</ConsoleForgeRoot>
     <ConsoleForgeProject>$(ConsoleForgeRoot)src\ConsoleForge\ConsoleForge.csproj</ConsoleForgeProject>
-    <UseConsoleForgePackage Condition="'$(UseConsoleForgePackage)' == '' and !Exists('$(ConsoleForgeProject)')">true</UseConsoleForgePackage>
+    <UseConsoleForgePackage Condition="'$(UseConsoleForgeSource)' != 'true'">true</UseConsoleForgePackage>
     <ConsoleForgeVersion>0.10.0</ConsoleForgeVersion>
   </PropertyGroup>
 </Project>

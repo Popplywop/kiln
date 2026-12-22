@@ -13,8 +13,25 @@ permissions:
   contents: read
 
 jobs:
+  # What a plain clone does: no ConsoleForge checkout, the NuGet package (ConsoleForgeVersion).
+  # Red here while build-and-test is green means main uses a framework change that has not
+  # shipped yet, and a clone will not build until ConsoleForge is released and the version bumped.
+  package-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.x'
+      - name: Build
+        run: dotnet build Kiln.slnx -c Release
+      - name: Test
+        run: dotnet test Kiln.slnx -c Release --no-build
+
   build-and-test:
     runs-on: ubuntu-latest
+    env:
+      UseConsoleForgeSource: 'true'
 
     services:
       sqlserver:
@@ -29,8 +46,8 @@ jobs:
           --health-interval 10s --health-timeout 5s --health-retries 12
 
     steps:
-      # Kiln builds against ConsoleForge's source, checked out beside it, so it can use
-      # framework changes that have not shipped yet.
+      # This job builds against ConsoleForge's source (UseConsoleForgeSource), checked out
+      # beside Kiln, so it can use framework changes that have not shipped yet.
       - uses: actions/checkout@v4
         with:
           path: kiln
