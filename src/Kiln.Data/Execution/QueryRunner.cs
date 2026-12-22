@@ -158,7 +158,15 @@ public sealed class QueryRunner
             command.StatementCompleted += OnStatementCompleted;
             try
             {
-                await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                // Not ExecuteReaderAsync(ct): SqlClient hands the token to SqlCommand.Cancel at once, and a Cancel
+                // that arrives before the request has really gone out (the call returns first) is dropped without
+                // an attention being sent, and so is every later one. Esc right after F5 then left a WAITFOR
+                // running to its end. So the cancel is held back until the request has had a moment to leave.
+                ct.ThrowIfCancellationRequested();
+                var begun = Stopwatch.StartNew();
+                var executing = command.ExecuteReaderAsync(CancellationToken.None);
+                using var cancel = ct.Register(() => _ = CancelWhenSentAsync(command, begun));
+                await using var reader = await executing.ConfigureAwait(false);
                 await FlushAsync().ConfigureAwait(false);
                 do
                 {
@@ -192,6 +200,16 @@ public sealed class QueryRunner
             {
                 command.StatementCompleted -= OnStatementCompleted;
             }
+        }
+
+        private static readonly TimeSpan RequestSettleTime = TimeSpan.FromMilliseconds(50);
+
+        private static async Task CancelWhenSentAsync(SqlCommand command, Stopwatch sinceExecute)
+        {
+            var wait = RequestSettleTime - sinceExecute.Elapsed;
+            if (wait > TimeSpan.Zero) await Task.Delay(wait).ConfigureAwait(false);
+            try { command.Cancel(); }
+            catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException) { /* the batch is over */ }
         }
 
         // The server answers a cancel with an attention, which SqlClient surfaces as a SqlException
