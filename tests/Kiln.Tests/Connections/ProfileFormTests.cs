@@ -22,13 +22,13 @@ public class ProfileFormTests
         var f = ProfileForm.New();
         Assert.Equal(ProfileField.Name, f.Field);
         var order = new List<ProfileField>();
-        for (var i = 0; i < 6; i++) { f = Tab(f); order.Add(f.Field); }
-        Assert.Equal([ProfileField.Server, ProfileField.Database, ProfileField.Auth, ProfileField.User, ProfileField.Trust, ProfileField.Name], order);
+        for (var i = 0; i < 7; i++) { f = Tab(f); order.Add(f.Field); }
+        Assert.Equal([ProfileField.Server, ProfileField.Database, ProfileField.Auth, ProfileField.User, ProfileField.Trust, ProfileField.Environment, ProfileField.Name], order);
 
         f = ProfileForm.New() with { Auth = AuthenticationKind.WindowsIntegrated, Field = ProfileField.Auth };
         Assert.Equal(ProfileField.Trust, Tab(f).Field);
         Assert.Equal(ProfileField.Auth, Tab(Tab(f), shift: true).Field);
-        Assert.Equal(ProfileField.Trust, Press(ProfileForm.New() with { Field = ProfileField.Name }, ConsoleKey.UpArrow).Field); // wraps
+        Assert.Equal(ProfileField.Environment, Press(ProfileForm.New() with { Field = ProfileField.Name }, ConsoleKey.UpArrow).Field); // wraps
     }
 
     [Fact]

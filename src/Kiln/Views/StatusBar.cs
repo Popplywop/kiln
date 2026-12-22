@@ -5,6 +5,8 @@ using ConsoleForge.Layout;
 using ConsoleForge.Styling;
 using ConsoleForge.Widgets;
 
+using Kiln.Data.Connections;
+
 namespace Kiln.Views;
 
 /// <summary>The bottom line: connection, run state, parse errors, file and cursor position.</summary>
@@ -51,7 +53,15 @@ internal static class StatusBar
             if (vim.Message.Length > 0) parts.Add((vim.Message, Style.Default));
         }
         // A buffer opens its own session on its first run, so until then there is no SPID to show.
-        if (m.Info is { } info) parts.Add(($"{info.Server} · {info.Database}" + (info.Spid > 0 ? $" · spid {info.Spid}" : " · connects on run"), Theming.Accent));
+        // A tagged connection says so and takes the tag's colour: production is the one thing that looks wrong.
+        if (m.Info is { } info)
+        {
+            var env = m.Env;
+            parts.Add(((env == Data.Connections.ConnectionEnvironment.None ? "" : env.Label() + " · ") + $"{info.Server} · {info.Database}" + (info.Spid > 0 ? $" · spid {info.Spid}" : " · connects on run"),
+                env == Data.Connections.ConnectionEnvironment.None ? Theming.Accent : Theming.Env(env).Bold()));
+        }
+        // A transaction left open holds locks and is rolled back by closing: never to be forgotten.
+        if (m.OpenTransactions > 0) parts.Add(($"TRAN {m.OpenTransactions}", Theming.Warning.Bold()));
         parts.Add((m.Notice ?? State(m), m.Notice is null ? StateStyle(m) : Style.Default));
         if (m.IncludeActualPlan) parts.Add(("actual plan on", Theming.Accent));
         // Queries running in buffers that are not in front, which the state above does not speak of.

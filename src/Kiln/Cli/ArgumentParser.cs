@@ -1,3 +1,5 @@
+using Kiln.Data.Connections;
+
 namespace Kiln.Cli;
 
 /// <summary>What parsing the command line produced.</summary>
@@ -6,7 +8,7 @@ namespace Kiln.Cli;
 /// <param name="Exit">Text to print before exiting without starting the UI (help, version), or null.</param>
 internal sealed record ParseResult(LaunchOptions? Options, string? Error = null, string? Exit = null);
 
-/// <summary>Parses <c>kiln [file.sql] [-S server] [-d database] [-U user] [-E] [-C] [--vim | --no-vim] [--connection-string s | --profile name]</c>.</summary>
+/// <summary>Parses <c>kiln [file.sql] [-S server] [-d database] [-U user] [-E] [-C] [--env tag] [--vim | --no-vim] [--connection-string s | --profile name]</c>.</summary>
 internal static class ArgumentParser
 {
     /// <summary>Environment variable holding a raw connection string.</summary>
@@ -23,6 +25,7 @@ internal static class ArgumentParser
           -C, --trust-server-certificate   accept the server's certificate without validation
               --connection-string <s>      a full connection string
               --profile <name>             a saved connection (~/.config/kiln/connections.json)
+              --env <dev|test|prod|none>   tag the connection (colours it and, for prod, asks before dangerous statements)
               --vim                        Vim keys in the editor for this run (the setting is changed from the palette or :set)
               --no-vim                     plain editing for this run, whatever the setting says
               --no-restore                 start without the buffers of the last session (the new session replaces it)
@@ -72,6 +75,11 @@ internal static class ArgumentParser
                     if (Value(arg) is not { } user) return Missing(arg);
                     o = o with { User = user };
                     break;
+                case "--env" or "--environment":
+                    if (Value(arg) is not { } tag) return Missing(arg);
+                    if (!ConnectionEnvironments.TryParse(tag, out var environment)) return new ParseResult(null, $"{arg} takes dev, test, prod or none, not '{tag}'.");
+                    o = o with { Environment = environment };
+                    break;
                 case "--vim":
                     o = o with { Vim = true };
                     break;
@@ -110,6 +118,8 @@ internal static class ArgumentParser
         // The environment is the last resort: anything on the command line wins over it.
         if (!o.HasTarget && getEnvironmentVariable(ConnectionVariable) is { Length: > 0 } env)
             o = o with { ConnectionString = env };
+        if (o.Environment is not null && !o.HasTarget)
+            return new ParseResult(null, "--env tags a connection: give -S, --profile or --connection-string, or set KILN_CONNECTION.");
 
         return new ParseResult(o);
     }

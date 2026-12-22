@@ -4,6 +4,7 @@ using ConsoleForge.Core;
 
 using Kiln.Buffers;
 using Kiln.Connection;
+using Kiln.Data.Connections;
 using Kiln.Editor;
 using Kiln.Keys;
 using Kiln.Results;
@@ -74,6 +75,7 @@ internal sealed partial record KilnModel
         Catalog = Catalog,
         Switching = Switching,
         Deferred = Deferred,
+        OpenTransactions = OpenTransactions,
     };
 
     /// <summary>Every buffer, the active one as it is now.</summary>
@@ -97,6 +99,7 @@ internal sealed partial record KilnModel
         Catalog = b.Catalog,
         Switching = b.Switching,
         Deferred = b.Deferred,
+        OpenTransactions = b.OpenTransactions,
     };
 
     private KilnModel Entered(int index)
@@ -145,7 +148,8 @@ internal sealed partial record KilnModel
             var front = KeyOf(all[ActiveIndex]);
             // Only a buffer somewhere else than the one in front is marked, and only when there is a choice of servers at all.
             return [.. all.Select((b, i) => new BufferTab(i + 1, b.Editor.DisplayName, b.Editor.IsDirty, b.IsBusy, i == ActiveIndex, b.Info?.Database,
-                i != ActiveIndex && KeyOf(b) is { } key && key != front ? b.Opener?.Server ?? b.Info?.Server : null))];
+                i != ActiveIndex && KeyOf(b) is { } key && key != front ? b.Opener?.Server ?? b.Info?.Server : null,
+                b.Opener?.Environment ?? ConnectionEnvironment.None, b.OpenTransactions))];
         }
     }
 
@@ -359,4 +363,7 @@ internal sealed partial record KilnModel
 /// <param name="Active">The buffer in front.</param>
 /// <param name="Database">The database its session is in.</param>
 /// <param name="OtherServer">The server it is on, when that is not the server of the buffer in front; null otherwise.</param>
-internal sealed record BufferTab(int Number, string Name, bool Dirty, bool Running, bool Active, string? Database = null, string? OtherServer = null);
+/// <param name="Env">The connection's environment tag.</param>
+/// <param name="Transactions">Transactions open on its session.</param>
+internal sealed record BufferTab(int Number, string Name, bool Dirty, bool Running, bool Active, string? Database = null, string? OtherServer = null,
+    ConnectionEnvironment Env = ConnectionEnvironment.None, int Transactions = 0);

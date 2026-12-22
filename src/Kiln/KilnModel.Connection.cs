@@ -68,7 +68,7 @@ internal sealed partial record KilnModel
         if (Screen != Screen.Main) return this;
         if (Refusal() is { } why) return Say(why, error: true);
         var entries = ConnectionChoices()
-            .Select(c => new CommandPaletteEntry(c.Note, c.Name == c.Detail ? c.Name : $"{c.Name}  {c.Detail}", Cmd.Msg(new ConnectBufferMsg(c.Target))))
+            .Select(c => new CommandPaletteEntry(c.Note, (c.Name == c.Detail ? c.Name : $"{c.Name}  {c.Detail}") + (c.Target.Environment == ConnectionEnvironment.None ? "" : $"  [{c.Target.Environment.Label()}]"), Cmd.Msg(new ConnectBufferMsg(c.Target))))
             // The key column is never empty: a keyless palette row has its text cut short.
             .Append(new CommandPaletteEntry("new", "New connection…", Cmd.Msg(new NewConnectionMsg())))
             .ToList();

@@ -1,6 +1,8 @@
 using ConsoleForge.Layout;
 using ConsoleForge.Styling;
 
+using Kiln.Data.Connections;
+
 namespace Kiln.Views;
 
 /// <summary>
@@ -22,24 +24,36 @@ internal static class BufferStrip
     /// there is no room for it): the buffer's server and database, or the database alone when that is all that fits.
     /// Between the corners, a border cell each side; it keeps a cell of its own and gives way when tabs need the room.
     /// </summary>
-    public static (int Budget, string Right) Budget(KilnModel m)
+    public static (int Budget, StyledText Right) Budget(KilnModel m)
     {
         var room = m.Width - (m.ExplorerShown ? m.ExplorerWidth : 0) - 4;
         var right = RightTitle(m, room, Math.Min(room, 24));
-        return (room - (right.Length > 0 ? right.Length + 1 : 0), right);
+        var width = right.PlainText.Length;
+        return (room - (width > 0 ? width + 1 : 0), right);
     }
 
     /// <summary>
     /// The buffer's <c>server · database</c> for the right-hand end of the editor's top edge, or just the database,
     /// or nothing, whichever leaves at least <paramref name="keep"/> of the <paramref name="room"/> to what is on the left.
+    /// A tagged connection puts its label first, as a chip in the tag's colour, and gives up the server and database before
+    /// the label: it is the part that must not be missed.
     /// </summary>
-    public static string RightTitle(KilnModel m, int room, int keep)
+    public static StyledText RightTitle(KilnModel m, int room, int keep)
     {
-        if (m.Info is not { Database.Length: > 0 } info) return "";
-        foreach (var candidate in new[] { $" {info.Server} · {info.Database} ", $" {info.Database} " })
-            if (room - candidate.Length - 1 >= keep) return candidate;
-        return "";
+        var env = m.Env;
+        var chip = env == ConnectionEnvironment.None ? "" : $" {env.Label()} ";
+        var info = m.Info is { Database.Length: > 0 } i ? i : null;
+        var rests = info is null ? new List<string>() : [$" {info.Server} · {info.Database} ", $" {info.Database} "];
+        foreach (var rest in rests)
+        {
+            if (room - chip.Length - rest.Length - 1 >= keep) return Compose(chip, rest, env);
+        }
+        // The tag alone is shown even where nothing else would be.
+        return chip.Length > 0 && room - chip.Length - 1 >= 0 ? Compose(chip, "", env) : new StyledText([]);
     }
+
+    private static StyledText Compose(string chip, string rest, ConnectionEnvironment env) =>
+        new([.. (chip.Length > 0 ? [new StyledSpan(chip, Theming.EnvChip(env))] : Array.Empty<StyledSpan>()), .. (rest.Length > 0 ? [new StyledSpan(rest, Style.Default)] : Array.Empty<StyledSpan>())]);
 
     /// <summary>The strip for <paramref name="tabs"/> in at most <paramref name="width"/> columns.</summary>
     public static StyledText Build(IReadOnlyList<BufferTab> tabs, int width)
@@ -110,6 +124,9 @@ internal static class BufferStrip
             yield return Of($" {tab.Number} {Shorten(tab.Name, squeeze)}", chip, i);
             // A buffer on another server than the one in front says which, so a query is never run against the wrong one by a glance.
             if (tab.OtherServer is { } server) yield return Of(" @" + ShortServer(server), chip, i);
+            // The tag and an open transaction ride on the tab itself: a buffer behind must not be a surprise.
+            if (tab.Env != ConnectionEnvironment.None) yield return Of(" " + tab.Env.Label(), tab.Active ? Theming.EnvChip(tab.Env) : Theming.Env(tab.Env).Bold(), i);
+            if (tab.Transactions > 0) yield return Of($" TRAN {tab.Transactions}", tab.Active ? Theming.Warning.Bold().Reverse(true) : Theming.Warning.Bold(), i);
             if (tab.Dirty) yield return Of(" ●", tab.Active ? chip : Theming.Warning, i);
             if (tab.Running) yield return Of(" ▶", tab.Active ? chip : Theming.Success, i);
             yield return Of(" ", chip, i);

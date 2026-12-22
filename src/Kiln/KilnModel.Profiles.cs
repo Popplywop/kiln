@@ -43,6 +43,8 @@ internal sealed partial record KilnModel
         // SqlClient's own default application name is not worth keeping in a profile.
         if (string.IsNullOrWhiteSpace(profile.ApplicationName) || profile.ApplicationName.Contains("SqlClient", StringComparison.Ordinal))
             profile = profile with { ApplicationName = "Kiln" };
+        // The tag the connection was started with (--env, or the saved connection it came from).
+        profile = profile with { Environment = Connect.Target.Environment };
         // The database in use now, which a USE may have changed since connecting.
         if (Info is { } info && !string.IsNullOrEmpty(info.Database)) profile = profile with { Database = info.Database };
 

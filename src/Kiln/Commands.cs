@@ -16,7 +16,7 @@ internal static class Commands
         try
         {
             var session = await SqlSession.OpenAsync(target.ConnectionString, ct).ConfigureAwait(false);
-            return new ConnectedMsg(attempt, session, new SessionInfo(session.Server, session.Database, session.Spid), new Data.Catalog.CatalogClient(target.ConnectionString), new Connection.SessionOpener(target.ConnectionString, target.DisplayName));
+            return new ConnectedMsg(attempt, session, new SessionInfo(session.Server, session.Database, session.Spid), new Data.Catalog.CatalogClient(target.ConnectionString), new Connection.SessionOpener(target.ConnectionString, target.DisplayName, target.Environment));
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -188,7 +188,7 @@ internal static class Commands
         {
             var session = await SqlSession.OpenAsync(target.ConnectionString, ct).ConfigureAwait(false);
             return new BufferSwitchedMsg(bufferId, token, session, new SessionInfo(session.Server, session.Database, session.Spid),
-                new Connection.SessionOpener(target.ConnectionString, target.DisplayName), new Data.Catalog.CatalogClient(target.ConnectionString));
+                new Connection.SessionOpener(target.ConnectionString, target.DisplayName, target.Environment), new Data.Catalog.CatalogClient(target.ConnectionString));
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
