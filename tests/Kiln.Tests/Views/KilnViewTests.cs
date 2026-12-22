@@ -51,6 +51,25 @@ public class KilnViewTests
     }
 
     [Fact]
+    public void Layout_gives_the_grid_a_region_whose_height_is_the_pane_less_its_tab_bar()
+    {
+        // The grid's viewport is whatever the framework reports for this key. Tabs.Body is not
+        // traversed by layout, so a grid built inside it would silently never be reported.
+        var m = Model();
+        m = m with { Run = new RunState { Id = 1, Handle = new RunHandle(), Script = "x", Started = default, Now = default } };
+        m = (KilnModel)m.Update(new QueryEventMsg(1, new ResultSetStarted(0, 0, Columns))).Model;
+
+        var view = m.View();
+        var layout = ConsoleForge.Layout.LayoutEngine.Resolve(view, m.Width, m.Height);
+        var grid = ConsoleForge.Core.FocusManager.CollectFocusable(view).Single(f => f.FocusKey == ResultGrid.Key);
+
+        Assert.True(layout.TryGetRegion(grid, out var region));
+        // Tab bar, set strip; the Table's own header row is still inside the region.
+        Assert.Equal(m.Layout.ResultsRows - PaneLayout.TabBarRows - 1, region.Height);
+        Assert.Equal(m.Width, region.Width);
+    }
+
+    [Fact]
     public void Main_screen_has_gutter_text_tabs_status_and_help()
     {
         var screen = Draw(Model("select 1\nfrom t"));
