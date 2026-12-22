@@ -199,4 +199,27 @@ public class KilnBorderTests
         var dirtyLine = Draw(dirty)[row];
         Assert.Equal(Theming.Warning.Fg, TextScreen.Paint(dirty.View(), m.Width, m.Height).StyleAt(dirtyLine.IndexOf("[+]"), row).Fg);
     }
+
+    [Fact]
+    public void Dialogs_are_rounded_boxes_with_a_padded_title_in_the_focus_colour()
+    {
+        var m = Model() with { Overlay = new SaveAsOverlay(new TextInputState()) };
+        var screen = Draw(m);
+        var top = Array.FindIndex(screen, l => l.Contains("╭─ Save as ─"));
+        Assert.True(top >= 0);
+
+        var painted = TextScreen.Paint(m.View(), m.Width, m.Height, ConsoleForge.Styling.Theme.Adaptive);
+        Assert.Equal(Theming.FocusedBorder, painted.StyleAt(screen[top].IndexOf('╭'), top).Fg);
+    }
+
+    [Fact]
+    public void A_dialog_wider_than_a_narrow_window_shrinks_to_it()
+    {
+        var m = Model(40, 12) with { Overlay = new SaveAsOverlay(new TextInputState()) };
+        var screen = Draw(m);
+        var top = Array.FindIndex(screen, l => l.Contains("Save as"));
+        Assert.True(top >= 0);
+        Assert.True(screen[top].IndexOf('╭') >= 1);
+        Assert.True(screen[top].IndexOf('╮') <= 38);
+    }
 }
