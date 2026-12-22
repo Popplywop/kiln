@@ -35,6 +35,14 @@ internal static class Theming
     public static Style Border(bool focused) =>
         Style.Default.Border(Borders.Rounded).BorderForeground(focused ? FocusedBorder : IdleBorder);
 
-    /// <summary>The status bar.</summary>
-    public static readonly Style Bar = Style.Default.Reverse(true);
+    /// <summary>Something that needs a look but is not wrong, such as unsaved changes.</summary>
+    public static readonly Style Warning = Style.Default.Foreground(Pair("#B35900", "#E5C07B"));
+
+    /// <summary>The Vim mode in the status bar: a reversed chip, green for typing, accent for the rest.</summary>
+    public static Style ModeChip(ConsoleForge.Core.VimMode mode) => mode switch
+    {
+        ConsoleForge.Core.VimMode.Insert => Success.Bold().Reverse(true),
+        ConsoleForge.Core.VimMode.Visual or ConsoleForge.Core.VimMode.VisualLine => Warning.Bold().Reverse(true),
+        _ => Accent.Reverse(true),
+    };
 }

@@ -182,4 +182,21 @@ public class KilnBorderTests
         Assert.Equal(5, PaneLayout.ClampEditorRows(28, 0, boxed: true));
         Assert.Equal(3, PaneLayout.ClampEditorRows(28, 0));
     }
+
+    [Fact]
+    public void The_status_bar_is_unboxed_and_colours_its_segments()
+    {
+        var m = Model();
+        var bar = TextScreen.Paint(m.View(), m.Width, m.Height, ConsoleForge.Styling.Theme.Adaptive);
+        var row = m.Height - 2;
+        var line = Draw(m)[row];
+
+        Assert.Equal(Theming.Accent.Fg, bar.StyleAt(line.IndexOf("srv"), row).Fg); // the connection
+        Assert.Equal(Theming.Muted.Fg, bar.StyleAt(line.IndexOf("ready") - 4, row).Fg); // the separator
+        Assert.Equal(Theming.Muted.Fg, bar.StyleAt(line.IndexOf("ready"), row).Fg);    // nothing has run yet
+
+        var dirty = (KilnModel)m.Update(new KeyMsg(ConsoleKey.C, 'c')).Model;
+        var dirtyLine = Draw(dirty)[row];
+        Assert.Equal(Theming.Warning.Fg, TextScreen.Paint(dirty.View(), m.Width, m.Height).StyleAt(dirtyLine.IndexOf("[+]"), row).Fg);
+    }
 }
