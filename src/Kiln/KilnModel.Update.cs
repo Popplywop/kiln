@@ -60,6 +60,7 @@ internal sealed partial record KilnModel
         if (UpdateWorkflow(msg) is { } workflow) return workflow;
         if (UpdateLimits(msg) is { } limits) return limits;
         if (UpdateSnippets(msg) is { } snippets) return snippets;
+        if (UpdateDiagnostics(msg) is { } diagnostics) return diagnostics;
 
         if (Find is { } find && Focus == Pane.Editor && msg is KeyMsg or PasteMsg && FindInput(find, msg) is { } handled)
             return handled;
@@ -347,6 +348,9 @@ internal sealed partial record KilnModel
         if (Results.Tab == ResultsTab.Messages)
             return this with { Results = Results with { LogScroll = Results.LogScroll.HandleKey(key) } };
 
+        if (Results.Tab == ResultsTab.Stats)
+            return this with { Results = Results with { Stats = Results.Stats.HandleKey(key) } };
+
         if (Results.CurrentSet is not { } set) return this;
         var next = Views.ResultGrid.HandleKey(set, key);
         return ReferenceEquals(next, set) ? this : this with { Results = Results.WithCurrent(next) };
@@ -372,7 +376,7 @@ internal sealed partial record KilnModel
     // ── Running ──────────────────────────────────────────────────────────────
 
     /// <summary>What a run would execute: the text, and the script lines it covers.</summary>
-    internal readonly record struct RunRequest(string Script, int StartLine, int LastLine, PlanMode? Plan = null);
+    internal readonly record struct RunRequest(string Script, int StartLine, int LastLine, PlanMode? Plan = null, bool? Statistics = null);
 
     /// <summary>The selection, or the whole script when nothing is selected.</summary>
     internal RunRequest PlanScript()
@@ -401,26 +405,28 @@ internal sealed partial record KilnModel
     private Step RunStatement() =>
         PlanStatement() is { } p ? StartRun(p.Script, p.StartLine, p.LastLine) : Say("No statement under the cursor.");
 
-    private Step StartRun(string script, int startLine, int lastLine, PlanMode? plan = null, bool confirmed = false)
+    private Step StartRun(string script, int startLine, int lastLine, PlanMode? plan = null, bool? statistics = null, bool confirmed = false)
     {
         // Resolved here, once, so a run waiting for its session to open keeps what was asked when it was.
         var mode = plan ?? (IncludeActualPlan ? PlanMode.Actual : PlanMode.None);
-        if (Session is null && Opener is null && Deferred is { } restored) return RunOnDeferred(restored, new RunRequest(script, startLine, lastLine, mode));
+        // An estimated plan executes nothing, so there is nothing to count.
+        var counting = mode != PlanMode.Estimated && (statistics ?? IncludeStatistics);
+        if (Session is null && Opener is null && Deferred is { } restored) return RunOnDeferred(restored, new RunRequest(script, startLine, lastLine, mode, counting));
         if (Session is null && Opener is null) return Say("Not connected.", error: true);
         if (Run is not null) return Say("A query is already running.", error: true);
         if (Switching is not null) return Say("Still connecting to " + Switching.Name + ".", error: true);
         if (string.IsNullOrWhiteSpace(script)) return Say("Nothing to run.");
         // Before anything is sent (and before a first run opens its session): what would destroy data is asked about once.
         if (!confirmed && DangerousIn(script, startLine, mode) is { Count: > 0 } risky)
-            return this with { Overlay = new ConfirmDangerousOverlay(new RunRequest(script, startLine, lastLine, mode), risky) };
+            return this with { Overlay = new ConfirmDangerousOverlay(new RunRequest(script, startLine, lastLine, mode, counting), risky) };
         // Every buffer after the first connects on its first run, not when it is opened.
-        if (Session is null) return ConnectThenRun(new RunRequest(script, startLine, lastLine, mode));
+        if (Session is null) return ConnectThenRun(new RunRequest(script, startLine, lastLine, mode, counting));
         // The handle is a fresh cancellation source: allocation, not I/O. Nothing runs until the
         // subscription it keys is started by the loop.
         var run = new Running.RunState
         {
             Id = NextRunId, Handle = new Running.RunHandle(), Script = script, StartLine = startLine, Plan = mode,
-            TimeoutSeconds = EffectiveTimeout().Seconds, MaxRows = EffectiveMaxRows().Rows,
+            TimeoutSeconds = EffectiveTimeout().Seconds, MaxRows = EffectiveMaxRows().Rows, Statistics = counting,
         };
         return this with
         {

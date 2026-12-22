@@ -86,6 +86,8 @@ internal sealed partial record KilnModel
                 return UpdateCellViewer(v, msg);
             case LimitOverlay l:
                 return UpdateLimitPrompt(l, msg);
+            case Activity.ActivityOverlay activity:
+                return UpdateActivity(activity, msg);
         }
         return null;
     }

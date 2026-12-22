@@ -259,7 +259,7 @@ internal sealed partial record KilnModel
         if (Session is not null) return (this, Commands.Discard(ok.Session));
         var model = this with { Session = ok.Session, Info = ok.Info };
         if (model.PendingRun is not { } pending) return model;
-        return (model with { PendingRun = null, Notice = null }).StartRun(pending.Script, pending.StartLine, pending.LastLine, pending.Plan, confirmed: true);
+        return (model with { PendingRun = null, Notice = null }).StartRun(pending.Script, pending.StartLine, pending.LastLine, pending.Plan, pending.Statistics, confirmed: true);
     }
 
     private Step OnBufferConnectFailed(BufferConnectFailedMsg bad) =>

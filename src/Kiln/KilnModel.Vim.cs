@@ -117,6 +117,10 @@ internal sealed partial record KilnModel
             // `:snippet sel` puts the snippet in at the cursor; without a name the list opens.
             case "snippet" or "snip":
                 return ex.Args.Trim().Length == 0 ? OpenSnippets() : InsertSnippet(ex.Args.Trim());
+            case "activity" or "act":
+                return Route(new ActivityMsg());
+            case "stats" or "statistics":
+                return Route(new ToggleStatisticsMsg());
         }
         return Say($"Not an editor command: {ex.Name}", error: true);
     }

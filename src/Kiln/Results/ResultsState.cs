@@ -6,6 +6,7 @@ using ConsoleForge.Core;
 using Kiln.Data.Execution;
 using Kiln.Data.Plans;
 using Kiln.Plans;
+using Kiln.Stats;
 
 namespace Kiln.Results;
 
@@ -20,6 +21,9 @@ internal enum ResultsTab
 
     /// <summary>The execution plan of the last run, when it collected one.</summary>
     Plan,
+
+    /// <summary>STATISTICS IO and TIME of the last run, when it asked for them.</summary>
+    Stats,
 }
 
 /// <summary>
@@ -59,6 +63,9 @@ internal sealed record ResultsState
 
     /// <summary>The Plan tab: the execution plans the last run collected.</summary>
     public PlanState Plan { get; init; } = new();
+
+    /// <summary>The Stats tab: what <c>SET STATISTICS IO, TIME</c> reported for the last run.</summary>
+    public StatsState Stats { get; init; } = new();
 
     /// <summary>
     /// Result sets of the run that are plans (one column named like SQL Server names it): they feed
@@ -145,8 +152,9 @@ internal sealed record ResultsState
     public ResultsState ForNewRun() => new()
     {
         // The plan goes with the run it came from; the tab it was on has nothing to show until the next one.
-        Tab = Tab == ResultsTab.Plan ? ResultsTab.Results : Tab,
+        Tab = Tab is ResultsTab.Plan or ResultsTab.Stats ? ResultsTab.Results : Tab,
         Plan = new PlanState { Viewport = Plan.Viewport },
+        Stats = new StatsState { Viewport = Stats.Viewport },
         Viewport = Viewport,
         ViewportWidth = ViewportWidth,
         LogScroll = new ListState(0, viewportHeight: LogScroll.ViewportHeight),
@@ -170,7 +178,7 @@ internal sealed record ResultsState
     }
 
     /// <summary>The Messages log resized to show <paramref name="rows"/> lines.</summary>
-    public ResultsState WithLogRows(int rows) => this with { LogScroll = LogScroll.WithViewport(Math.Max(0, rows)) };
+    public ResultsState WithLogRows(int rows) => this with { LogScroll = LogScroll.WithViewport(Math.Max(0, rows)), Stats = Stats.WithViewport(rows) };
 
     /// <summary>Show another tab.</summary>
     public ResultsState WithTab(ResultsTab tab) => this with { Tab = tab };
@@ -214,6 +222,10 @@ internal sealed record ResultsState
         RecordsAffected a => Append(new LogLine(LogKind.Rows,
             a.Count == 1 ? "(1 row affected)" : $"({a.Count.ToString("N0", CultureInfo.InvariantCulture)} rows affected)")),
         QueryError q => (this with { ErrorCount = ErrorCount + 1, JumpableErrors = JumpableErrors + (q.ScriptLine is null ? 0 : 1) }).Append(ErrorLines(q)),
+        // The numbers go to the Stats tab; the server's own lines stay in Messages, muted. The ones the runner's SET made
+        // itself (outside any batch of the script) are nobody's statement and would only be noise.
+        InfoMessage m when StatisticsMessages.TryParse(m.Message, out var line) =>
+            m.BatchIndex < 0 ? this : (this with { Stats = Stats.Add(m.BatchIndex, line) }).Append([.. SplitLines(m.Message).Where(l => l.Trim().Length > 0).Select(l => new LogLine(LogKind.Stats, l))]),
         ServerMessage m => Append([.. SplitLines(m.Message).Select(l => new LogLine(LogKind.Info, l))]),
         QueryCompleted done => Finish(done.Elapsed, done.ErrorCount > 0 ? "Query completed with errors." : null, started),
         QueryCancelled cancelled => Finish(cancelled.Elapsed, "Query cancelled.", started),

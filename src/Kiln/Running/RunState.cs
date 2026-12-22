@@ -26,6 +26,9 @@ internal sealed record RunState
     /// <summary>Most rows kept per result set, as settled when the run started; 0 for no limit.</summary>
     public long MaxRows { get; init; }
 
+    /// <summary>Whether the run asks the server for STATISTICS IO and TIME.</summary>
+    public bool Statistics { get; init; }
+
     /// <summary>When the subscription began, once it has told us.</summary>
     public DateTimeOffset? Started { get; init; }
 

@@ -10,13 +10,12 @@ namespace Kiln;
 // is folded into ResultsState as the run's events arrive (plan result sets never reach the grid).
 internal sealed partial record KilnModel
 {
-    // F7 goes round the tabs there are: the Plan tab only once a run has brought one.
-    private ResultsTab NextTab() => Results.Tab switch
+    // F7 goes round the tabs there are: Plan and Stats only once a run has brought them.
+    private ResultsTab NextTab()
     {
-        ResultsTab.Results => ResultsTab.Messages,
-        ResultsTab.Messages when Results.Plan.HasPlan => ResultsTab.Plan,
-        _ => ResultsTab.Results,
-    };
+        var order = Views.ResultTabs.Order(Results);
+        return order[(Views.ResultTabs.ActiveIndex(Results) + 1) % order.Count];
+    }
 
     private Step EstimatedPlan(bool statement)
     {

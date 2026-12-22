@@ -176,6 +176,7 @@ internal static class KilnView
         var focused = m.Focus == Pane.Results && m.Overlay is null;
         var hasPlan = r.Plan.HasPlan;
         var onPlan = r.Tab == ResultsTab.Plan && hasPlan;
+        var onStats = r.Tab == ResultsTab.Stats && r.Stats.HasData;
         var paneWidth = m.Width - (m.ExplorerShown ? m.ExplorerWidth : 0) - (m.Layout.Boxed ? 2 : 0);
         // Tabs lays out its body below the bar (ISingleBodyWidget), so the grid's Table is given a region
         // and reports it as a RegionChangedMsg, the grid's viewport.
@@ -183,13 +184,15 @@ internal static class KilnView
         var tabs = new Tabs
         {
             Labels = ResultTabs.Labels(r),
-            ActiveIndex = onPlan ? 2 : r.Tab == ResultsTab.Messages ? 1 : 0,
-            Body = onPlan ? PlanView.Body(r.Plan, focused, paneWidth, m.Layout.ResultsRows - m.Layout.Chrome - PaneLayout.TabBarRows) : r.Tab == ResultsTab.Messages ? MessagesBody(r, focused) : GridBody(r, focused, boxed),
+            ActiveIndex = ResultTabs.ActiveIndex(r),
+            Body = onPlan ? PlanView.Body(r.Plan, focused, paneWidth, m.Layout.ResultsRows - m.Layout.Chrome - PaneLayout.TabBarRows)
+                : onStats ? StatsView.Body(r.Stats)
+                : r.Tab == ResultsTab.Messages ? MessagesBody(r, focused) : GridBody(r, focused, boxed),
             Height = boxed ? SizeConstraint.Flex(1) : SizeConstraint.Fixed(rows),
         };
         // The set strip moves into the box's top edge, which gives the grid back a row.
         return boxed
-            ? new BorderBox(onPlan ? PlanView.Title(r.Plan) : r.Tab == ResultsTab.Results && r.CurrentSet is { } set ? Strip(r, set, boxed: true) : "", tabs, Theming.Border(focused)) { Height = SizeConstraint.Fixed(rows) }
+            ? new BorderBox(onPlan ? PlanView.Title(r.Plan) : onStats ? StatsView.Title(r.Stats) : r.Tab == ResultsTab.Results && r.CurrentSet is { } set ? Strip(r, set, boxed: true) : "", tabs, Theming.Border(focused)) { Height = SizeConstraint.Fixed(rows) }
             : tabs;
     }
 
@@ -231,7 +234,7 @@ internal static class KilnView
             var style = line.Kind switch
             {
                 LogKind.Error => Theming.Error,
-                LogKind.Rows or LogKind.Meta => Theming.Muted,
+                LogKind.Rows or LogKind.Meta or LogKind.Stats => Theming.Muted,
                 _ => Style.Default,
             };
             // The line Enter would go to from: only drawn while the pane has the keys, as the grid's cursor is.
