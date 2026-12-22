@@ -6,6 +6,7 @@ using ConsoleForge.Styling;
 using ConsoleForge.Widgets;
 
 using Kiln.Connection;
+using Kiln.Editor;
 using Kiln.Keys;
 using Kiln.Results;
 
@@ -36,16 +37,27 @@ internal static class KilnView
     private static IWidget EditorPane(KilnModel m, int rows)
     {
         var e = m.Editor;
-        return new TextArea(e.Text, e.ScrollRow)
+        var bar = m.FindBarRows;
+        var text = new TextArea(e.Text, e.ScrollRow)
         {
-            HasFocus = m.Focus == Pane.Editor && m.Overlay is null,
-            StyledLines = e.Highlight,
+            // The bar has the keyboard while it is open; the editor's own cursor would fight its.
+            HasFocus = m.Focus == Pane.Editor && m.Overlay is null && m.Find is null,
+            StyledLines = Styled(m),
             LineNumbers = true,
-            GutterMarkers = Markers(e, rows),
+            GutterMarkers = Markers(e, rows - bar),
             GutterStyle = Theming.Muted,
-            Height = SizeConstraint.Fixed(rows),
+            Height = SizeConstraint.Fixed(rows - bar),
         };
+        if (bar == 0 || m.Find is not { } find) return text;
+        var focused = m.Focus == Pane.Editor && m.Overlay is null;
+        return new Container(Axis.Vertical, [text, .. FindBar.Render(find, e, focused, bar)]) { Height = SizeConstraint.Fixed(rows) };
     }
+
+    /// <summary>The lines as the editor draws them: syntax colours, with the find matches laid over when the bar has any for this text.</summary>
+    internal static IReadOnlyList<StyledText>? Styled(KilnModel m) =>
+        m.Find is { Matches.Count: > 0 } f && f.MatchedVersion == m.Editor.Version
+            ? new MatchHighlight(m.Editor.Text.Lines, m.Editor.Highlight, f.Matches, f.CurrentIn(m.Editor.Text), Theming.Match, Theming.CurrentMatch)
+            : m.Editor.Highlight;
 
     // Only the lines in view are looked at: a run covering a 10 000-line script would otherwise cost
     // a dictionary that size every frame. A non-null map reserves the marker column even when empty,

@@ -19,6 +19,12 @@ internal static class Theming
     /// <summary>Emphasis that is not an error.</summary>
     public static readonly Style Accent = Style.Default.Foreground(Pair("#0066CC", "#4EC9B0")).Bold();
 
+    /// <summary>A find match. Sets only a background, so the syntax colour of the text shows through.</summary>
+    public static readonly Style Match = Style.Default.Background(Pair("#FFE98A", "#5A4A00"));
+
+    /// <summary>The match the editor is on.</summary>
+    public static readonly Style CurrentMatch = Style.Default.Background(Pair("#FF9E3D", "#A8550A")).Bold();
+
     /// <summary>The status bar.</summary>
     public static readonly Style Bar = Style.Default.Reverse(true);
 }

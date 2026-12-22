@@ -41,6 +41,13 @@ internal sealed record EditorState
     /// </summary>
     public int Version { get; init; }
 
+    /// <summary>
+    /// The first <see cref="Version"/> of this buffer. Opening another file continues the count
+    /// instead of restarting it, so a highlight still in flight for the old text carries a version
+    /// below this and is dropped rather than coloured onto the new one.
+    /// </summary>
+    public int BaseVersion { get; init; }
+
     /// <summary>The <see cref="Version"/> last written to disk or loaded.</summary>
     public int SavedVersion { get; init; }
 
@@ -90,6 +97,17 @@ internal sealed record EditorState
             Text = lines,
             SavedLines = lines.Lines,
         };
+    }
+
+    /// <summary>
+    /// This buffer replaced by <paramref name="text"/> read from <paramref name="path"/> (null for a new,
+    /// empty buffer): clean, with no undo history, highlighting or parse errors, at the top, and in the
+    /// same pane size.
+    /// </summary>
+    public EditorState Replaced(string? path, string text)
+    {
+        var version = Version + 1;
+        return Open(path, text) with { Version = version, SavedVersion = version, BaseVersion = version, Viewport = Viewport };
     }
 
     /// <summary>The whole script, lines joined with <c>\n</c>; offsets from <see cref="OffsetOf"/> index into it.</summary>
@@ -229,7 +247,7 @@ internal sealed record EditorState
 
     /// <summary>Records a highlight, unless a newer one is already in.</summary>
     public EditorState WithHighlight(int version, IReadOnlyList<StyledText> lines) =>
-        version < HighlightVersion ? this : this with { Highlight = lines, HighlightVersion = version };
+        version < HighlightVersion || version < BaseVersion ? this : this with { Highlight = lines, HighlightVersion = version };
 
     /// <summary>Records parse errors.</summary>
     public EditorState WithErrors(IReadOnlyList<ScriptError> errors) => this with

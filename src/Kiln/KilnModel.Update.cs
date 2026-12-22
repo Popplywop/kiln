@@ -44,6 +44,9 @@ internal sealed partial record KilnModel
     {
         if (Overlay is not null && msg is KeyMsg or PasteMsg) return UpdateOverlay(msg);
 
+        if (Find is { } find && Focus == Pane.Editor && msg is KeyMsg or PasteMsg && FindInput(find, msg) is { } handled)
+            return handled;
+
         switch (msg)
         {
             case KeyMsg key:
@@ -79,13 +82,23 @@ internal sealed partial record KilnModel
             case SavedMsg saved:
                 return OnSaved(saved);
             case SaveFailedMsg failed:
-                return (this with { QuitAfterSave = false }).Say("Save failed: " + failed.Error, error: true);
+                return (this with { AfterSave = null }).Say("Save failed: " + failed.Error, error: true);
 
             case SwitchFocusMsg:
                 // Focusing a pane that is hidden by the other's maximizing would show nothing, so it restores the split.
                 return (this with { Focus = Focus == Pane.Editor ? Pane.Results : Pane.Editor, Maximized = null }).Relayout();
             case ToggleMaximizeMsg:
                 return (this with { Maximized = Maximized is null ? Focus : null }).Relayout();
+            case ResizeSplitMsg r:
+                // Resizing a maximized pane shows the split first: there is no divider to move otherwise.
+                var split = PaneLayout.Compute(Height, null, SplitEditorRows).EditorRows;
+                return (this with
+                {
+                    Maximized = null,
+                    SplitEditorRows = PaneLayout.ClampEditorRows(PaneLayout.FreeRows(Height), split + r.Rows),
+                }).Relayout();
+            case ResetSplitMsg:
+                return (this with { Maximized = null, SplitEditorRows = null }).Relayout();
             case ToggleResultsTabMsg:
                 return this with { Results = Results.WithTab(Results.Tab == ResultsTab.Results ? ResultsTab.Messages : ResultsTab.Results) };
             case MoveResultSetMsg m:
@@ -93,7 +106,23 @@ internal sealed partial record KilnModel
             case OpenPaletteMsg:
                 return this with { Overlay = new PaletteOverlay(CommandPaletteState.From(KilnKeys.For(KeyContext))) };
             case QuitRequestedMsg:
-                return Editor.IsDirty ? this with { Overlay = new ConfirmQuitOverlay() } : (this, Commands.Shutdown(Session, Run?.Handle));
+                return Editor.IsDirty ? this with { Overlay = new ConfirmUnsavedOverlay(new QuitAction()) } : Perform(new QuitAction());
+            case OpenFileMsg:
+                return OpenPrompt();
+            case SaveConnectionMsg:
+                return SaveConnectionPrompt();
+            case ProfilesSavedMsg:
+                return this;
+            case ProfilesSaveFailedMsg bad:
+                return Say("Could not save connections: " + bad.Error, error: true);
+            case NewFileMsg:
+                return Editor.IsDirty ? this with { Overlay = new ConfirmUnsavedOverlay(new NewFileAction()) } : Perform(new NewFileAction());
+            case DirectoryListedMsg listed:
+                return OnDirectoryListed(listed);
+            case FileReadMsg read:
+                return OnFileRead(read);
+            case FileReadFailedMsg failed:
+                return OnFileReadFailed(failed);
             case CopyMsg:
                 return Copy();
             case CutMsg:
@@ -108,6 +137,24 @@ internal sealed partial record KilnModel
                 return Edited(Editor.Undo(out var undone), undone);
             case RedoMsg:
                 return Edited(Editor.Redo(out var redone), redone);
+            case FindMsg:
+                return OpenFind(replacing: false);
+            case ReplaceMsg:
+                return OpenFind(replacing: true);
+            case FindNextMsg:
+                return Find is null ? OpenFind(replacing: false, step: true) : FindStep(forward: true);
+            case FindPreviousMsg:
+                return Find is null ? OpenFind(replacing: false, step: true, forward: false) : FindStep(forward: false);
+            case ToggleMatchCaseMsg when Find is { } f:
+                return Researched(f with { Options = f.Options with { MatchCase = !f.Options.MatchCase } });
+            case ToggleWholeWordMsg when Find is { } f:
+                return Researched(f with { Options = f.Options with { WholeWord = !f.Options.WholeWord } });
+            case ReplaceOneMsg when Find is not null:
+                return ReplaceOne();
+            case ReplaceAllMsg when Find is not null:
+                return ReplaceAll();
+            case CloseFindMsg when Find is not null:
+                return CloseFind();
             case GoToLineMsg g:
                 return this with { Editor = Editor.GoToLine(g.Line), Focus = Pane.Editor };
         }
@@ -125,10 +172,13 @@ internal sealed partial record KilnModel
         return Edited(next, changed);
     }
 
-    private Step Edited(EditorState next, bool changed, ICmd? also = null) =>
+    private Step Edited(EditorState next, bool changed, ICmd? also = null) => EditedWith(next, changed, also);
+
+    private (KilnModel Model, ICmd? Cmd) EditedWith(EditorState next, bool changed, ICmd? also = null) =>
         // Colours and parse errors are recomputed once typing pauses, not per keystroke; until then
-        // the editor draws the lines that changed plain.
-        (this with { Editor = next }, changed ? Cmd.Batch(also, Highlighting.Schedule(next.Version)) : also);
+        // the editor draws the lines that changed plain. Matches are found again at once: they
+        // would otherwise point at text that is no longer there.
+        ((this with { Editor = next }).Refound(), changed ? Cmd.Batch(also, Highlighting.Schedule(next.Version)) : also);
 
     // ── Results pane ─────────────────────────────────────────────────────────
 
@@ -236,14 +286,42 @@ internal sealed partial record KilnModel
 
     private Step Save()
     {
-        if (Editor.Path is null) return this with { Overlay = new SaveAsOverlay(new TextInputState(), false) };
+        if (Editor.Path is null) return this with { Overlay = new SaveAsOverlay(new TextInputState()) };
         return (this, Commands.Save(Editor.Path, Editor.FileText, Editor.Version));
     }
 
     private Step OnSaved(SavedMsg saved)
     {
-        var next = (this with { Editor = Editor.MarkSaved(saved.Path, saved.Version) }).Say("Saved " + Path.GetFileName(saved.Path));
-        return QuitAfterSave ? (next, Commands.Shutdown(Session, Run?.Handle)) : next;
+        var next = (this with { Editor = Editor.MarkSaved(saved.Path, saved.Version), AfterSave = null }).Say("Saved " + Path.GetFileName(saved.Path));
+        return AfterSave is { } then ? next.Perform(then) : next;
+    }
+
+    /// <summary>Carries out what was waiting for the buffer to be saved or given up.</summary>
+    private Step Perform(PendingAction action)
+    {
+        var next = this with { Overlay = null, AfterSave = null };
+        switch (action)
+        {
+            case QuitAction:
+                return (next, Commands.Shutdown(Session, Run?.Handle));
+            case NewFileAction:
+                return next.Replaced(null, "", "New file");
+            case OpenFileAction open:
+                return next.Replaced(open.Path, open.Text, "Opened " + Path.GetFileName(open.Path));
+        }
+        return next;
+    }
+
+    /// <summary>
+    /// The model with another file's text in the editor: no undo history, saved state, highlighting
+    /// or parse errors of the old one. Results, the connection and the pane layout stay.
+    /// </summary>
+    private Step Replaced(string? path, string text, string notice)
+    {
+        var editor = Editor.Replaced(path, text);
+        // The find bar's matches belong to the old text, so it closes.
+        var next = (this with { Editor = editor, Focus = Pane.Editor, Find = null }).Relayout().Say(notice);
+        return (next, text.Length > 0 ? Cmd.Msg(new HighlightDueMsg(editor.Version)) : null);
     }
 
     // ── Overlays ─────────────────────────────────────────────────────────────
@@ -256,14 +334,14 @@ internal sealed partial record KilnModel
                 var (state, cmd) = p.State.Handle(k);
                 return (this with { Overlay = state is null ? null : p with { State = state } }, cmd);
 
-            case ConfirmQuitOverlay when msg is KeyMsg k:
+            case ConfirmUnsavedOverlay confirm when msg is KeyMsg k:
                 switch (k.Character?.ToString().ToLowerInvariant())
                 {
                     case "s" or "y":
-                        if (Editor.Path is null) return this with { Overlay = new SaveAsOverlay(new TextInputState(), true) };
-                        return (this with { Overlay = null, QuitAfterSave = true }, Commands.Save(Editor.Path, Editor.FileText, Editor.Version));
+                        if (Editor.Path is null) return this with { Overlay = new SaveAsOverlay(new TextInputState(), confirm.Then) };
+                        return (this with { Overlay = null, AfterSave = confirm.Then }, Commands.Save(Editor.Path, Editor.FileText, Editor.Version));
                     case "d" or "n":
-                        return (this with { Overlay = null }, Commands.Shutdown(Session, Run?.Handle));
+                        return Perform(confirm.Then);
                     case "c":
                         return this with { Overlay = null };
                 }
@@ -277,13 +355,19 @@ internal sealed partial record KilnModel
                     case KeyMsg { Key: ConsoleKey.Enter }:
                         var path = a.Path.Value.Trim();
                         if (path.Length == 0) return this;
-                        return (this with { Overlay = null, QuitAfterSave = a.ThenQuit }, Commands.Save(path, Editor.FileText, Editor.Version));
+                        return (this with { Overlay = null, AfterSave = a.Then }, Commands.Save(path, Editor.FileText, Editor.Version));
                     case KeyMsg k:
                         return this with { Overlay = a with { Path = a.Path.HandleKey(k) } };
                     case PasteMsg p:
                         return this with { Overlay = a with { Path = a.Path.Insert(p.Text.ReplaceLineEndings("")) } };
                 }
                 break;
+
+            case OpenFileOverlay open:
+                return UpdateOpenPrompt(open, msg);
+
+            case SaveProfileOverlay save:
+                return UpdateSaveProfile(save, msg);
         }
         return this;
     }

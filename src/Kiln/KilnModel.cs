@@ -61,6 +61,12 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
     /// <summary>The pane filling the screen, or null for the split.</summary>
     public Pane? Maximized { get; init; }
 
+    /// <summary>
+    /// The editor's share of the split once the user has resized it, kept for the session; null is the
+    /// default proportion. Rows rather than a fraction, since the keys move the divider by rows.
+    /// </summary>
+    public int? SplitEditorRows { get; init; }
+
     /// <summary>Window width.</summary>
     public int Width { get; init; } = 80;
 
@@ -79,11 +85,26 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
     /// <summary>Id for the next run.</summary>
     public int NextRunId { get; init; } = 1;
 
-    /// <summary>Quit as soon as the save in flight succeeds.</summary>
-    public bool QuitAfterSave { get; init; }
+    /// <summary>What to do as soon as the save in flight succeeds: quit, or replace the buffer.</summary>
+    public PendingAction? AfterSave { get; init; }
+
+    /// <summary>The file the saved connections live in.</summary>
+    public string ProfilesPath { get; init; } = Data.Connections.ProfileStore.DefaultPath;
+
+    /// <summary>The directory Kiln was started in; where a relative path starts when the buffer has no file.</summary>
+    public string WorkingDirectory { get; init; } = Environment.CurrentDirectory;
+
+    /// <summary>The user's home directory, for <c>~</c> in a typed path.</summary>
+    public string HomeDirectory { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+    /// <summary>The find bar, or null while it is closed.</summary>
+    public FindState? Find { get; init; }
+
+    /// <summary>What the bar last searched for, so the next Ctrl+F or F3 starts from it.</summary>
+    public (string Query, SearchOptions Options) LastSearch { get; init; }
 
     /// <summary>Row and pane sizes for the current window.</summary>
-    public PaneLayout Layout => PaneLayout.Compute(Height, Maximized);
+    public PaneLayout Layout => PaneLayout.Compute(Height, Maximized, SplitEditorRows);
 
     /// <summary>What decides which keys are active.</summary>
     public KeyContext KeyContext => new(
@@ -92,7 +113,9 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         Editor.Text.HasSelection,
         Results.CurrentSet is { Rows.Count: > 0 },
         Editor.CanUndo,
-        Editor.CanRedo);
+        Editor.CanRedo,
+        Finding: Find is not null && Focus == Pane.Editor,
+        Replacing: Find is { Replacing: true });
 
     /// <summary>
     /// The first model for a launch: connecting at once when the target is known (and needs no
@@ -101,13 +124,16 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
     public static KilnModel Start(ConnectState connect, EditorState editor, string? notice = null) =>
         new KilnModel { Connect = connect, Editor = editor, Notice = notice }.Relayout();
 
+    /// <summary>Rows the find bar takes off the bottom of the editor pane: one, two with the replace row, none while closed or the pane is too small.</summary>
+    public int FindBarRows => Find is null ? 0 : Math.Min(Find.Replacing ? 2 : 1, Math.Max(0, Layout.EditorRows - 1));
+
     /// <summary>The model with every pane's viewport recomputed from the window size and layout.</summary>
     public KilnModel Relayout()
     {
         var layout = Layout;
         return this with
         {
-            Editor = Editor.WithViewport(layout.EditorRows),
+            Editor = Editor.WithViewport(Math.Max(1, layout.EditorRows - FindBarRows)),
             // The log has no set strip or header, so it shows two more rows than the grid.
             Results = Results.WithViewport(layout.GridRows, Width),
         };

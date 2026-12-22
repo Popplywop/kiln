@@ -6,6 +6,7 @@ using Kiln.Editor;
 using Kiln.Results;
 using Kiln.Running;
 using Kiln.Views;
+using ConsoleForge.Styling;
 
 namespace Kiln.Tests.Views;
 
@@ -170,5 +171,183 @@ public class KilnViewTests
     {
         var m = (KilnModel)Model().Update(new OpenPaletteMsg()).Model;
         Assert.Contains(Draw(m), l => l.Contains("Commands"));
+    }
+
+    [Fact]
+    public void Open_prompt_shows_the_typed_path_the_directory_and_the_matches()
+    {
+        var m = (KilnModel)Model().Update(new OpenFileMsg()).Model;
+        m = (KilnModel)m.Update(new DirectoryListedMsg(m.BaseDirectory,
+            [new Kiln.Files.DirEntry("sub", true), new Kiln.Files.DirEntry("a.sql", false), new Kiln.Files.DirEntry("b.sql", false)], null)).Model;
+        m = (KilnModel)m.Update(new KeyMsg(ConsoleKey.A, 'a')).Model;
+        var screen = Draw(m);
+        Assert.Contains(screen, l => l.Contains("Open file"));
+        Assert.Contains(screen, l => l.Contains("│a "));
+        Assert.Contains(screen, l => l.Contains(" in " + m.BaseDirectory));
+        Assert.Contains(screen, l => l.Contains("a.sql"));
+        Assert.DoesNotContain(screen, l => l.Contains("b.sql"));
+
+    }
+
+    [Fact]
+    public void Open_prompt_with_nothing_matching_says_so()
+    {
+        var m = (KilnModel)Model().Update(new OpenFileMsg()).Model;
+        m = (KilnModel)m.Update(new DirectoryListedMsg(m.BaseDirectory, [new Kiln.Files.DirEntry("a.sql", false)], null)).Model;
+        m = (KilnModel)m.Update(new KeyMsg(ConsoleKey.Z, 'z')).Model;
+        Assert.Contains(Draw(m), l => l.Contains("no matches"));
+    }
+
+    // ── Find bar ─────────────────────────────────────────────────────────────
+
+    private static KilnModel Finding(string text, string query, bool replace = false)
+    {
+        var m = (KilnModel)Model(text).Update(new KeyMsg(ConsoleKey.F, 'f', Ctrl: true)).Model;
+        if (replace) m = (KilnModel)m.Update(new KeyMsg(ConsoleKey.H, 'h', Ctrl: true)).Model;
+        else foreach (var ch in query) m = (KilnModel)m.Update(new KeyMsg(ConsoleKey.A, ch)).Model;
+        return m;
+    }
+
+    [Fact]
+    public void Find_bar_sits_at_the_bottom_of_the_editor_pane_with_the_count_and_toggles()
+    {
+        var m = Finding("select a\nfrom t\nselect b", "select");
+        var screen = Draw(m);
+        var barRow = m.Layout.EditorRows - 1;
+        Assert.Contains("Find", screen[barRow]);
+        Assert.Contains("select", screen[barRow]);
+        Assert.Contains("1 of 2", screen[barRow]);
+        Assert.Contains("[Aa]", screen[barRow]);
+        Assert.Contains("[W]", screen[barRow]);
+        // The text above it is still the buffer, and the results tabs start right below the bar.
+        Assert.StartsWith(" 1 select a", screen[0]);
+        Assert.Contains("Results", screen[barRow + 1]);
+        // The help bar lists the bar's keys.
+        Assert.Contains("enter next", screen[^1]);
+        Assert.Contains("esc close", screen[^1]);
+    }
+
+    [Fact]
+    public void Find_bar_says_when_nothing_matches()
+    {
+        Assert.Contains("no matches", Draw(Finding("abc", "zzz"))[Finding("abc", "zzz").Layout.EditorRows - 1]);
+    }
+
+    [Fact]
+    public void Replace_row_shows_under_the_find_row()
+    {
+        var m = Finding("abc", "", replace: true);
+        var screen = Draw(m);
+        var last = m.Layout.EditorRows - 1;
+        Assert.Contains("Find", screen[last - 1]);
+        Assert.Contains("With", screen[last]);
+        Assert.Contains("alt+a all", screen[last]);
+    }
+
+    [Fact]
+    public void The_terminal_cursor_is_in_the_bar_while_it_has_the_keyboard()
+    {
+        var m = Finding("select a", "sel");
+        var (_, cursor) = TextScreen.DrawWithCursor(m.View(), m.Width, m.Height);
+        Assert.Equal(m.Layout.EditorRows - 1, cursor?.Row);
+    }
+
+    [Fact]
+    public void Matches_are_highlighted_in_the_visible_lines_and_the_current_one_stands_out()
+    {
+        var m = Finding("foo bar foo\nbaz", "foo");
+        var screen = TextScreen.Paint(m.View(), m.Width, m.Height);
+        // Text starts after the gutter (marker column, one digit, one space).
+        Style Cell(int col) => screen.StyleAt(3 + col, 0);
+        Assert.NotNull(Cell(0).Bg);
+        Assert.NotNull(Cell(2).Bg);
+        Assert.Null(Cell(3).Bg); // the space after the first foo
+        Assert.Null(Cell(5).Bg);
+        Assert.NotNull(Cell(8).Bg);
+        Assert.Null(screen.StyleAt(3, 1).Bg);
+        // The current match (the first) differs from the other.
+        Assert.NotEqual(Cell(0), Cell(8));
+    }
+
+    [Fact]
+    public void Match_highlight_composes_with_syntax_colours()
+    {
+        var m = Finding("select 1", "sel");
+        m = m with { Editor = m.Editor.WithHighlight(m.Editor.Version, Highlighting.Compute(m.Editor.FullText)) };
+        var screen = TextScreen.Paint(m.View(), m.Width, m.Height);
+        var inside = screen.StyleAt(3, 0);      // "s" of select: a keyword and a match
+        var outside = screen.StyleAt(6, 0);     // "e" of select: a keyword, not a match
+        Assert.NotNull(inside.Bg);
+        Assert.Null(outside.Bg);
+        Assert.NotNull(inside.Fg);               // the keyword colour survives under the match
+        Assert.Equal(outside.Fg, inside.Fg);
+    }
+
+    [Fact]
+    public void Closing_the_bar_removes_the_highlight_and_gives_the_row_back()
+    {
+        var m = Finding("foo", "foo");
+        m = (KilnModel)m.Update(new KeyMsg(ConsoleKey.Escape, null)).Model;
+        var screen = TextScreen.Paint(m.View(), m.Width, m.Height);
+        Assert.Null(m.Find);
+        Assert.DoesNotContain("Find", Draw(m)[m.Layout.EditorRows - 1]);
+        Assert.Null(screen.StyleAt(3, 0).Bg);
+    }
+
+    // ── Saved connections ────────────────────────────────────────────────────
+
+    private static KilnModel OnConnectScreen(params Kiln.Data.Connections.ConnectionProfile[] profiles) =>
+        KilnModel.Start(ConnectState.Choose(profiles), new EditorState()) with { Width = 100, Height = 24 };
+
+    private static KilnModel Press(KilnModel m, ConsoleKey key, char? c = null) => (KilnModel)m.Update(new KeyMsg(key, c)).Model;
+
+    [Fact]
+    public void Connect_screen_lists_profiles_and_the_keys_to_manage_them()
+    {
+        var m = OnConnectScreen(new Kiln.Data.Connections.ConnectionProfile("dev", "localhost", "master"), new Kiln.Data.Connections.ConnectionProfile("prod", "db"));
+        var screen = Draw(m);
+        Assert.Contains(screen, l => l.Contains("dev") && l.Contains("localhost/master"));
+        Assert.Contains("n new", screen[^1]);
+        Assert.Contains("e edit", screen[^1]);
+        Assert.Contains("d delete", screen[^1]);
+
+        Assert.Contains(Draw(OnConnectScreen()), l => l.Contains("Press n to add one"));
+    }
+
+    [Fact]
+    public void Connect_screen_draws_the_form_with_no_password_field()
+    {
+        var m = Press(OnConnectScreen(new Kiln.Data.Connections.ConnectionProfile("dev", "localhost", "master", Kiln.Data.Connections.AuthenticationKind.SqlLogin, "sa")), ConsoleKey.E, 'e');
+        var screen = Draw(m);
+        Assert.Contains(screen, l => l.Contains("Edit connection"));
+        Assert.Contains(screen, l => l.Contains("Name") && l.Contains("dev"));
+        Assert.Contains(screen, l => l.Contains("Server") && l.Contains("localhost"));
+        Assert.Contains(screen, l => l.Contains("Database") && l.Contains("master"));
+        Assert.Contains(screen, l => l.Contains("Sign in") && l.Contains("SQL login"));
+        Assert.Contains(screen, l => l.Contains("User") && l.Contains("sa"));
+        Assert.DoesNotContain(screen, l => l.Contains("Password"));
+        Assert.Contains("enter save", screen[^1]);
+
+        // Integrated sign-in has no user row.
+        var integrated = Press(Press(Press(Press(m, ConsoleKey.Tab), ConsoleKey.Tab), ConsoleKey.Tab), ConsoleKey.RightArrow);
+        Assert.DoesNotContain(Draw(integrated), l => l.TrimStart().StartsWith("│User") || l.Contains(" User "));
+        Assert.Contains(Draw(integrated), l => l.Contains("Windows integrated"));
+    }
+
+    [Fact]
+    public void Connect_screen_asks_before_deleting()
+    {
+        var m = Press(OnConnectScreen(new Kiln.Data.Connections.ConnectionProfile("dev", "localhost")), ConsoleKey.D, 'd');
+        Assert.Contains(Draw(m), l => l.Contains("Delete 'dev'?"));
+    }
+
+    [Fact]
+    public void Save_connection_prompt_names_what_it_stores()
+    {
+        var m = Model() with { Connect = ConnectState.For(ConnectionTarget.FromConnectionString("Server=x;Integrated Security=true"), []) };
+        m = (KilnModel)m.Update(new SaveConnectionMsg()).Model;
+        var screen = Draw(m);
+        Assert.Contains(screen, l => l.Contains("Save connection"));
+        Assert.Contains(screen, l => l.Contains("never the password"));
     }
 }

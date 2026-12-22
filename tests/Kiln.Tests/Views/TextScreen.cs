@@ -10,11 +10,13 @@ namespace Kiln.Tests.Views;
 internal sealed class TextScreen : IRenderContext
 {
     private readonly char[][] _cells;
+    private readonly Style[][] _styles;
 
     public TextScreen(int width, int height)
     {
         Region = new Region(0, 0, width, height);
         _cells = [.. Enumerable.Range(0, height).Select(_ => Enumerable.Repeat(' ', width).ToArray())];
+        _styles = [.. Enumerable.Range(0, height).Select(_ => new Style[width])];
     }
 
     public Region Region { get; }
@@ -29,12 +31,19 @@ internal sealed class TextScreen : IRenderContext
         for (var i = 0; i < text.Length; i++)
         {
             var c = col + i;
-            if (c >= 0 && c < _cells[row].Length) _cells[row][c] = text[i];
+            if (c >= 0 && c < _cells[row].Length)
+            {
+                _cells[row][c] = text[i];
+                _styles[row][c] = style;
+            }
         }
     }
 
     public void WriteRawEscape(Region region, IRawEscapePayload payload) { }
     public void SetCursorDescriptor(CursorDescriptor cursor) => Cursor = cursor;
+
+    /// <summary>The style last written to a cell.</summary>
+    public Style StyleAt(int col, int row) => _styles[row][col];
 
     public string[] Lines => [.. _cells.Select(r => new string(r).TrimEnd())];
 
@@ -44,6 +53,14 @@ internal sealed class TextScreen : IRenderContext
         var screen = new TextScreen(width, height);
         widget.Render(screen);
         return (screen.Lines, screen.Cursor);
+    }
+
+    /// <summary>Draws <paramref name="widget"/> and returns the screen itself, for tests that look at styles.</summary>
+    public static TextScreen Paint(IWidget widget, int width, int height)
+    {
+        var screen = new TextScreen(width, height);
+        widget.Render(screen);
+        return screen;
     }
 
     public static string[] Draw(IWidget widget, int width, int height)

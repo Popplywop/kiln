@@ -19,7 +19,11 @@ internal enum Pane
 /// <param name="HasRows">The result set in view has rows.</param>
 /// <param name="CanUndo">The editor has an edit to take back.</param>
 /// <param name="CanRedo">The editor has an undone edit to bring back.</param>
-internal readonly record struct KeyContext(Pane Focus, bool Running, bool HasSelection, bool HasRows, bool CanUndo = false, bool CanRedo = false);
+/// <param name="Finding">The find bar is open and has the keyboard.</param>
+/// <param name="Replacing">The find bar shows its replace row.</param>
+internal readonly record struct KeyContext(
+    Pane Focus, bool Running, bool HasSelection, bool HasRows, bool CanUndo = false, bool CanRedo = false,
+    bool Finding = false, bool Replacing = false);
 
 /// <summary>
 /// Every key binding of the main screen, in one place. A binding is a value carrying both its keys and
@@ -41,11 +45,69 @@ internal static class KilnKeys
     /// <summary>Save the buffer.</summary>
     public static readonly KeyBinding Save = new("ctrl+s", "save", KeyPattern.WithCtrl(ConsoleKey.S));
 
+    /// <summary>Open a file.</summary>
+    public static readonly KeyBinding OpenFile = new("ctrl+o", "open file", KeyPattern.WithCtrl(ConsoleKey.O));
+
+    /// <summary>Start an empty buffer.</summary>
+    public static readonly KeyBinding NewFile = new("ctrl+n", "new file", KeyPattern.WithCtrl(ConsoleKey.N));
+
+    /// <summary>Open the find bar.</summary>
+    public static readonly KeyBinding Find = new("ctrl+f", "find", KeyPattern.WithCtrl(ConsoleKey.F));
+
+    /// <summary>
+    /// Open the find bar with its replace row. A terminal that does not tell Ctrl+H from Backspace
+    /// sends Backspace for it, so Ctrl+R is the same command.
+    /// </summary>
+    public static readonly KeyBinding Replace = new("ctrl+h", "replace", KeyPattern.WithCtrl(ConsoleKey.H), KeyPattern.WithCtrl(ConsoleKey.R));
+
+    /// <summary>The next match.</summary>
+    public static readonly KeyBinding FindNext = new("F3", "find next", new KeyPattern(ConsoleKey.F3, Shift: false));
+
+    /// <summary>The previous match.</summary>
+    public static readonly KeyBinding FindPrevious = new("shift+F3", "find previous", KeyPattern.WithShift(ConsoleKey.F3));
+
+    /// <summary>Case-sensitive search on or off, while the find bar is open.</summary>
+    public static readonly KeyBinding MatchCase = new("alt+c", "match case", KeyPattern.WithAlt(ConsoleKey.C));
+
+    /// <summary>Whole-word search on or off, while the find bar is open.</summary>
+    public static readonly KeyBinding WholeWord = new("alt+w", "whole word", KeyPattern.WithAlt(ConsoleKey.W));
+
+    /// <summary>Replace every match in one undo step. Enter in the replace field replaces one; that and Esc are handled by the bar itself.</summary>
+    public static readonly KeyBinding ReplaceAll = new("alt+a", "replace all", KeyPattern.WithAlt(ConsoleKey.A));
+
+    /// <summary>Palette entry for Enter in the replace field.</summary>
+    public static readonly KeyBinding ReplaceOne = new("enter", "replace match");
+
+    /// <summary>Palette entry for Esc in the find bar.</summary>
+    public static readonly KeyBinding CloseFind = new("esc", "close find bar");
+
+    // Shown in the help bar only: the bar reads these keys itself.
+    private static readonly KeyBinding EnterNext = new("enter", "next");
+    private static readonly KeyBinding ShiftEnterPrevious = new("shift+enter", "previous");
+
+    /// <summary>Save the connection in use as a profile; reachable from the palette only.</summary>
+    public static readonly KeyBinding SaveConnection = new("", "save connection as profile");
+
     /// <summary>Move focus between editor and results.</summary>
     public static readonly KeyBinding SwitchFocus = new("F6", "switch pane", KeyPattern.Of(ConsoleKey.F6));
 
     /// <summary>Maximize the focused pane.</summary>
     public static readonly KeyBinding Maximize = new("F9", "maximize pane", KeyPattern.Of(ConsoleKey.F9));
+
+    /// <summary>Rows the divider moves per press.</summary>
+    public const int ResizeStep = 2;
+
+    /// <summary>
+    /// Give the editor more rows. Alt+Down is the same: Ctrl+Arrow is taken by the window manager in some
+    /// desktop terminals (macOS Mission Control) and Alt+Arrow by some terminal multiplexers, so either may fail.
+    /// </summary>
+    public static readonly KeyBinding GrowEditor = new("ctrl+↓", "taller editor", KeyPattern.WithCtrl(ConsoleKey.DownArrow), KeyPattern.WithAlt(ConsoleKey.DownArrow));
+
+    /// <summary>Give the results more rows; Alt+Up is the same.</summary>
+    public static readonly KeyBinding ShrinkEditor = new("ctrl+↑", "taller results", KeyPattern.WithCtrl(ConsoleKey.UpArrow), KeyPattern.WithAlt(ConsoleKey.UpArrow));
+
+    /// <summary>Back to the default proportion; reachable from the palette only.</summary>
+    public static readonly KeyBinding ResetSplit = new("", "reset pane sizes");
 
     /// <summary>Swap Results and Messages.</summary>
     public static readonly KeyBinding ToggleTab = new("F7", "results / messages", KeyPattern.Of(ConsoleKey.F7));
@@ -92,16 +154,31 @@ internal static class KilnKeys
             .On(Run, () => new RunScriptMsg())
             .On(RunStatement, () => new RunStatementMsg())
             .On(Save, () => new SaveMsg())
+            .On(SaveConnection, () => new SaveConnectionMsg())
+            .On(OpenFile, () => new OpenFileMsg())
+            .On(NewFile, () => new NewFileMsg())
             .On(SwitchFocus, () => new SwitchFocusMsg())
             .On(Maximize, () => new ToggleMaximizeMsg())
+            .On(GrowEditor, () => new ResizeSplitMsg(ResizeStep))
+            .On(ShrinkEditor, () => new ResizeSplitMsg(-ResizeStep))
+            .On(ResetSplit, () => new ResetSplitMsg())
             .On(ToggleTab, () => new ToggleResultsTabMsg())
             .On(PreviousSet(c.Focus), () => new MoveResultSetMsg(-1))
             .On(NextSet(c.Focus), () => new MoveResultSetMsg(1))
-            .On(Copy(c.Focus) with { Enabled = c.Focus == Pane.Editor ? c.HasSelection : c.HasRows }, () => new CopyMsg())
-            .On(Cut with { Enabled = c.Focus == Pane.Editor && c.HasSelection }, () => new CutMsg())
+            .On(Copy(c.Focus) with { Enabled = c.Focus == Pane.Editor ? c.HasSelection && !c.Finding : c.HasRows }, () => new CopyMsg())
+            .On(Cut with { Enabled = c.Focus == Pane.Editor && c.HasSelection && !c.Finding }, () => new CutMsg())
             .On(Undo with { Enabled = c.Focus == Pane.Editor && c.CanUndo }, () => new UndoMsg())
             .On(Redo with { Enabled = c.Focus == Pane.Editor && c.CanRedo }, () => new RedoMsg())
-            .On(SelectAll with { Enabled = c.Focus == Pane.Editor }, () => new SelectAllMsg())
+            .On(SelectAll with { Enabled = c.Focus == Pane.Editor && !c.Finding }, () => new SelectAllMsg())
+            .On(Find, () => new FindMsg())
+            .On(Replace, () => new ReplaceMsg())
+            .On(FindNext, () => new FindNextMsg())
+            .On(FindPrevious, () => new FindPreviousMsg())
+            .On(MatchCase with { Enabled = c.Finding }, () => new ToggleMatchCaseMsg())
+            .On(WholeWord with { Enabled = c.Finding }, () => new ToggleWholeWordMsg())
+            .On(ReplaceAll with { Enabled = c.Finding && c.Replacing }, () => new ReplaceAllMsg())
+            .On(ReplaceOne with { Enabled = c.Finding && c.Replacing }, () => new ReplaceOneMsg())
+            .On(CloseFind with { Enabled = c.Finding }, () => new CloseFindMsg())
             .On(Palette, () => new OpenPaletteMsg())
             .On(Quit, () => new QuitRequestedMsg());
 
@@ -118,6 +195,17 @@ internal static class KilnKeys
     public static IReadOnlyList<KeyBinding> Help(KeyContext c)
     {
         var results = c.Focus == Pane.Results;
+        // The bar reads its own keys, so while it is open the help bar lists those.
+        if (c.Finding && !results)
+        {
+            return
+            [
+                EnterNext, ShiftEnterPrevious,
+                MatchCase with { HelpDescription = "case" }, WholeWord with { HelpDescription = "word" },
+                .. c.Replacing ? [ReplaceAll with { HelpDescription = "all" }] : Array.Empty<KeyBinding>(),
+                CloseFind with { HelpDescription = "close" },
+            ];
+        }
         return
         [
             .. new[]

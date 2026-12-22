@@ -47,6 +47,41 @@ internal static class Commands
         }
     });
 
+    /// <summary>
+    /// Writes the saved connections to <paramref name="path"/>. Takes profiles, which have no password
+    /// field, so there is nothing secret to leak into the file from here; replies with
+    /// <see cref="ProfilesSavedMsg"/> or <see cref="ProfilesSaveFailedMsg"/>.
+    /// </summary>
+    public static ICmd SaveProfiles(string path, IReadOnlyList<Data.Connections.ConnectionProfile> profiles) => Cmd.Run(ct =>
+        Task.Run(() =>
+        {
+            try
+            {
+                new Data.Connections.ProfileStore(path).Save(profiles);
+                return (IMsg)new ProfilesSavedMsg();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                return new ProfilesSaveFailedMsg(e.Message);
+            }
+        }, ct));
+
+    /// <summary>Lists <paramref name="directory"/>; replies with <see cref="DirectoryListedMsg"/>.</summary>
+    public static ICmd ListDirectory(string directory) => Cmd.Run(ct =>
+        Task.Run(() =>
+        {
+            var (entries, error) = Files.FileLoader.List(directory);
+            return (IMsg)new DirectoryListedMsg(directory, entries, error);
+        }, ct));
+
+    /// <summary>Reads <paramref name="path"/>; replies with <see cref="FileReadMsg"/> or <see cref="FileReadFailedMsg"/>.</summary>
+    public static ICmd ReadFile(string path) => Cmd.Run(ct =>
+        Task.Run(() => Files.FileLoader.Read(path) switch
+        {
+            ({ } text, _) => (IMsg)new FileReadMsg(path, text),
+            (_, var error) => new FileReadFailedMsg(path, error ?? "Cannot read " + path),
+        }, ct));
+
     /// <summary>Asks a running query to stop; the run's own event stream reports that it did.</summary>
     public static ICmd CancelRun(Running.RunHandle handle) => Cmd.Run(_ =>
     {

@@ -17,6 +17,15 @@ internal sealed record ConnectedMsg(int Attempt, SqlSession Session, SessionInfo
 /// <summary>A connection attempt failed; <paramref name="Error"/> is the server's or driver's message.</summary>
 internal sealed record ConnectFailedMsg(int Attempt, string Error) : IMsg;
 
+/// <summary>The saved connections were written to disk.</summary>
+internal sealed record ProfilesSavedMsg : IMsg;
+
+/// <summary>Writing the saved connections failed.</summary>
+internal sealed record ProfilesSaveFailedMsg(string Error) : IMsg;
+
+/// <summary>Ask for a name and save the connection in use as a profile.</summary>
+internal sealed record SaveConnectionMsg : IMsg;
+
 // ── Editing and highlighting ─────────────────────────────────────────────────
 
 /// <summary>Typing paused: tokenize and parse the buffer as it was at <paramref name="Version"/>.</summary>
@@ -65,6 +74,50 @@ internal sealed record SavedMsg(string Path, int Version) : IMsg;
 /// <summary>Writing failed.</summary>
 internal sealed record SaveFailedMsg(string Error) : IMsg;
 
+/// <summary>Open the open-file prompt.</summary>
+internal sealed record OpenFileMsg : IMsg;
+
+/// <summary>Start an empty buffer.</summary>
+internal sealed record NewFileMsg : IMsg;
+
+/// <summary>What a directory holds, read for the open-file prompt; <paramref name="Error"/> says why it could not be listed.</summary>
+internal sealed record DirectoryListedMsg(string Directory, IReadOnlyList<Files.DirEntry> Entries, string? Error) : IMsg;
+
+/// <summary>The file asked for is read; <paramref name="Path"/> is absolute.</summary>
+internal sealed record FileReadMsg(string Path, string Text) : IMsg;
+
+/// <summary>The file asked for cannot be opened.</summary>
+internal sealed record FileReadFailedMsg(string Path, string Error) : IMsg;
+
+// ── Find and replace ─────────────────────────────────────────────────────────
+
+/// <summary>Open the find bar.</summary>
+internal sealed record FindMsg : IMsg;
+
+/// <summary>Open the find bar with its replace row.</summary>
+internal sealed record ReplaceMsg : IMsg;
+
+/// <summary>Go to the next match (or open the bar on the last search).</summary>
+internal sealed record FindNextMsg : IMsg;
+
+/// <summary>Go to the previous match.</summary>
+internal sealed record FindPreviousMsg : IMsg;
+
+/// <summary>Switch case-sensitive search on or off.</summary>
+internal sealed record ToggleMatchCaseMsg : IMsg;
+
+/// <summary>Switch whole-word search on or off.</summary>
+internal sealed record ToggleWholeWordMsg : IMsg;
+
+/// <summary>Replace the current match and move to the next.</summary>
+internal sealed record ReplaceOneMsg : IMsg;
+
+/// <summary>Replace every match, as one undo step.</summary>
+internal sealed record ReplaceAllMsg : IMsg;
+
+/// <summary>Close the find bar, leaving the editor on the current match.</summary>
+internal sealed record CloseFindMsg : IMsg;
+
 // ── Interface ────────────────────────────────────────────────────────────────
 
 /// <summary>Move focus between the editor and the results.</summary>
@@ -72,6 +125,12 @@ internal sealed record SwitchFocusMsg : IMsg;
 
 /// <summary>Maximize the focused pane, or restore the split.</summary>
 internal sealed record ToggleMaximizeMsg : IMsg;
+
+/// <summary>Move the divider between editor and results by <paramref name="Rows"/>: positive gives the editor more.</summary>
+internal sealed record ResizeSplitMsg(int Rows) : IMsg;
+
+/// <summary>Go back to the default editor/results proportion.</summary>
+internal sealed record ResetSplitMsg : IMsg;
 
 /// <summary>Swap the Results and Messages tabs.</summary>
 internal sealed record ToggleResultsTabMsg : IMsg;
