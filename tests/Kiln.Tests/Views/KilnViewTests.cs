@@ -218,7 +218,8 @@ public class KilnViewTests
     [Fact]
     public void Open_prompt_shows_the_typed_path_the_directory_and_the_matches()
     {
-        var m = (KilnModel)Model().Update(new OpenFileMsg()).Model;
+        // A short directory: the prompt cuts a long one, and the working directory can be anything.
+        var m = (KilnModel)(Model() with { WorkingDirectory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "w") }).Update(new OpenFileMsg()).Model;
         m = (KilnModel)m.Update(new DirectoryListedMsg(m.BaseDirectory,
             [new Kiln.Files.DirEntry("sub", true), new Kiln.Files.DirEntry("a.sql", false), new Kiln.Files.DirEntry("b.sql", false)], null)).Model;
         m = (KilnModel)m.Update(new KeyMsg(ConsoleKey.A, 'a')).Model;
@@ -234,7 +235,8 @@ public class KilnViewTests
     [Fact]
     public void Open_prompt_with_nothing_matching_says_so()
     {
-        var m = (KilnModel)Model().Update(new OpenFileMsg()).Model;
+        // A short directory: the prompt cuts a long one, and the working directory can be anything.
+        var m = (KilnModel)(Model() with { WorkingDirectory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "w") }).Update(new OpenFileMsg()).Model;
         m = (KilnModel)m.Update(new DirectoryListedMsg(m.BaseDirectory, [new Kiln.Files.DirEntry("a.sql", false)], null)).Model;
         m = (KilnModel)m.Update(new KeyMsg(ConsoleKey.Z, 'z')).Model;
         Assert.Contains(Draw(m), l => l.Contains("no matches"));
