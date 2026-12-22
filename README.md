@@ -396,9 +396,10 @@ dotnet run --project src/Kiln
 ```
 
 That builds against the ConsoleForge NuGet package (`ConsoleForgeVersion` in
-`Directory.Build.props`). With a ConsoleForge checkout next to Kiln (`../ConsoleForge`), it
-builds against that source instead, which is how unreleased framework changes are used. See
-[AGENTS.md](AGENTS.md).
+`Directory.Build.props`). To build against a ConsoleForge checkout next to Kiln
+(`../ConsoleForge`) instead, for framework changes that have not shipped, set
+`UseConsoleForgeSource=true` (`dotnet build -p:UseConsoleForgeSource=true`, or as an
+environment variable). See [AGENTS.md](AGENTS.md).
 
 ## License
 

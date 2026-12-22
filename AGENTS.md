@@ -14,10 +14,17 @@ framework lacks, the gap is filled **in ConsoleForge**, not worked around here.
 
 ## ConsoleForge as source
 
-`Directory.Build.props` references `../ConsoleForge/src/ConsoleForge` as a project when that
-checkout exists, so a framework change is usable here at once. Without it, or with
-`-p:UseConsoleForgePackage=true`, the NuGet package (`ConsoleForgeVersion`) is used. A
-release of Kiln must build against a released ConsoleForge.
+Kiln builds against the ConsoleForge NuGet package (`ConsoleForgeVersion` in
+`Directory.Build.props`) unless `UseConsoleForgeSource=true` is set, as an MSBuild property or
+an environment variable. Then `../ConsoleForge/src/ConsoleForge` (or `ConsoleForgeRoot`) is
+referenced as a project, so a framework change is usable here at once; the build fails if that
+checkout is missing. The devbox sets it in `~/.bashrc`. Source is opt-in because an old
+checkout that only sits next to Kiln was built in place of the package and broke a clone.
+
+CI runs both: `build-and-test` against ConsoleForge main's source with a SQL Server, and
+`package-build` against the package. `package-build` red while `build-and-test` is green means
+main uses an unreleased framework change: a plain clone is broken until ConsoleForge ships and
+`ConsoleForgeVersion` is bumped. A release of Kiln must build against a released ConsoleForge.
 
 When Kiln needs a framework feature, make the change in the ConsoleForge repo, following
 its own AGENTS.md (tests, CHANGELOG, WISHLIST, benchmarks), on its own branch and PR. Do

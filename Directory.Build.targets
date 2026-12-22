@@ -1,4 +1,8 @@
 <Project>
+  <Target Name="CheckConsoleForgeSource" BeforeTargets="CollectPackageReferences;ResolveProjectReferences"
+          Condition="'$(UsesConsoleForge)' == 'true' and '$(UseConsoleForgePackage)' != 'true' and !Exists('$(ConsoleForgeProject)')">
+    <Error Text="UseConsoleForgeSource is set, but there is no ConsoleForge checkout at $(ConsoleForgeRoot). Clone it there, set ConsoleForgeRoot, or unset UseConsoleForgeSource to build against the package." />
+  </Target>
   <!-- Projects that set UsesConsoleForge get it as source or as a package; see Directory.Build.props. -->
   <ItemGroup Condition="'$(UsesConsoleForge)' == 'true' and '$(UseConsoleForgePackage)' == 'true'">
     <PackageReference Include="ConsoleForge" Version="$(ConsoleForgeVersion)" />
