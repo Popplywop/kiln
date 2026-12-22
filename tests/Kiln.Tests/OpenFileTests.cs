@@ -186,7 +186,8 @@ public class OpenFileTests
         Assert.Equal(0, done.Editor.ScrollRow);
         Assert.Equal(m.Results.Log.Count, done.Results.Log.Count); // results stay
         Assert.NotEmpty(done.Results.Log);
-        Assert.Equal(m.Layout.EditorRows, done.Editor.Viewport);
+        // A new buffer keeps the pane it is in: the region is not reported again if the pane did not move.
+        Assert.Equal(m.Editor.Viewport, done.Editor.Viewport);
     }
 
     [Fact]

@@ -78,15 +78,45 @@ public class KilnVimViewTests
     }
 
     [Fact]
-    public void A_visual_selection_is_drawn()
+    public void A_visual_selection_is_drawn_through_the_cursors_character()
     {
         var m = Keys(Model("select 1"), "vll");
         var screen = TextScreen.Paint(m.View(), m.Width, m.Height, ConsoleForge.Styling.Theme.Dark);
         var row = Array.FindIndex(screen.Lines, l => l.Contains("select 1"));
         var col = screen.Lines[row].IndexOf("select 1", StringComparison.Ordinal);
-        // From the anchor up to the cursor: the first two characters, not the rest.
-        Assert.NotEqual(screen.StyleAt(col, row), screen.StyleAt(col + 5, row));
+        // Inclusive, as Vim draws it: the first three characters, the one under the cursor too.
         Assert.Equal(screen.StyleAt(col, row), screen.StyleAt(col + 1, row));
-        // The cell under the cursor is the terminal's block cursor, not part of the drawn highlight.
+        Assert.Equal(screen.StyleAt(col, row), screen.StyleAt(col + 2, row));
+        Assert.NotEqual(screen.StyleAt(col, row), screen.StyleAt(col + 3, row));
+    }
+
+    [Theory]
+    [InlineData("v", "ll", 2, 0)]
+    [InlineData("v", "jl", 1, 1)]
+    public void The_terminal_cursor_sits_on_the_editors_real_cursor_in_visual_mode(string enter, string moves, int cursorCol, int cursorRow)
+    {
+        var m = Keys(Model("select 1\nfrom t"), enter + moves);
+        Assert.Equal((cursorRow, cursorCol), (m.Editor.Text.CursorRow, m.Editor.Text.CursorCol));
+        var (screen, cursor) = TextScreen.DrawWithCursor(m.View(), m.Width, m.Height);
+        var textRow = Array.FindIndex(screen, l => l.Contains("select 1"));
+        var textCol = screen[textRow].IndexOf("select 1", StringComparison.Ordinal);
+        Assert.Equal(textRow + cursorRow, cursor?.Row);
+        Assert.Equal(textCol + cursorCol, cursor?.Col);
+    }
+
+    [Fact]
+    public void Visual_line_highlights_whole_lines_with_the_cursor_on_the_real_one()
+    {
+        var m = Keys(Model("select 1\nfrom t\nwhere 1 = 1"), "Vj");
+        var screen = TextScreen.Paint(m.View(), m.Width, m.Height, ConsoleForge.Styling.Theme.Dark);
+        var first = Array.FindIndex(screen.Lines, l => l.Contains("select 1"));
+        var col = screen.Lines[first].IndexOf("select 1", StringComparison.Ordinal);
+        var plain = screen.StyleAt(col, first + 2);
+        // The last character of both selected lines is drawn selected; the third line is not.
+        Assert.NotEqual(plain, screen.StyleAt(col + 7, first));
+        Assert.NotEqual(plain, screen.StyleAt(col + 5, first + 1));
+        var (_, cursor) = TextScreen.DrawWithCursor(m.View(), m.Width, m.Height);
+        Assert.Equal(first + 1, cursor?.Row);
+        Assert.Equal((1, 0), (m.Editor.Text.CursorRow, m.Editor.Text.CursorCol));
     }
 }

@@ -94,6 +94,12 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
     /// <summary>The file the settings live in.</summary>
     public string SettingsPath { get; init; } = Settings.SettingsStore.DefaultPath;
 
+    /// <summary>
+    /// The settings as the file holds them. Kept whole so that changing one writes the others back as
+    /// they were: <c>--vim</c> is for one run and must not reach the file because the clipboard was toggled.
+    /// </summary>
+    public Settings.KilnSettings StoredSettings { get; init; } = new();
+
     /// <summary>The directory Kiln was started in; where a relative path starts when the buffer has no file.</summary>
     public string WorkingDirectory { get; init; } = Environment.CurrentDirectory;
 
@@ -138,8 +144,9 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         var layout = Layout;
         return this with
         {
-            Editor = Editor.WithViewport(Math.Max(1, layout.EditorRows - FindBarRows)),
-            // The grid's size is not worked out here: its Table reports it as a RegionChangedMsg.
+            // Neither the editor's nor the grid's size is worked out here: each is a keyed widget whose
+            // region comes back as a RegionChangedMsg (the find bar's rows included). Only the log, a
+            // TextBlock, has no region to report.
             Results = Results.WithLogRows(layout.LogRows),
         };
     }

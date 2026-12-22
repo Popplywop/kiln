@@ -4,6 +4,7 @@ using Kiln.Connection;
 using Kiln.Data.Connections;
 using Kiln.Data.Execution;
 using Kiln.Editor;
+using Kiln.Tests.Views;
 using Kiln.Keys;
 using Kiln.Results;
 using Kiln.Running;
@@ -346,7 +347,7 @@ public class KilnModelTests
     public void Resizing_recomputes_every_viewport()
     {
         var m = Send(InMain(), new WindowResizeMsg(120, 50));
-        Assert.Equal(m.Layout.EditorRows, m.Editor.Viewport);
+        Assert.Equal(m.Layout.EditorRows, Frame.Settle(m).Editor.Viewport);
         Assert.Equal(m.Layout.LogRows, m.Results.LogScroll.ViewportHeight);
     }
 
@@ -364,6 +365,25 @@ public class KilnModelTests
             m = Event(m, new RowsReceived(s, 0, [.. Enumerable.Range(0, rows).Select(i => new object?[] { i })]));
         }
         return m;
+    }
+
+    [Fact]
+    public void A_frame_gives_the_grid_in_the_tabs_body_its_visible_rows_and_PageDown_pages_by_them()
+    {
+        var m = Frame.Settle(WithRows(InMain(), 1, 200));
+        // Results pane less the tab bar, the set strip and the table's header row.
+        var visible = m.Layout.ResultsRows - PaneLayout.TabBarRows - 1 - 1;
+        var grid = m.Results.CurrentSet!.Grid;
+        Assert.True(visible > 1);
+        Assert.Equal(visible, grid.ViewportHeight);
+
+        var paged = Send(m, Key(ConsoleKey.PageDown)).Results.CurrentSet!.Grid;
+        Assert.Equal(visible, paged.SelectedIndex - grid.SelectedIndex);
+        Assert.InRange(paged.SelectedIndex - paged.ScrollOffset, 0, visible - 1);
+
+        // Splitting differently is a new region, and the grid follows it.
+        var taller = Frame.Settle(Send(m, new ResizeSplitMsg(-4)));
+        Assert.Equal(visible + 4, taller.Results.CurrentSet!.Grid.ViewportHeight);
     }
 
     [Fact]

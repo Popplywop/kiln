@@ -29,6 +29,13 @@ internal readonly record struct KeyContext(
 {
     /// <summary>The editor has the keyboard and Vim reads its keys.</summary>
     public bool VimEditing => Vim is not null && Focus == Pane.Editor && !Finding;
+
+    /// <summary>
+    /// Vim is in a mode that scrolls and pages (Normal, Visual, Visual line), so Ctrl+F, Ctrl+E and the
+    /// rest are its keys. In Insert mode and on the <c>:</c> and <c>/</c> lines Vim has no use for them
+    /// and Kiln's find and run keep theirs.
+    /// </summary>
+    public bool VimPaging => VimEditing && Vim is VimMode.Normal or VimMode.Visual or VimMode.VisualLine;
 }
 
 /// <summary>
@@ -54,6 +61,9 @@ internal static class KilnKeys
 
     /// <summary>Turn Vim keys on or off and remember it; reachable from the palette only.</summary>
     public static readonly KeyBinding ToggleVim = new("", "toggle Vim mode");
+
+    /// <summary>Send Vim's yanks and deletes to the system clipboard, or stop; reachable from the palette and <c>:set clipboard</c>.</summary>
+    public static readonly KeyBinding ToggleVimClipboard = new("", "toggle Vim clipboard");
 
     /// <summary>Save the buffer.</summary>
     public static readonly KeyBinding Save = new("ctrl+s", "save", KeyPattern.WithCtrl(ConsoleKey.S));
@@ -166,7 +176,8 @@ internal static class KilnKeys
         var map = new KeyMap()
             // Cancel is disabled when idle, so Ctrl+C then reaches Copy.
             .On((c.VimEditing && c.VimBusy ? CancelWithCtrlC : Cancel) with { Enabled = c.Running }, () => new CancelRunMsg())
-            .On(Run, () => new RunScriptMsg())
+            // Ctrl+E is Vim's scroll-by-line in Normal and Visual mode; F5 and :run still run.
+            .On(c.VimPaging ? Run with { Patterns = [KeyPattern.Of(ConsoleKey.F5)] } : Run, () => new RunScriptMsg())
             .On(RunStatement, () => new RunStatementMsg())
             .On(Save, () => new SaveMsg())
             .On(SaveConnection, () => new SaveConnectionMsg())
@@ -186,7 +197,8 @@ internal static class KilnKeys
             .On(Undo with { Enabled = c.Focus == Pane.Editor && c.CanUndo && c.Vim is null }, () => new UndoMsg())
             .On(Redo with { Enabled = c.Focus == Pane.Editor && c.CanRedo && c.Vim is null }, () => new RedoMsg())
             .On(SelectAll with { Enabled = c.Focus == Pane.Editor && !c.Finding && c.Vim is null }, () => new SelectAllMsg())
-            .On(Find, () => new FindMsg())
+            // Ctrl+F is Vim's page-down in Normal and Visual mode; the palette and F3 open the bar there.
+            .On(c.VimPaging ? Find with { Patterns = [], HelpKey = "" } : Find, () => new FindMsg())
             // Ctrl+R is Vim's redo outside Insert mode, so replace keeps only Ctrl+H there.
             .On(c.VimEditing && c.Vim != VimMode.Insert ? ReplaceCtrlH : Replace, () => new ReplaceMsg())
             .On(FindNext, () => new FindNextMsg())
@@ -197,6 +209,7 @@ internal static class KilnKeys
             .On(ReplaceOne with { Enabled = c.Finding && c.Replacing }, () => new ReplaceOneMsg())
             .On(CloseFind with { Enabled = c.Finding }, () => new CloseFindMsg())
             .On(ToggleVim, () => new ToggleVimMsg())
+            .On(ToggleVimClipboard, () => new ToggleVimClipboardMsg())
             .On(Palette, () => new OpenPaletteMsg())
             .On(Quit, () => new QuitRequestedMsg());
 
