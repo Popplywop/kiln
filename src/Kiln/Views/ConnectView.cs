@@ -23,68 +23,100 @@ internal static class ConnectView
     private static readonly KeyBinding Cancel = new("esc", "cancel", KeyPattern.Of(ConsoleKey.Escape));
     private static readonly KeyBinding Quit = new("ctrl+q", "quit", KeyPattern.WithCtrl(ConsoleKey.Q));
 
-    /// <summary>The widget for the connect screen.</summary>
+    /// <summary>Widest the card grows; wider windows get more margin, not a longer line.</summary>
+    private const int CardWidth = 78;
+
+    /// <summary>The widget for the connect screen: a centred card, with the lists and the form in boxes of their own.</summary>
     public static IWidget Render(KilnModel m)
     {
         var c = m.Connect;
-        var body = new List<IWidget> { new TextBlock("Kiln", Theming.Accent), new TextBlock("") };
+        var cardWidth = Math.Min(CardWidth, Math.Max(20, m.Width - 2));
+        var inner = cardWidth - 2;
+        var body = new List<(IWidget Widget, int Rows)>();
         KeyBinding[] help;
+
+        // A single line, cut at the card's edge rather than wrapped, so the card's height is known.
+        (IWidget, int) Para(string text, Style? style = null) =>
+            (new TextBlock(text, style ?? Style.Default) { Wrap = false }, 1);
+        (IWidget, int) Blank() => (new TextBlock(""), 1);
+        (IWidget, int) Section(string title, IWidget content, int rows, bool focused = true) =>
+            (new BorderBox($" {title} ", content, Theming.Border(focused)) { Height = SizeConstraint.Fixed(rows + 2) }, rows + 2);
+        (IWidget, int) Profiles(bool focused)
+        {
+            var rows = Math.Min(c.Profiles.Count, 12);
+            return Section("Saved connections", new List([.. c.Profiles.Select(Describe)], c.ProfileList) { HasFocus = focused }, rows, focused);
+        }
 
         switch (c.Phase)
         {
             case ConnectPhase.ChoosingProfile when c.Profiles.Count == 0:
-                body.Add(new TextBlock("No saved connections and no server given."));
-                body.Add(new TextBlock(""));
-                body.Add(new TextBlock("Press n to add one, or start Kiln with  -S <server> [-d <db>] [-U <user> | -E]  or", Theming.Muted));
-                body.Add(new TextBlock("--connection-string <s>, or set KILN_CONNECTION. Saved connections live in ~/.config/kiln/connections.json.", Theming.Muted));
+                body.Add(Para("No saved connections and no server given."));
+                body.Add(Blank());
+                // Short lines, so a narrow window cuts the end off a line instead of breaking it mid-flag.
+                body.Add(Para("Press n to add one, or start Kiln with", Theming.Muted));
+                body.Add(Para("  -S <server> [-d <db>] [-U <user> | -E]", Theming.Muted));
+                body.Add(Para("  --connection-string <s>, or set KILN_CONNECTION.", Theming.Muted));
+                body.Add(Para("Saved connections live in ~/.config/kiln/connections.json.", Theming.Muted));
                 AddNote(body, c);
                 help = [NewProfile, Quit];
                 break;
             case ConnectPhase.ChoosingProfile:
-                body.Add(new TextBlock("Saved connections", Theming.Muted));
-                body.Add(new List([.. c.Profiles.Select(Describe)], c.ProfileList) { HasFocus = true, Height = SizeConstraint.Fixed(Math.Min(c.Profiles.Count, 12)) });
+                body.Add(Profiles(focused: true));
                 AddNote(body, c);
                 help = [Move, Pick, NewProfile, EditProfile, DeleteProfile, Quit];
                 break;
             case ConnectPhase.ConfirmingDelete:
-                body.Add(new TextBlock("Saved connections", Theming.Muted));
-                body.Add(new List([.. c.Profiles.Select(Describe)], c.ProfileList) { Height = SizeConstraint.Fixed(Math.Min(c.Profiles.Count, 12)) });
-                body.Add(new TextBlock(""));
-                body.Add(new TextBlock($"Delete '{c.Profiles[c.ProfileList.SelectedIndex].Name}'?  [y] delete   [n] keep", Theming.Error));
+                body.Add(Profiles(focused: false));
+                body.Add(Blank());
+                body.Add(Para($"Delete '{c.Profiles[c.ProfileList.SelectedIndex].Name}'?  [y] delete   [n] keep", Theming.Error));
                 help = [Quit];
                 break;
             case ConnectPhase.EditingProfile when c.Form is { } form:
-                body.Add(new TextBlock(form.Index is null ? "New connection" : "Edit connection", Theming.Muted));
-                body.AddRange(FormRows(form));
+                var rows = FormRows(form).ToList();
+                body.Add(Section(form.Index is null ? "New connection" : "Edit connection", new Container(Axis.Vertical, [.. rows]), rows.Count));
                 help = [NextField, Change, SaveForm, Cancel];
                 break;
             case ConnectPhase.Password:
-                body.Add(new TextBlock($"Connecting to {c.Target?.DisplayName} as {c.Target?.UserName}"));
-                body.Add(new TextBlock("Password:"));
-                body.Add(MaskedInput(c.Password));
+                body.Add(Para($"Connecting to {c.Target?.DisplayName} as {c.Target?.UserName}"));
+                body.Add(Section("Password", MaskedInput(c.Password), 1));
                 help = [Pick, Back, Quit];
                 break;
             case ConnectPhase.Connecting:
-                body.Add(new Container(Axis.Horizontal, [new Spinner { Width = SizeConstraint.Fixed(2) }, new TextBlock($"Connecting to {c.Target?.DisplayName}…")]) { Height = SizeConstraint.Fixed(1) });
+                body.Add((new Container(Axis.Horizontal, [new Spinner { Width = SizeConstraint.Fixed(2) }, new TextBlock($"Connecting to {c.Target?.DisplayName}…")]) { Height = SizeConstraint.Fixed(1) }, 1));
                 help = [Back, Quit];
                 break;
             default:
-                body.Add(new TextBlock($"Could not connect to {c.Target?.DisplayName}", Theming.Error));
-                body.Add(new TextBlock(c.Error ?? "Unknown error.", Theming.Error));
+                body.Add(Para($"Could not connect to {c.Target?.DisplayName}", Theming.Error));
+                body.Add(Para(c.Error ?? "Unknown error.", Theming.Error));
                 help = [Retry, Back, Quit];
                 break;
         }
 
+        var rowsNeeded = body.Sum(b => b.Rows);
+        // A card taller than the window would push the help bar off it, so the body scrolls out of sight
+        // before that: the window is the limit.
+        var cardHeight = Math.Min(rowsNeeded + 2, Math.Max(3, m.Height - 3));
+        var card = new BorderBox(" Kiln ", new Container(Axis.Vertical, [.. body.Select(b => b.Widget)]), Theming.Border(true))
+        {
+            Width = SizeConstraint.Fixed(cardWidth),
+            Height = SizeConstraint.Fixed(cardHeight),
+        };
+
         return new Container(Axis.Vertical,
         [
-            new BorderBox("Connect", new Container(Axis.Vertical, [.. body])),
+            Spacer(),
+            new Container(Axis.Horizontal, [Spacer(), card, Spacer()]) { Height = SizeConstraint.Fixed(cardHeight) },
+            Spacer(),
             new HelpBar(help) { KeyStyle = Theming.Accent },
         ]);
     }
 
-    private static void AddNote(List<IWidget> body, ConnectState c)
+    private static IWidget Spacer() => new TextBlock("") { Width = SizeConstraint.Flex(1), Height = SizeConstraint.Flex(1) };
+
+    private static void AddNote(List<(IWidget Widget, int Rows)> body, ConnectState c)
     {
-        if (c.Note is { } note) body.Add(new TextBlock(note, c.NoteIsError ? Theming.Error : Theming.Muted) { Wrap = false });
+        if (c.Note is { } note)
+            body.Add((new TextBlock(note, c.NoteIsError ? Theming.Error : Theming.Muted) { Wrap = false }, 1));
     }
 
     private static IEnumerable<IWidget> FormRows(ProfileForm f)
@@ -107,8 +139,8 @@ internal static class ConnectView
         if (f.UsesUser) yield return Row("User", Text(f.User, ProfileField.User, f.Auth == Kiln.Data.Connections.AuthenticationKind.SqlLogin ? "login name" : "account hint (optional)"));
         yield return Row("Trust cert", Choice(f.Trust ? "[x] trust the server certificate" : "[ ] check the server certificate", ProfileField.Trust));
         yield return f.Error is { } error
-            ? new TextBlock(error, Theming.Error)
-            : new TextBlock("No password is saved; a SQL login is asked for it when you connect.", Theming.Muted);
+            ? new TextBlock(error, Theming.Error) { Wrap = false }
+            : new TextBlock("No password is saved; a SQL login is asked for it when you connect.", Theming.Muted) { Wrap = false };
     }
 
     private static string AuthLabel(Kiln.Data.Connections.AuthenticationKind kind) => kind switch
