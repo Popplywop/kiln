@@ -59,7 +59,8 @@ internal sealed partial record KilnModel
             entries.Add(new SessionBufferSnapshot(new SessionBuffer
             {
                 Id = b.Id,
-                Path = e.Path,
+                // Relative to where Kiln was started, which is not where the next launch will be.
+                Path = e.Path is null ? null : System.IO.Path.GetFullPath(e.Path, WorkingDirectory),
                 CursorRow = e.Text.CursorRow,
                 CursorCol = e.Text.CursorCol,
                 ScrollRow = e.ScrollRow,

@@ -185,6 +185,13 @@ public sealed class SessionModelTests : IDisposable
     }
 
     [Fact]
+    public void A_relative_path_is_kept_as_an_absolute_one()
+    {
+        var m = InMain("select 1", "a.sql") with { WorkingDirectory = "/work/project" };
+        Assert.Equal("/work/project/a.sql", m.SessionNow().Buffers[0].Entry.Path);
+    }
+
+    [Fact]
     public void Text_that_is_nowhere_else_is_kept_and_a_clean_file_buffer_is_not()
     {
         var clean = InMain("select 1", "/work/a.sql");
