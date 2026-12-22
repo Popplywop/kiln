@@ -29,6 +29,43 @@ public enum EncryptMode
 }
 
 /// <summary>
+/// What a connection is for, so that a buffer on production cannot be mistaken for one on a dev box.
+/// Untagged is <see cref="None"/>. The file holds the lower-case name and leaves the property out for none,
+/// so a file written before tags existed reads back as untagged.
+/// </summary>
+public enum ConnectionEnvironment
+{
+    /// <summary>Not tagged.</summary>
+    None,
+    /// <summary>A development server.</summary>
+    Dev,
+    /// <summary>A test, QA or staging server.</summary>
+    Test,
+    /// <summary>A production server: the one to be careful on.</summary>
+    Prod,
+}
+
+/// <summary>Helpers for <see cref="ConnectionEnvironment"/>.</summary>
+public static class ConnectionEnvironments
+{
+    /// <summary>The label shown in the UI: <c>DEV</c>, <c>TEST</c>, <c>PROD</c>, or empty for none.</summary>
+    public static string Label(this ConnectionEnvironment environment) => environment switch
+    {
+        ConnectionEnvironment.Dev => "DEV",
+        ConnectionEnvironment.Test => "TEST",
+        ConnectionEnvironment.Prod => "PROD",
+        _ => "",
+    };
+
+    /// <summary>Reads <c>none</c>, <c>dev</c>, <c>test</c> or <c>prod</c> (any case), or returns false.</summary>
+    public static bool TryParse(string? text, out ConnectionEnvironment environment)
+    {
+        environment = ConnectionEnvironment.None;
+        return text is not null && Enum.TryParse(text.Trim(), ignoreCase: true, out environment) && Enum.IsDefined(environment) && !int.TryParse(text, out _);
+    }
+}
+
+/// <summary>
 /// A saved way to reach a server. Holds no secret: the password is passed to
 /// <see cref="ToConnectionString"/> when connecting and never stored.
 /// </summary>
@@ -40,6 +77,7 @@ public enum EncryptMode
 /// <param name="TrustServerCertificate">Accept any server certificate. Needed for the self-signed certificate of a dev server.</param>
 /// <param name="Encrypt">Encryption requirement.</param>
 /// <param name="ApplicationName">Shown in <c>sys.dm_exec_sessions.program_name</c>.</param>
+/// <param name="Environment">What the server is for; Kiln colours and labels a buffer on it, and asks before a dangerous statement on <see cref="ConnectionEnvironment.Prod"/>.</param>
 public sealed record ConnectionProfile(
     string Name,
     string Server,
@@ -48,7 +86,8 @@ public sealed record ConnectionProfile(
     string? UserName = null,
     bool TrustServerCertificate = false,
     EncryptMode Encrypt = EncryptMode.Mandatory,
-    string ApplicationName = "Kiln")
+    string ApplicationName = "Kiln",
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ConnectionEnvironment Environment = ConnectionEnvironment.None)
 {
     /// <summary>True when connecting needs a password from the user.</summary>
     [JsonIgnore]
