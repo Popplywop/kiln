@@ -18,14 +18,19 @@ internal static class DebugSubscription
 {
     /// <summary>The subscription for <paramref name="work"/>.</summary>
     public static ISub Create(SqlSession session, DebugWork work, int runId, RunHandle handle, QueryRunOptions options) =>
-        ct => Stream(session, work, runId, handle, options, ct);
+        ct => Stream(new DebugExecutor(session, options), work, runId, handle, ct);
 
-    private static async IAsyncEnumerable<IMsg> Stream(
-        SqlSession session, DebugWork work, int runId, RunHandle handle, QueryRunOptions options, [EnumeratorCancellation] CancellationToken ct)
+    /// <summary>
+    /// The messages of one step or watch evaluation on <paramref name="executor"/>. It always ends in a
+    /// <see cref="DebugStepDoneMsg"/> or <see cref="WatchesEvaluatedMsg"/>: the model's session waits for one, so an
+    /// exception escaping here (a dropped connection, a disposed session) would leave it running for ever. A failure
+    /// becomes an error in the Messages and an outcome that pauses the session on the statement.
+    /// </summary>
+    internal static async IAsyncEnumerable<IMsg> Stream(
+        IDebugExecutor executor, DebugWork work, int runId, RunHandle handle, [EnumeratorCancellation] CancellationToken ct)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, handle.Token);
         yield return new RunStartedMsg(runId, DateTimeOffset.UtcNow);
-        var executor = new DebugExecutor(session, options);
         try
         {
             if (work is DebugWatchWork watches)
@@ -43,6 +48,7 @@ internal static class DebugSubscription
             var step = (DebugStepWork)work;
             var events = executor.RunAsync(step.Request, step.ResultSetBase, linked.Token).GetAsyncEnumerator(CancellationToken.None);
             DebugOutcome? outcome = null;
+            Exception? failure = null;
             try
             {
                 while (true)
@@ -53,10 +59,14 @@ internal static class DebugSubscription
                         if (!await events.MoveNextAsync().ConfigureAwait(false)) break;
                         next = events.Current;
                     }
-                    catch (InvalidOperationException e)
+                    catch (OperationCanceledException) when (linked.IsCancellationRequested)
                     {
-                        // "A query is already running on this session": nothing ran.
-                        outcome = new DebugOutcome(false, ImmutableDictionary<string, object?>.Empty, Error: new CaughtError(0, e.Message));
+                        outcome = Cancelled;
+                        break;
+                    }
+                    catch (Exception e)
+                    {
+                        failure = e;
                         break;
                     }
                     if (next is DebugQueryEvent q) yield return new QueryEventMsg(runId, q.Event);
@@ -65,9 +75,15 @@ internal static class DebugSubscription
             }
             finally
             {
-                await events.DisposeAsync().ConfigureAwait(false);
+                await DisposeQuietly(events).ConfigureAwait(false);
             }
-            yield return new DebugStepDoneMsg(runId, outcome ?? new DebugOutcome(false, ImmutableDictionary<string, object?>.Empty, Cancelled: true));
+            if (failure is not null)
+            {
+                // Nothing came from the server to say so, so the error goes to the Messages here.
+                yield return new QueryEventMsg(runId, new QueryError { BatchIndex = 0, Message = Describe(failure), Severity = 16 });
+                outcome = new DebugOutcome(false, ImmutableDictionary<string, object?>.Empty, Error: new CaughtError(0, Describe(failure)));
+            }
+            yield return new DebugStepDoneMsg(runId, outcome ?? Cancelled);
         }
         finally
         {
@@ -75,13 +91,33 @@ internal static class DebugSubscription
         }
     }
 
-    private static async Task<WatchValue> Watch(DebugExecutor executor, string expression, DebugRequest request, CancellationToken ct)
+    private static readonly DebugOutcome Cancelled = new(false, ImmutableDictionary<string, object?>.Empty, Cancelled: true);
+
+    private static string Describe(Exception e) => e is InvalidOperationException ? e.Message : $"The statement failed: {e.Message}";
+
+    private static async ValueTask DisposeQuietly(IAsyncEnumerator<DebugEvent> events)
+    {
+        try
+        {
+            await events.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // The step's outcome is already decided; a reader that cannot close on a dead connection must not hide it.
+        }
+    }
+
+    private static async Task<WatchValue> Watch(IDebugExecutor executor, string expression, DebugRequest request, CancellationToken ct)
     {
         try
         {
             return await executor.WatchAsync(expression, request, ct).ConfigureAwait(false);
         }
-        catch (InvalidOperationException e)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return new WatchValue(expression, null, "", "Cancelled.");
+        }
+        catch (Exception e)
         {
             return new WatchValue(expression, null, "", e.Message);
         }
@@ -100,7 +136,7 @@ internal static class DebugCommands
             var left = await new DebugExecutor(session).EndAsync(commit, cleanupSql, ct).ConfigureAwait(false);
             return new DebugEndedMsg(bufferId, commit, left, null);
         }
-        catch (Exception e) when (e is InvalidOperationException or Microsoft.Data.SqlClient.SqlException or IOException)
+        catch (Exception e) when (e is not OperationCanceledException)
         {
             return new DebugEndedMsg(bufferId, commit, null, e.Message);
         }
