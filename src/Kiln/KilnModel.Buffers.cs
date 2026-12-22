@@ -130,8 +130,18 @@ internal sealed partial record KilnModel
     }
 
     /// <summary>The buffers as the tab strip and the picker list them.</summary>
-    internal IReadOnlyList<BufferTab> Tabs =>
-        [.. AllBuffers.Select((b, i) => new BufferTab(i + 1, b.Editor.DisplayName, b.Editor.IsDirty, b.IsBusy, i == ActiveIndex, b.Info?.Database))];
+    internal IReadOnlyList<BufferTab> Tabs
+    {
+        get
+        {
+            var all = AllBuffers;
+            string? KeyOf(ScriptBuffer b) => b.Opener?.Key ?? b.Info?.Server;
+            var front = KeyOf(all[ActiveIndex]);
+            // Only a buffer somewhere else than the one in front is marked, and only when there is a choice of servers at all.
+            return [.. all.Select((b, i) => new BufferTab(i + 1, b.Editor.DisplayName, b.Editor.IsDirty, b.IsBusy, i == ActiveIndex, b.Info?.Database,
+                i != ActiveIndex && KeyOf(b) is { } key && key != front ? b.Opener?.Server ?? b.Info?.Server : null))];
+        }
+    }
 
     // ── Switching ────────────────────────────────────────────────────────────
 
@@ -341,4 +351,5 @@ internal sealed partial record KilnModel
 /// <param name="Running">A query is running, or about to be.</param>
 /// <param name="Active">The buffer in front.</param>
 /// <param name="Database">The database its session is in.</param>
-internal sealed record BufferTab(int Number, string Name, bool Dirty, bool Running, bool Active, string? Database = null);
+/// <param name="OtherServer">The server it is on, when that is not the server of the buffer in front; null otherwise.</param>
+internal sealed record BufferTab(int Number, string Name, bool Dirty, bool Running, bool Active, string? Database = null, string? OtherServer = null);

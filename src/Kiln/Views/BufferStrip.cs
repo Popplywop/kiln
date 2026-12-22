@@ -18,17 +18,27 @@ internal static class BufferStrip
     private readonly record struct Piece(string Text, Style Style, int Width, int Tab = -1);
 
     /// <summary>
-    /// Columns the strip may take in the editor box's top edge, and the database name shown at its right-hand end
-    /// (empty when there is no room for it): between the corners, a border cell each side; the database keeps a
-    /// cell of its own and gives way when tabs need the room.
+    /// Columns the strip may take in the editor box's top edge, and what is shown at its right-hand end (empty when
+    /// there is no room for it): the buffer's server and database, or the database alone when that is all that fits.
+    /// Between the corners, a border cell each side; it keeps a cell of its own and gives way when tabs need the room.
     /// </summary>
-    public static (int Budget, string Database) Budget(KilnModel m)
+    public static (int Budget, string Right) Budget(KilnModel m)
     {
-        var database = m.Info?.Database is { Length: > 0 } db ? $" {db} " : "";
-        var paneWidth = m.Width - (m.ExplorerShown ? m.ExplorerWidth : 0);
-        var room = paneWidth - 4;
-        if (database.Length > 0 && room - database.Length - 1 < Math.Min(room, 24)) database = "";
-        return (room - (database.Length > 0 ? database.Length + 1 : 0), database);
+        var room = m.Width - (m.ExplorerShown ? m.ExplorerWidth : 0) - 4;
+        var right = RightTitle(m, room, Math.Min(room, 24));
+        return (room - (right.Length > 0 ? right.Length + 1 : 0), right);
+    }
+
+    /// <summary>
+    /// The buffer's <c>server · database</c> for the right-hand end of the editor's top edge, or just the database,
+    /// or nothing, whichever leaves at least <paramref name="keep"/> of the <paramref name="room"/> to what is on the left.
+    /// </summary>
+    public static string RightTitle(KilnModel m, int room, int keep)
+    {
+        if (m.Info is not { Database.Length: > 0 } info) return "";
+        foreach (var candidate in new[] { $" {info.Server} · {info.Database} ", $" {info.Database} " })
+            if (room - candidate.Length - 1 >= keep) return candidate;
+        return "";
     }
 
     /// <summary>The strip for <paramref name="tabs"/> in at most <paramref name="width"/> columns.</summary>
@@ -98,6 +108,8 @@ internal static class BufferStrip
 
             var chip = tab.Active ? Theming.Accent.Reverse(true) : Theming.Muted;
             yield return Of($" {tab.Number} {Shorten(tab.Name, squeeze)}", chip, i);
+            // A buffer on another server than the one in front says which, so a query is never run against the wrong one by a glance.
+            if (tab.OtherServer is { } server) yield return Of(" @" + ShortServer(server), chip, i);
             if (tab.Dirty) yield return Of(" ●", tab.Active ? chip : Theming.Warning, i);
             if (tab.Running) yield return Of(" ▶", tab.Active ? chip : Theming.Success, i);
             yield return Of(" ", chip, i);
@@ -106,6 +118,11 @@ internal static class BufferStrip
     }
 
     private static Piece Of(string text, Style style, int tab = -1) => new(text, style, TextUtils.VisualWidth(text), tab);
+
+    /// <summary>Longest server name shown in a tab; longer ones end in an ellipsis.</summary>
+    public const int MaxServer = 12;
+
+    private static string ShortServer(string server) => server.Length <= MaxServer ? server : server[..(MaxServer - 1)] + "…";
 
     private static string Shorten(string name, int squeeze)
     {

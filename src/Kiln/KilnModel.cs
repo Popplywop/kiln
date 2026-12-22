@@ -146,7 +146,8 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         OnPlan: Results.Tab == ResultsTab.Plan,
         MissingIndex: Results.Plan.MissingIndex is not null,
         ActualPlan: IncludeActualPlan,
-        Completing: ActiveCompletion is not null);
+        Completing: ActiveCompletion is not null,
+        ExplorerAvailable: CanShowExplorer);
 
     /// <summary>
     /// The first model for a launch: connecting at once when the target is known (and needs no

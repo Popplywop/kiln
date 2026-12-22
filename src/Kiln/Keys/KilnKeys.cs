@@ -36,11 +36,13 @@ internal enum Pane
 /// <param name="MissingIndex">The statement the Plan tab's cursor is in has a missing index suggestion.</param>
 /// <param name="ActualPlan">Runs include their actual plan.</param>
 /// <param name="Completing">The completion list is open, so Up, Down, Enter, Tab and Esc are its.</param>
+/// <param name="ExplorerAvailable">The window has room for the object explorer, shown or not, so the help bar can say how to toggle it.</param>
 internal readonly record struct KeyContext(
     Pane Focus, bool Running, bool HasSelection, bool HasRows, bool CanUndo = false, bool CanRedo = false,
     bool Finding = false, bool Replacing = false, VimMode? Vim = null, bool VimBusy = false,
     bool ExplorerShown = false, Explorer.ExplorerKind? Node = null, bool ExplorerFiltering = false,
-    bool HasPlan = false, bool OnPlan = false, bool MissingIndex = false, bool ActualPlan = false, bool Completing = false)
+    bool HasPlan = false, bool OnPlan = false, bool MissingIndex = false, bool ActualPlan = false, bool Completing = false,
+    bool ExplorerAvailable = false)
 {
     /// <summary>The editor has the keyboard and Vim reads its keys.</summary>
     public bool VimEditing => Vim is not null && Focus == Pane.Editor && !Finding;
@@ -436,6 +438,7 @@ internal static partial class KilnKeys
                 Save,
                 Undo with { Enabled = c.Focus == Pane.Editor && c.CanUndo, HelpDescription = "undo" },
                 SwitchFocus with { HelpDescription = "pane" },
+                ExplorerToggleHelp(c),
                 MissingIndexScript with { Enabled = results && c.OnPlan && c.MissingIndex, HelpDescription = "index script" },
                 results ? ToggleTab with { HelpDescription = c.OnPlan ? "tab" : "messages" } : Maximize with { HelpDescription = "maximize" },
                 results ? PreviousSet(c.Focus) with { HelpKey = "[ ]", HelpDescription = "set" } : Palette,
@@ -444,6 +447,11 @@ internal static partial class KilnKeys
             }.Where(b => b.Enabled).Distinct(),
         ];
     }
+
+    // The explorer's key is in the palette, but a user who never opened the palette would not know the pane is there to
+    // be shown: so the help bar says it wherever the window has room for the pane. F2, since Ctrl+B is Vim's page-up.
+    private static KeyBinding ExplorerToggleHelp(KeyContext c) =>
+        ToggleExplorer with { Enabled = c.ExplorerAvailable, HelpKey = "F2", HelpDescription = c.ExplorerShown ? "hide explorer" : "explorer" };
 
     private static IReadOnlyList<KeyBinding> ExplorerHelp(KeyContext c)
     {
@@ -493,7 +501,9 @@ internal static partial class KilnKeys
         [
             .. new[] { cancel }.Where(b => b.Enabled),
             .. mode,
-            Run with { HelpDescription = "run" }, Save, SwitchFocus with { HelpDescription = "pane" }, Palette, Quit,
+            Run with { HelpDescription = "run" }, Save, SwitchFocus with { HelpDescription = "pane" },
+            .. new[] { ExplorerToggleHelp(c) }.Where(b => b.Enabled),
+            Palette, Quit,
         ];
     }
 }

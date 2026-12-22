@@ -96,11 +96,18 @@ internal static class KilnView
         // The box is the pane's chrome: the border colour says where the keys go, and the top edge says
         // what is in it. One buffer shows its file name and dirty marker; several show a strip of tabs
         // with the database of the one in front at the right-hand end.
-        var box = new BorderBox($" {e.DisplayName}{(e.IsDirty ? " ●" : "")} ", body, Theming.Border(focused)) { Height = SizeConstraint.Fixed(rows) };
-        if (m.Buffers.Count < 2) return box;
+        var title = $" {e.DisplayName}{(e.IsDirty ? " ●" : "")} ";
+        var box = new BorderBox(title, body, Theming.Border(focused)) { Height = SizeConstraint.Fixed(rows) };
+        if (m.Buffers.Count < 2)
+        {
+            // The connection is part of the buffer: its server and database sit opposite the file name, as they do
+            // among the tabs, when the name leaves room for them.
+            var room = m.Width - (m.ExplorerShown ? m.ExplorerWidth : 0) - 4;
+            return box with { TitleRight = BufferStrip.RightTitle(m, room, title.Length + 2) };
+        }
 
-        var (budget, database) = BufferStrip.Budget(m);
-        return box with { Title = "", StyledTitle = BufferStrip.Build(m.Tabs, budget), TitleRight = database };
+        var (budget, right) = BufferStrip.Budget(m);
+        return box with { Title = "", StyledTitle = BufferStrip.Build(m.Tabs, budget), TitleRight = right };
     }
 
     /// <summary>The lines as the editor draws them: syntax colours, with the find matches laid over when the bar has any for this text.</summary>
