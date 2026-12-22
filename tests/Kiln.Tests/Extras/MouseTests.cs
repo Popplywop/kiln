@@ -14,6 +14,7 @@ using static Kiln.Tests.Extras.Models;
 
 namespace Kiln.Tests.Extras;
 
+[Collection(TimingCollection.Name)]
 public class MouseTests
 {
     private static MouseMsg Click(int col, int row, bool shift = false) => new(MouseButton.Left, MouseAction.Press, col, row, shift);

@@ -10,6 +10,7 @@ namespace Kiln.Tests.Completion;
 /// around the cursor. Ceilings, not equalities, with room for a busy CI machine: the numbers they guard are
 /// a tenth of these (about 1 ms and 120 kB with semicolons), where lexing the whole script is 40 ms and 9 MB.
 /// </summary>
+[Collection(TimingCollection.Name)]
 public class CompleterPerformanceTests
 {
     private static string Script(bool semicolons)
@@ -28,9 +29,16 @@ public class CompleterPerformanceTests
         for (var i = 0; i < 3; i++) SqlCompleter.Complete(script, at, TestSchema.Snapshot);
         const int Rounds = 20;
         var before = GC.GetAllocatedBytesForCurrentThread();
-        var clock = Stopwatch.StartNew();
-        for (var i = 0; i < Rounds; i++) SqlCompleter.Complete(script, at, TestSchema.Snapshot);
-        return ((GC.GetAllocatedBytesForCurrentThread() - before) / Rounds, clock.Elapsed.TotalMilliseconds / Rounds);
+        // The fastest round, not the mean: tests run in parallel, and a mean on a loaded machine measures the other
+        // tests. Load only ever adds time, so the fastest round is the closest to the completer's own cost.
+        var fastest = double.MaxValue;
+        for (var i = 0; i < Rounds; i++)
+        {
+            var clock = Stopwatch.StartNew();
+            SqlCompleter.Complete(script, at, TestSchema.Snapshot);
+            fastest = Math.Min(fastest, clock.Elapsed.TotalMilliseconds);
+        }
+        return ((GC.GetAllocatedBytesForCurrentThread() - before) / Rounds, fastest);
     }
 
     [Fact]

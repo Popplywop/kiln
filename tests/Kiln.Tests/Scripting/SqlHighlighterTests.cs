@@ -5,6 +5,7 @@ using Kiln.Data.Scripting;
 
 namespace Kiln.Tests.Scripting;
 
+[Collection(TimingCollection.Name)]
 public class SqlHighlighterTests
 {
     private static List<(string Text, SqlTokenKind Kind)> Lex(string s) =>
