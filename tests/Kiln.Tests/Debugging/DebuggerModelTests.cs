@@ -233,6 +233,30 @@ public class DebuggerModelTests
     }
 
     [Fact]
+    public void Format_is_refused_while_debugging_and_the_text_stays()
+    {
+        const string messy = "select a,b from t where x=1;\nselect 2;";
+        var m = Send(On(messy), AltF5);
+        var (refused, cmd) = Step(m, new FormatMsg());
+        Assert.Null(cmd);
+        Assert.Equal(KilnModel.ReadOnlyWhileDebugging, refused.Notice);
+        Assert.Equal(messy, refused.Editor.FullText);
+    }
+
+    [Fact]
+    public void A_format_asked_for_before_the_session_does_not_land_in_it()
+    {
+        const string messy = "select a,b from t where x=1;\nselect 2;";
+        var before = On(messy);
+        var formatted = Formatting.Compute(before.PlanFormat(false));
+        var m = Send(Send(before, AltF5), formatted);
+        Assert.Equal(KilnModel.ReadOnlyWhileDebugging, m.Notice);
+        Assert.DoesNotContain("Formatted", m.Notice, StringComparison.Ordinal);
+        Assert.Equal(messy, m.Editor.FullText);
+        Assert.True(m.Debugging);
+    }
+
+    [Fact]
     public void Commit_and_rollback_commands_are_refused_while_the_debugger_owns_the_transaction()
     {
         var m = Send(On(), AltF5) with { OpenTransactions = 1 };

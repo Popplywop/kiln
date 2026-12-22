@@ -17,6 +17,9 @@ internal sealed partial record KilnModel
     /// <summary>The active buffer's debugger; the other buffers' are on <see cref="Buffers.ScriptBuffer.Debugger"/>.</summary>
     public DebuggerState Debugger { get; init; } = new();
 
+    /// <summary>What an edit, a format or a replace is told during a debug session.</summary>
+    internal const string ReadOnlyWhileDebugging = "The editor is read-only while debugging; Shift+F5 stops.";
+
     /// <summary>Whether the active buffer is being debugged.</summary>
     public bool Debugging => Debugger.Session is not null;
 

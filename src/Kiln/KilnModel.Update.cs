@@ -344,7 +344,7 @@ internal sealed partial record KilnModel
     private (KilnModel Model, ICmd? Cmd) EditedWith(EditorState next, bool changed, ICmd? also = null)
     {
         // The debugger's statements point at lines of the text it compiled, so the text stays as it is until the session ends.
-        if (changed && Debugging) return (Say("The editor is read-only while debugging; Shift+F5 stops."), null);
+        if (changed && Debugging) return (Say(ReadOnlyWhileDebugging), null);
         var model = changed ? this with { Editor = next, Debugger = Debugger.Shifted(Editor.Text, next.Text) } : this with { Editor = next };
         // Colours and parse errors are recomputed once typing pauses, not per keystroke; until then
         // the editor draws the lines that changed plain. Matches are found again at once: they

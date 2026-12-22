@@ -14,6 +14,7 @@ internal sealed partial record KilnModel
     internal Step Format(bool selection)
     {
         if (Focus != Pane.Editor) return this;
+        if (Debugging) return Say(ReadOnlyWhileDebugging);
         if (string.IsNullOrWhiteSpace(Editor.FullText)) return Say("Nothing to format.");
         return (this, Formatting.Run(PlanFormat(selection), ActiveId));
     }
@@ -38,6 +39,8 @@ internal sealed partial record KilnModel
     private Step OnFormatted(FormattedMsg done)
     {
         if (done.Version != Editor.Version) return Say("Format dropped: the text changed while it was being formatted.");
+        // A format asked for before the session started lands after it: the text the debugger compiled stays.
+        if (Debugging) return Say(ReadOnlyWhileDebugging);
         if (done.Problem is { } problem) return Say(problem);
         var result = done.Result!;
 
