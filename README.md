@@ -16,6 +16,7 @@ A terminal IDE for SQL Server and T-SQL, built on
 - A T-SQL editor with syntax highlighting and parse errors marked in the gutter, open (with path completion), new and save files
 - Run the whole script or selection (F5), or the statement under the cursor (F8), with results streaming in
   while you keep working, and cancel with Esc
+- An object explorer on the left (Ctrl+B or F2): databases, tables, views, procedures and functions with their columns, indexes and parameters, loaded as you open them; see [Object explorer](#object-explorer)
 - Panes in rounded boxes: the focused one has the accent border; windows under 60 columns or 16 rows drop the boxes to keep room for text
 - Results as a scrollable grid (several result sets, sideways scrolling) and a Messages tab with `PRINT`
   output, errors with their line, and row counts
@@ -51,7 +52,8 @@ is used when no option names a server.
 | Esc | Close the find bar, leaving the editor on the current match |
 | Ctrl+Z | Undo in the editor (a run of typing is one step, up to 100 steps; undoing back to the saved text clears the `[+]` marker) |
 | Ctrl+Y, Ctrl+Shift+Z | Redo (Ctrl+Shift+Z needs a terminal with the Kitty keyboard protocol) |
-| F6 | Switch between editor and results (Tab also leaves the results; in the editor Tab indents) |
+| F6 | Cycle explorer (when shown), editor, results (Tab also leaves the results and the explorer for the editor; in the editor Tab indents) |
+| Ctrl+B, F2 | Show or hide the object explorer (with Vim keys on, Ctrl+B is Vim's page-up in Normal and Visual mode: use F2 there); see [Object explorer](#object-explorer) |
 | F9 | Maximize the focused pane, or restore the split |
 | Ctrl+Down / Ctrl+Up, Alt+Down / Alt+Up | Give the editor / the results two more rows (each pane keeps at least 3; kept for the session; "reset pane sizes" in the palette). Some terminals swallow one of the two families (Ctrl+Arrow in macOS Mission Control, Alt+Arrow in some multiplexers), so both are bound |
 | F7 | Results / Messages |
@@ -60,6 +62,55 @@ is used when no option names a server.
 | Ctrl+C | In the grid: copy the row, tab separated |
 | Ctrl+P, F1 | Command palette: every command with its key |
 | Ctrl+Q | Quit (asks if there are unsaved changes) |
+
+## Object explorer
+
+Ctrl+B or F2 (or "toggle object explorer" in the palette) shows a tree on the left in its own box, titled `Explorer`,
+with the accent border while it has the keys. Windows of 100 columns or more show it from the start; narrower ones
+start without it, and your choice is remembered in `settings.json` (`"explorer": { "visible": true, "width": 34 }`;
+`visible` left out or `null` means automatic). It needs a window of at least 58 columns and never takes the editor's last
+40; below 60 columns, where the panes lose their boxes, it is not drawn at all. F6 cycles explorer, editor and results.
+Ctrl+Left and Ctrl+Right (or Alt+Left and Right, for terminals that swallow the first) change its width by two columns
+while it is focused, and the width is remembered.
+
+```
+Server
+└ Databases
+  └ AdventureWorks2022            (accent colour: the editor's current database)
+    ├ Tables  ─ Sales.SalesOrderHeader (31,465 rows) ─ Columns, Indexes
+    ├ Views   ─ Columns
+    └ Programmability ─ Stored Procedures, Functions ─ Parameters
+```
+
+Arrows, Enter, Space, Home/End and PageUp/PageDown work as in any tree. Opening a folder reads it from the server on
+connections of its own (the editor's session is never used, so a query can run while you browse, and its database,
+temp tables and transaction are untouched); a "loading…" row shows meanwhile. If the server refuses (no permission,
+database offline), the node closes and the status bar says why. Columns show their type on the right, `?` when nullable,
+and `◆` for primary key columns; tables show a row count (the server's estimate from `sys.partitions`).
+
+| Key | Does |
+|---|---|
+| `s` | Put `SELECT TOP 1000 * FROM [schema].[table];` for the table or view in the editor |
+| `S` | The same, and run just that statement |
+| `c` | Put a `CREATE` script for the table, view, procedure or function in the editor |
+| `i` | Put the node's name at the editor's cursor (`[Sales].[Order]`, a column, `@parameter`, a database) |
+| `u` | `USE` the node's database for the editor's session (refused while a query runs) |
+| `r` | Read the node's folder again; whatever was open below it is reopened |
+| `/` | Filter by name: contains, ignoring case, as you type; Enter keeps it, Esc drops it. Only what has been loaded is searched |
+
+The same actions are in the palette ("explorer: ...") whenever the explorer is on screen, whatever has the keys.
+
+- **Where text goes**: into an empty (or whitespace-only) buffer it replaces the text; otherwise it goes after the last
+  line with one blank line between, and the cursor ends after it. It never replaces your text and never runs unless asked (`S`).
+- **Names** are always bracket-quoted (`]` doubled), so `a]b` or a reserved word is safe. An object in a database other than
+  the editor's gets a three-part name (`SELECT`, insert) or a `USE [db]` and `GO` first (`CREATE` script). Catalog queries
+  take names as parameters and switch database with `ChangeDatabase`; no name is ever pasted into SQL.
+- **CREATE scripts** for views, procedures and functions are the stored text (`OBJECT_DEFINITION`); encrypted ones and ones
+  you cannot see say so. A table's script is generated from the catalog: columns with types, nullability, identity,
+  defaults and computed columns, the primary key and unique constraints. Indexes, foreign keys, check constraints,
+  collations, partitioning and filegroups are not included.
+- Not there yet: synonyms, user types, triggers, schemas as a grouping level, mouse selection, and filtering folders that
+  have not been opened.
 
 ## Formatting
 
