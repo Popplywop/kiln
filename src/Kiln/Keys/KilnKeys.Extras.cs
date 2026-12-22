@@ -51,7 +51,9 @@ internal static partial class KilnKeys
 
     private static KeyBinding InGrid(KeyBinding b, KeyContext c)
     {
-        var keys = c.Focus == Pane.Results;
+        // Only with the grid in front: on the Messages tab Enter goes to an error's line, and the
+        // letters have nothing to copy.
+        var keys = c.Focus == Pane.Results && c.OnGrid;
         return b with { Enabled = c.HasRows && !c.OnPlan, Patterns = keys ? b.Patterns : [], HelpKey = keys ? b.HelpKey : "" };
     }
 
