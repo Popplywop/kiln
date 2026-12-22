@@ -385,21 +385,20 @@ overlap Vim's:
   Ctrl+D, Ctrl+U, Ctrl+B and Ctrl+Y were never Kiln's in the editor (Ctrl+D and Ctrl+U now scroll the Plan tab's details, with the results focused).
 - The scroll position is one value, kept across turning Vim on and off.
 
-## Planned
-
-- An object explorer that scripts tables, views and procedures
-
 ## Building
 
+Needs the .NET 10 SDK.
+
 ```bash
-git clone https://github.com/Popplywop/ConsoleForge
 git clone https://github.com/Popplywop/kiln
 cd kiln
 dotnet run --project src/Kiln
 ```
 
-With ConsoleForge checked out next to it, Kiln builds against that source; without it,
-against the NuGet package. See [AGENTS.md](AGENTS.md).
+That builds against the ConsoleForge NuGet package (`ConsoleForgeVersion` in
+`Directory.Build.props`). With a ConsoleForge checkout next to Kiln (`../ConsoleForge`), it
+builds against that source instead, which is how unreleased framework changes are used. See
+[AGENTS.md](AGENTS.md).
 
 ## License
 
