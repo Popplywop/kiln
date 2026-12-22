@@ -6,6 +6,7 @@ using Kiln.Editor;
 using Kiln.Keys;
 using Kiln.Running;
 using Kiln.Settings;
+using Kiln.Tests.Views;
 
 namespace Kiln.Tests;
 
@@ -198,7 +199,8 @@ public sealed class KilnModelVimTests : IDisposable
     public void The_find_bar_still_works_and_its_matches_follow_Vim_edits()
     {
         var m = Vim("foo\nbar foo");
-        m = Send(m, Key(ConsoleKey.F, 'f', ctrl: true));
+        // Ctrl+F pages in Normal mode; the bar opens from F3 or the palette.
+        m = Send(m, new FindMsg());
         m = Keys(m, "foo");
         Assert.Equal(2, m.Find!.Matches.Count);
         m = Send(m, Esc);
@@ -309,6 +311,148 @@ public sealed class KilnModelVimTests : IDisposable
         var m = Send(Vim("one", on: false), Key(ConsoleKey.X, 'x'));
         m = Send(m, Key(ConsoleKey.Z, 'z', ctrl: true));
         Assert.Equal("one", Text(m));
+    }
+
+    // ── Indenting, paging and the editor's viewport ──────────────────────────
+
+    private static string Lines(int n) => string.Join('\n', Enumerable.Range(1, n).Select(i => "row" + i));
+
+    private static KilnModel Laid(KilnModel m) => Frame.Settle(m);
+
+    [Fact]
+    public void Vim_keeps_the_indent_on_Enter_o_and_O_and_Tab_types_four_spaces_without_Kilns_help()
+    {
+        var m = Keys(Vim("    foo"), "A\nbar");
+        Assert.Equal("    foo\n    bar", Text(m));
+
+        m = Keys(Send(m, Esc), "obaz");
+        Assert.Equal("    foo\n    bar\n    baz", Text(m));
+
+        // An indent left unused is taken away again, as Vim does.
+        m = Send(Keys(Send(m, Esc), "o"), Esc);
+        Assert.Equal("    foo\n    bar\n    baz\n", Text(m));
+    }
+
+    [Fact]
+    public void The_editor_region_is_the_viewport_and_changes_with_the_find_bar()
+    {
+        var m = Laid(Vim(Lines(100)));
+        Assert.Equal(m.Layout.EditorRows, m.Editor.Viewport);
+        Assert.Equal(m.Editor.Viewport, m.Editor.SyncedVim!.ViewportHeight);
+
+        var withBar = Laid(Send(m, new FindMsg()));
+        Assert.Equal(m.Editor.Viewport - 1, withBar.Editor.Viewport);
+    }
+
+    [Fact]
+    public void Ctrl_D_and_Ctrl_U_page_by_half_the_editor_and_the_scroll_follows()
+    {
+        var m = Laid(Vim(Lines(100)));
+        var half = m.Editor.Viewport / 2;
+        var down = Send(m, Key(ConsoleKey.D, 'd', ctrl: true));
+        Assert.Equal(half, down.Editor.Text.CursorRow);
+        Assert.Equal(half, down.Editor.ScrollRow);
+        Assert.Equal(half, down.Editor.Vim!.ScrollRow);
+
+        var up = Send(down, Key(ConsoleKey.U, 'u', ctrl: true));
+        Assert.Equal(0, up.Editor.Text.CursorRow);
+        Assert.Equal(0, up.Editor.ScrollRow);
+    }
+
+    [Fact]
+    public void PageDown_and_Ctrl_F_page_by_a_window_less_two_lines_in_Normal_mode()
+    {
+        var m = Laid(Vim(Lines(100)));
+        var page = m.Editor.Viewport - 2;
+        Assert.Equal(page, Send(m, Key(ConsoleKey.PageDown)).Editor.ScrollRow);
+        Assert.Equal(page, Send(m, Key(ConsoleKey.F, 'f', ctrl: true)).Editor.ScrollRow);
+
+        var forward = Send(m, Key(ConsoleKey.PageDown));
+        Assert.Equal(0, Send(forward, Key(ConsoleKey.PageUp)).Editor.ScrollRow);
+        Assert.Equal(0, Send(forward, Key(ConsoleKey.B, 'b', ctrl: true)).Editor.ScrollRow);
+    }
+
+    [Fact]
+    public void Paging_works_in_Visual_mode_and_Ctrl_E_scrolls_a_line()
+    {
+        var m = Laid(Keys(Vim(Lines(100)), "v"));
+        var paged = Send(m, Key(ConsoleKey.D, 'd', ctrl: true));
+        Assert.Equal(VimMode.Visual, Mode(paged));
+        Assert.True(paged.Editor.Text.CursorRow > 0);
+
+        var scrolled = Send(Laid(Vim(Lines(100))), Key(ConsoleKey.E, 'e', ctrl: true));
+        Assert.Equal(1, scrolled.Editor.ScrollRow);
+    }
+
+    [Fact]
+    public void In_Normal_mode_Ctrl_F_and_Ctrl_E_are_Vims_and_find_and_run_stay_on_F3_F5_and_the_palette()
+    {
+        var m = Laid(Vim(Lines(100)));
+        Assert.Null(Send(m, Key(ConsoleKey.F, 'f', ctrl: true)).Find);
+        Assert.Null(Send(m, Key(ConsoleKey.E, 'e', ctrl: true)).Notice); // not "Not connected.": nothing ran
+
+        Assert.NotNull(Send(m, Key(ConsoleKey.F3)).Find);
+        Assert.Equal("Not connected.", Send(m, Key(ConsoleKey.F5)).Notice);
+        Assert.Equal("Not connected.", Send(Keys(m, ":run"), Key(ConsoleKey.Enter, '\r')).Notice);
+
+        var palette = Assert.IsType<PaletteOverlay>(Send(m, Key(ConsoleKey.P, 'p', ctrl: true)).Overlay).State;
+        Assert.Contains(palette.Entries, e => e.Description == "find");
+        Assert.Contains(palette.Entries, e => e.Description == "run script or selection");
+    }
+
+    [Fact]
+    public void In_Insert_mode_and_with_Vim_off_Ctrl_F_and_Ctrl_E_are_Kilns_as_before()
+    {
+        var insert = Keys(Vim("select 1"), "i");
+        Assert.NotNull(Send(insert, Key(ConsoleKey.F, 'f', ctrl: true)).Find);
+        Assert.Equal("Not connected.", Send(insert, Key(ConsoleKey.E, 'e', ctrl: true)).Notice);
+
+        var off = Vim("select 1", on: false);
+        Assert.NotNull(Send(off, Key(ConsoleKey.F, 'f', ctrl: true)).Find);
+        Assert.Equal("Not connected.", Send(off, Key(ConsoleKey.E, 'e', ctrl: true)).Notice);
+    }
+
+    [Fact]
+    public void The_scroll_survives_turning_Vim_on_and_off()
+    {
+        var m = Laid(Vim(Lines(100), on: false));
+        m = Laid(Send(Send(m, Key(ConsoleKey.PageDown)), Key(ConsoleKey.PageDown)));
+        var scrolled = m.Editor.ScrollRow;
+        Assert.True(scrolled > 0);
+
+        var on = Send(m, new ToggleVimMsg());
+        Assert.Equal(scrolled, on.Editor.ScrollRow);
+        Assert.Equal(scrolled, on.Editor.SyncedVim!.ScrollRow);
+        var paged = Send(on, Key(ConsoleKey.D, 'd', ctrl: true));
+        Assert.True(paged.Editor.ScrollRow > scrolled);
+
+        var off = Send(paged, new ToggleVimMsg());
+        Assert.Equal(paged.Editor.ScrollRow, off.Editor.ScrollRow);
+        // And the plain editor carries on from there.
+        Assert.Equal(paged.Editor.ScrollRow, Send(off, Key(ConsoleKey.RightArrow)).Editor.ScrollRow);
+    }
+
+    [Fact]
+    public void Only_the_vim_state_moves_the_window_in_Vim_mode()
+    {
+        // Ctrl+E scrolls without the cursor following until it must; a second owner running
+        // ComputeScrollRow on top would pull the window straight back to the cursor.
+        var m = Laid(Vim(Lines(100)));
+        for (var i = 0; i < 3; i++) m = Send(m, Key(ConsoleKey.E, 'e', ctrl: true));
+        Assert.Equal(3, m.Editor.ScrollRow);
+        Assert.True(m.Editor.Text.CursorRow >= 3);
+    }
+
+    [Fact]
+    public void The_view_scrolls_with_Ctrl_D_and_a_click_on_the_editor_focuses_it()
+    {
+        var m = Laid(Vim(Lines(100)));
+        m = Laid(Send(m, Key(ConsoleKey.D, 'd', ctrl: true)));
+        var screen = TextScreen.Draw(m.View(), m.Width, m.Height);
+        Assert.Contains(screen, l => l.Contains($"row{m.Editor.ScrollRow + 1}") && l.TrimStart().StartsWith($"{m.Editor.ScrollRow + 1} "));
+
+        var results = m with { Focus = Pane.Results };
+        Assert.Equal(Pane.Editor, Send(results, new FocusRequestedMsg(Kiln.Views.KilnView.EditorKey)).Focus);
     }
 
     // ── Ex commands ──────────────────────────────────────────────────────────

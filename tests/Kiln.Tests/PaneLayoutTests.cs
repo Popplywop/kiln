@@ -3,6 +3,7 @@ using ConsoleForge.Core;
 using Kiln.Connection;
 using Kiln.Data.Execution;
 using Kiln.Editor;
+using Kiln.Tests.Views;
 using Kiln.Keys;
 
 namespace Kiln.Tests;
@@ -63,7 +64,7 @@ public class PaneLayoutTests
         var taller = Send(m, CtrlArrow(ConsoleKey.DownArrow));
         Assert.Equal(start + 2, taller.Layout.EditorRows);
         Assert.Equal(m.Layout.ResultsRows - 2, taller.Layout.ResultsRows);
-        Assert.Equal(start + 2, taller.Editor.Viewport);
+        Assert.Equal(start + 2, Frame.Settle(taller).Editor.Viewport);
         Assert.Equal(taller.Layout.LogRows, taller.Results.LogScroll.ViewportHeight);
         Assert.Equal(start, Send(taller, CtrlArrow(ConsoleKey.UpArrow)).Layout.EditorRows);
     }
@@ -100,7 +101,7 @@ public class PaneLayoutTests
         var smaller = Send(m, new WindowResizeMsg(80, 14)); // 12 free rows: at most 9 for the editor
         Assert.Equal(9, smaller.Layout.EditorRows);
         Assert.Equal(3, smaller.Layout.ResultsRows);
-        Assert.Equal(smaller.Layout.EditorRows, smaller.Editor.Viewport);
+        Assert.Equal(smaller.Layout.EditorRows, Frame.Settle(smaller).Editor.Viewport);
 
         var back = Send(smaller, new WindowResizeMsg(80, 30));
         Assert.Equal(19, back.Layout.EditorRows); // the request is kept, not the clamped value
@@ -140,7 +141,7 @@ public class PaneLayoutTests
     public void The_find_bar_stays_inside_the_editor_pane_when_the_split_moves()
     {
         var m = Send(Send(InMain(), new KeyMsg(ConsoleKey.F, 'f', Ctrl: true)), CtrlArrow(ConsoleKey.DownArrow));
-        Assert.Equal(m.Layout.EditorRows - 1, m.Editor.Viewport);
+        Assert.Equal(m.Layout.EditorRows - 1, Frame.Settle(m).Editor.Viewport);
     }
 
     [Fact]

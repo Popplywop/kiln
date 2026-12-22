@@ -84,6 +84,12 @@ internal sealed partial record KilnModel
             case SaveFailedMsg failed:
                 return (this with { AfterSave = null }).Say("Save failed: " + failed.Error, error: true);
 
+            // The editor's room, from layout: with the find bar open it is what the bar leaves. In Vim mode
+            // it is the height Ctrl+D, H and zz work from.
+            case RegionChangedMsg { FocusKey: Views.KilnView.EditorKey } region:
+                return this with { Editor = Editor.WithViewport(region.Region.Height) };
+            case FocusRequestedMsg { Key: Views.KilnView.EditorKey } when Overlay is null:
+                return (this with { Focus = Pane.Editor }).Relayout();
             // The grid's room, from layout: its region less the header row (done in ResultsState).
             case RegionChangedMsg { FocusKey: Views.ResultGrid.Key } region:
                 return this with { Results = Results.WithGridViewport(region.Region.Height - 1, region.Region.Width) };

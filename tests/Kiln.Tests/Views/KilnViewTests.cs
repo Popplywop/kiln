@@ -85,7 +85,7 @@ public class KilnViewTests
     public void Gutter_grows_with_the_line_count_and_numbers_stay_real_when_scrolled()
     {
         var text = string.Join('\n', Enumerable.Range(1, 120).Select(i => "row" + i));
-        var m = Model(text);
+        var m = Frame.Settle(Model(text));
         Assert.StartsWith("   1 row1", Draw(m)[0]);
 
         m = (KilnModel)m.Update(new KeyMsg(ConsoleKey.End, null, Ctrl: true)).Model;

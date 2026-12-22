@@ -138,8 +138,9 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         var layout = Layout;
         return this with
         {
-            Editor = Editor.WithViewport(Math.Max(1, layout.EditorRows - FindBarRows)),
-            // The grid's size is not worked out here: its Table reports it as a RegionChangedMsg.
+            // Neither the editor's nor the grid's size is worked out here: each is a keyed widget whose
+            // region comes back as a RegionChangedMsg (the find bar's rows included). Only the log, a
+            // TextBlock, has no region to report.
             Results = Results.WithLogRows(layout.LogRows),
         };
     }

@@ -4,6 +4,7 @@ using Kiln.Connection;
 using Kiln.Data.Connections;
 using Kiln.Data.Execution;
 using Kiln.Editor;
+using Kiln.Tests.Views;
 using Kiln.Keys;
 using Kiln.Results;
 using Kiln.Running;
@@ -346,7 +347,7 @@ public class KilnModelTests
     public void Resizing_recomputes_every_viewport()
     {
         var m = Send(InMain(), new WindowResizeMsg(120, 50));
-        Assert.Equal(m.Layout.EditorRows, m.Editor.Viewport);
+        Assert.Equal(m.Layout.EditorRows, Frame.Settle(m).Editor.Viewport);
         Assert.Equal(m.Layout.LogRows, m.Results.LogScroll.ViewportHeight);
     }
 

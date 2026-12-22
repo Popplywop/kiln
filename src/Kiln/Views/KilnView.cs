@@ -33,6 +33,9 @@ internal static class KilnView
         return m.Overlay is null ? main : new ZStack([main, OverlayView.Render(m)]);
     }
 
+    /// <summary>The editor's <c>FocusKey</c>: it makes layout report the editor's region, the viewport.</summary>
+    public const string EditorKey = "editor";
+
     private static readonly StyledText ErrorMarker = new([new StyledSpan("●", Theming.Error)]);
     private static readonly StyledText RunningMarker = new([new StyledSpan("▶", Theming.Success)]);
 
@@ -45,6 +48,7 @@ internal static class KilnView
         {
             // The bar has the keyboard while it is open; the editor's own cursor would fight its.
             // So does Vim's `:` line, which draws its own cursor in the status bar.
+            FocusKey = EditorKey,
             HasFocus = m.Focus == Pane.Editor && m.Overlay is null && m.Find is null && vim?.Prompt is null,
             CursorShape = vim?.CursorShape ?? ConsoleForge.Layout.CursorShape.Default,
             // DisplayText keeps the real cursor and puts only the far end of a Visual selection in the

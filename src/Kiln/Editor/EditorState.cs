@@ -28,10 +28,18 @@ internal sealed record EditorState
     /// </summary>
     public VimState? Vim { get; init; }
 
-    /// <summary>First visible line.</summary>
+    /// <summary>
+    /// First visible line. One value for both modes, so switching Vim on or off keeps the scroll. With Vim
+    /// off, <see cref="Reveal"/> keeps the cursor in view; with it on, the Vim state decides: it is lent
+    /// this value for each key (<see cref="SyncedVim"/>) and what it leaves is stored back, and nothing
+    /// runs <c>TextArea.ComputeScrollRow</c> on top of it.
+    /// </summary>
     public int ScrollRow { get; init; }
 
-    /// <summary>Lines visible at once, from layout.</summary>
+    /// <summary>
+    /// Lines visible at once: the editor's region as layout reported it (<c>RegionChangedMsg</c>), which
+    /// is what the find bar and the window size leave of the pane. Until the first frame, a guess.
+    /// </summary>
     public int Viewport { get; init; } = 20;
 
     /// <summary>File the buffer was loaded from or saved to; null for a new buffer.</summary>
@@ -162,9 +170,13 @@ internal sealed record EditorState
         return state.Reveal();
     }
 
-    /// <summary>The buffer with its scroll adjusted so the cursor line is visible.</summary>
-    public EditorState Reveal() =>
-        this with { ScrollRow = TextArea.ComputeScrollRow(Text.CursorRow, Math.Max(1, Viewport), ScrollRow) };
+    /// <summary>The buffer with its scroll adjusted so the cursor line is visible, by Vim's rules when Vim is on.</summary>
+    public EditorState Reveal() => this with
+    {
+        ScrollRow = Vim is { } vim
+            ? (vim with { Text = Text, ScrollRow = ScrollRow }).WithViewport(Math.Max(1, Viewport)).ScrollRow
+            : TextArea.ComputeScrollRow(Text.CursorRow, Math.Max(1, Viewport), ScrollRow),
+    };
 
     /// <summary>The buffer laid out in a pane showing <paramref name="rows"/> lines.</summary>
     public EditorState WithViewport(int rows) => (this with { Viewport = Math.Max(1, rows) }).Reveal();
@@ -292,6 +304,10 @@ internal sealed record EditorState
     {
         // A yank goes to the terminal's clipboard too, as Copy does for the plain editor.
         SyncClipboard = true,
+        // What the plain editor does for Enter and Tab, so the two modes indent alike.
+        AutoIndent = true,
+        ExpandTab = true,
+        IndentUnit = new string(' ', TabWidth),
         Register = previous?.Register ?? VimRegister.Empty,
         YankRegister = previous?.YankRegister ?? VimRegister.Empty,
         LastSearch = previous?.LastSearch,
@@ -314,7 +330,8 @@ internal sealed record EditorState
                 var start = text.SelectionStart;
                 text = text with { CursorRow = start.Row, CursorCol = start.Col, SelectionAnchor = null };
             }
-            return vim with { Text = text };
+            // The scroll and the pane's height are the buffer's, lent like the text.
+            return vim with { Text = text, ScrollRow = ScrollRow, ViewportHeight = Math.Max(1, Viewport) };
         }
     }
 
@@ -334,24 +351,6 @@ internal sealed record EditorState
             return new VimStep(plain, plainChanged, null, null);
         }
 
-        var plainKey = key is { Ctrl: false, Alt: false };
-
-        // Insert mode in the plain editor indents with spaces and keeps the line's indentation on Enter;
-        // typed as paste they land in the same undo step as the rest of the insert.
-        if (vim.Mode == VimMode.Insert && plainKey)
-        {
-            if (key.Key == ConsoleKey.Tab && !key.Shift) return Pasted(vim, new string(' ', TabWidth));
-            if (key.Key == ConsoleKey.Enter && !key.Shift) return Pasted(vim, "\n" + LeadingIndent(vim.Text));
-        }
-
-        // Paging needs the pane's height, which only this state knows; the reducer has no such motion.
-        var paging = key.Key is ConsoleKey.PageUp or ConsoleKey.PageDown || key is { Ctrl: true, Key: ConsoleKey.Home or ConsoleKey.End };
-        if (paging && vim.Mode is VimMode.Normal or VimMode.Insert or VimMode.Visual or VimMode.VisualLine)
-        {
-            var moved = (this with { Text = vim.Text }).HandleKey(key, out var movedChanged);
-            return new VimStep(moved with { Vim = vim with { Text = moved.Text } }, movedChanged, null, null);
-        }
-
         var undoRedo = vim.Mode == VimMode.Normal
             && (key is { Ctrl: false, Alt: false, Character: 'u' } || key is { Ctrl: true, Key: ConsoleKey.R });
         var result = vim.HandleKey(key);
@@ -360,19 +359,15 @@ internal sealed record EditorState
 
     /// <summary>Feeds pasted text to the Vim reducer.</summary>
     public VimStep PasteVim(string text) =>
-        SyncedVim is { } vim ? Applied(new VimResult(vim.Paste(text)), false) : new VimStep(Insert(text, out var changed), changed, null, null);
-
-    private VimStep Pasted(VimState vim, string text) => Applied(new VimResult(vim.Paste(text)), false);
+        SyncedVim is { } vim ? Applied(new VimResult(vim.Paste(text).WithViewport(vim.ViewportHeight)), false) : new VimStep(Insert(text, out var changed), changed, null, null);
 
     private VimStep Applied(VimResult result, bool undoRedo)
     {
-        var state = With(result.State.Text, out var changed) with { Vim = result.State };
+        // The Vim state has moved the window itself (paging, zz, keeping the cursor in view); that is the scroll.
+        var state = With(result.State.Text, out var changed) with { Vim = result.State, ScrollRow = result.State.ScrollRow };
         // Only an undo or redo can land back on the saved text, so only those pay for the comparison.
         if (changed && undoRedo)
             state = state with { AtSavedText = SavedLines is { } saved && SameLines(state.Text.Lines, saved) };
         return new VimStep(state, changed, result.Cmd, result.Ex);
     }
-
-    private static string LeadingIndent(TextAreaState text) =>
-        new([.. text.CurrentLine[..text.CursorCol].TakeWhile(c => c is ' ' or '\t')]);
 }

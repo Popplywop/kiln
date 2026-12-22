@@ -33,13 +33,13 @@ is used when no option names a server.
 
 | Key | Does |
 |---|---|
-| F5, Ctrl+E | Run the selection, or the whole script |
+| F5, Ctrl+E | Run the selection, or the whole script (with Vim keys on, Ctrl+E is Vim's in Normal and Visual mode, see [Vim mode](#vim-mode)) |
 | F8, Ctrl+Enter | Run the statement under the cursor (Ctrl+Enter needs a terminal with the Kitty keyboard protocol) |
 | Esc, Ctrl+C | Cancel the running query (Ctrl+C copies when idle) |
 | Ctrl+S | Save (asks for a path if the buffer has none) |
 | Ctrl+O | Open a file: type a path, Tab completes, Up/Down pick an entry, Enter opens (asks first if the buffer has unsaved changes; relative paths start at the current file's directory, else where Kiln was started; files over 10 MB and binary files are refused) |
 | Ctrl+N | New empty buffer (asks first if there are unsaved changes) |
-| Ctrl+F | Find in the editor: a bar under it, matches highlighted as you type (over the syntax colours), `3 of 17`. A selection on one line seeds the query |
+| Ctrl+F | Find in the editor (in Vim's Normal and Visual mode it pages instead; use F3 or the palette): a bar under it, matches highlighted as you type (over the syntax colours), `3 of 17`. A selection on one line seeds the query |
 | Enter, Shift+Enter, F3, Shift+F3 | Next / previous match, wrapping round (`↻` shows when it did); F3 with the bar closed reopens the last search |
 | Alt+C, Alt+W | Match case / whole word, in the find bar |
 | Ctrl+H, Ctrl+R | Find and replace: a second row appears. Enter in the replace field replaces the match and moves on; Alt+A replaces all as one undo step; Tab switches fields. (Many terminals send Backspace for Ctrl+H, so Ctrl+R is the same command) |
@@ -68,11 +68,13 @@ With it on, the editor is modal: Normal, Insert (`i a I A o O`, Esc to leave), V
 the bottom row as in Vim, and the cursor is a block in Normal and Visual and a bar in Insert. The help bar lists
 what the current mode can do. The results grid is unchanged: Vim keys are for the editor only.
 
-- Motions: `h j k l`, `w b e`, `W B E`, `0 ^ $`, `gg G` (`5G`), `f F t T` with `;` `,`, `n N`, all with counts
-- Operators: `d c y > <` with a motion (`d2w`, `cw`, `y$`), doubled for lines (`dd`, `2yy`, `>>`), and on a Visual selection; `x X D C s S Y`
-- `p P` (also with a count), `u` and Ctrl+R, `J`, `r`, `/` and `?` (literal, smartcase)
+- Motions: `h j k l`, `w b e`, `W B E`, `0 ^ $`, `gg G` (`5G`), `f F t T` with `;` `,`, `n N`, `%`, `{ }`, all with counts
+- Operators: `d c y > <` with a motion (`d2w`, `cw`, `y$`), a text object (`ci(`, `di'`, `yap`, `vi(`: brackets span lines, so they work on a multi-line `IN (` list), doubled for lines (`dd`, `2yy`, `>>`), and on a Visual selection; `x X D C s S Y`
+- `p P` (also with a count, and over a Visual selection), `u` and Ctrl+R, `.` repeats the last change, `J`, `r`, `/` and `?` (literal, smartcase, with counts)
+- Paging: Ctrl+D / Ctrl+U (half a window), Ctrl+F / Ctrl+B and PgDn / PgUp (a window), Ctrl+E / Ctrl+Y (a line), `H M L`, `zz zt zb`
+- Insert mode keeps the line's indentation on Enter, `o` and `O` (four spaces per Tab, as in the plain editor)
 - Yanks and deletes also go to the system clipboard; a bracketed paste is typed in Insert mode
-- Not there: named registers, macros, text objects (`diw`), `.`, counts on inserts, `%`, marks, ranges and regexes in `:` and `/`
+- Not there: named registers, macros, marks, Visual block, ranges and regexes in `:` and `/`, PgUp/PgDn and Ctrl+Home/End in Insert mode
 
 Ex commands:
 
@@ -88,8 +90,8 @@ Ex commands:
 
 Anything else says `Not an editor command: foo`.
 
-Kiln's own keys keep working in every mode: F5/F8 run, F6/F9, Ctrl+P, Ctrl+S, Ctrl+O, Ctrl+N, Ctrl+F (find),
-Ctrl+Q. Where they overlap Vim's:
+Kiln's own keys keep working in every mode: F5/F8 run, F6/F9, Ctrl+P, Ctrl+S, Ctrl+O, Ctrl+N, Ctrl+Q. Where they
+overlap Vim's:
 
 - **Esc** leaves Insert, Visual and the `:` line, and drops half a command, before anything else. It cancels a running
   query only when Vim is already in Normal mode with nothing pending, so one Esc from Insert and a second one cancels.
@@ -98,8 +100,12 @@ Ctrl+Q. Where they overlap Vim's:
   still open find and replace, and Ctrl+R does in Insert mode.
 - **Ctrl+Z / Ctrl+Y** are unbound while Vim is on: `u` and Ctrl+R undo and redo, in steps the way Vim counts them
   (a whole Insert session is one). Undoing back to the saved text clears `[+]` as before.
-- **Ctrl+A** (select all) is unbound; Ctrl+E (run) and Ctrl+F (find) win over Vim's scroll and page keys. PgUp/PgDn work.
-- Tab in Insert mode indents four spaces and Enter keeps the line's indentation, as in the plain editor.
+- **Ctrl+A** (select all) is unbound.
+- **Ctrl+F and Ctrl+E** are Vim's page-down and scroll-line in Normal, Visual and Visual line mode, as in Neovim, so
+  find and run are not on them there: find opens from F3 or the palette (and `/` is Vim's own search), run is F5, F8
+  or `:run`. In Insert mode and on the `:` line they stay Kiln's (find and run), and with Vim off they always are.
+  Ctrl+D, Ctrl+U, Ctrl+B and Ctrl+Y were never Kiln's.
+- The scroll position is one value, kept across turning Vim on and off.
 
 ## Planned
 

@@ -2,6 +2,7 @@ using ConsoleForge.Core;
 
 using Kiln.Data.Execution;
 using Kiln.Editor;
+using Kiln.Tests.Views;
 using Kiln.Keys;
 
 namespace Kiln.Tests;
@@ -43,13 +44,15 @@ public class FindTests
     [Fact]
     public void Ctrl_F_opens_the_bar_below_the_editor_and_takes_a_row_from_it()
     {
-        var m = InMain(Script);
+        // The editor's room is what layout reports for it, so each step is a frame.
+        var m = Frame.Settle(InMain(Script));
         var before = m.Editor.Viewport;
-        var open = CtrlF(m);
+        Assert.Equal(m.Layout.EditorRows, before);
+        var open = Frame.Settle(CtrlF(m));
         Assert.NotNull(open.Find);
         Assert.Equal(before - 1, open.Editor.Viewport);
-        Assert.Equal(before, CloseFind(open).Editor.Viewport);
-        Assert.Equal(before - 2, Send(open, Key(ConsoleKey.H, 'h', ctrl: true)).Editor.Viewport); // replace row
+        Assert.Equal(before, Frame.Settle(CloseFind(open)).Editor.Viewport);
+        Assert.Equal(before - 2, Frame.Settle(Send(open, Key(ConsoleKey.H, 'h', ctrl: true))).Editor.Viewport); // replace row
     }
 
     private static KilnModel CloseFind(KilnModel m) => Send(m, Key(ConsoleKey.Escape));
@@ -224,7 +227,7 @@ public class FindTests
         var withBar = Send(Searching(InMain("a", "/w/a.sql"), "a"), Key(ConsoleKey.N, 'n', ctrl: true));
         Assert.Null(withBar.Find);
         Assert.Equal("", withBar.Editor.FullText);
-        Assert.Equal(withBar.Layout.EditorRows, withBar.Editor.Viewport);
+        Assert.Equal(withBar.Layout.EditorRows, Frame.Settle(withBar).Editor.Viewport);
     }
 
     // ── Replacing ────────────────────────────────────────────────────────────
