@@ -64,17 +64,18 @@ public class KilnViewTests
         var grid = ConsoleForge.Core.FocusManager.CollectFocusable(view).Single(f => f.FocusKey == ResultGrid.Key);
 
         Assert.True(layout.TryGetRegion(grid, out var region));
-        // Tab bar, set strip; the Table's own header row is still inside the region.
-        Assert.Equal(m.Layout.ResultsRows - PaneLayout.TabBarRows - 1, region.Height);
-        Assert.Equal(m.Width, region.Width);
+        // Border, tab bar; the set strip is in the border's top edge, and the Table's own header row is still inside the region.
+        Assert.Equal(m.Layout.ResultsRows - PaneLayout.BorderRows - PaneLayout.TabBarRows, region.Height);
+        Assert.Equal(m.Width - 2, region.Width);
     }
 
     [Fact]
     public void Main_screen_has_gutter_text_tabs_status_and_help()
     {
         var screen = Draw(Model("select 1\nfrom t"));
-        Assert.StartsWith(" 1 select 1", screen[0]);
-        Assert.StartsWith(" 2 from t", screen[1]);
+        Assert.StartsWith("╭─ demo.sql ", screen[0]);
+        Assert.StartsWith("│ 1 select 1", screen[1]);
+        Assert.StartsWith("│ 2 from t", screen[2]);
         Assert.Contains(screen, l => l.Contains("Results") && l.Contains("Messages"));
         Assert.Contains("srv · master · spid 55", screen[^2]);
         Assert.Contains("demo.sql", screen[^2]);
@@ -86,12 +87,12 @@ public class KilnViewTests
     {
         var text = string.Join('\n', Enumerable.Range(1, 120).Select(i => "row" + i));
         var m = Frame.Settle(Model(text));
-        Assert.StartsWith("   1 row1", Draw(m)[0]);
+        Assert.StartsWith("│   1 row1", Draw(m)[1]);
 
         m = (KilnModel)m.Update(new KeyMsg(ConsoleKey.End, null, Ctrl: true)).Model;
         var screen = Draw(m);
-        Assert.Contains(screen, l => l.StartsWith(" 120 row120"));
-        Assert.DoesNotContain(screen, l => l.StartsWith("   1 row1"));
+        Assert.Contains(screen, l => l.StartsWith("│ 120 row120"));
+        Assert.DoesNotContain(screen, l => l.StartsWith("│   1 row1"));
     }
 
     [Fact]
@@ -101,11 +102,11 @@ public class KilnViewTests
         m = (KilnModel)m.Update(new KeyMsg(ConsoleKey.RightArrow, null)).Model;
         var (_, cursor) = TextScreen.DrawWithCursor(m.View(), m.Width, m.Height);
 
-        // Marker column, one digit, one space: text starts at column 3, so Col 1 is at 4.
-        Assert.Equal((4, 0), (cursor?.Col, cursor?.Row));
+        // Border, marker column, one digit, one space: text starts at column 4, so Col 1 is at 5, one row down.
+        Assert.Equal((5, 1), (cursor?.Col, cursor?.Row));
 
         m = (KilnModel)m.Update(new KeyMsg(ConsoleKey.DownArrow, null)).Model;
-        Assert.Equal(1, TextScreen.DrawWithCursor(m.View(), m.Width, m.Height).Cursor?.Row);
+        Assert.Equal(2, TextScreen.DrawWithCursor(m.View(), m.Width, m.Height).Cursor?.Row);
     }
 
     [Fact]
@@ -155,7 +156,7 @@ public class KilnViewTests
         m = m with { Editor = m.Editor with { RunLines = (1, 1) } };
         var screen = Draw(m);
         Assert.Contains("running 0:03.0", screen[^2]);
-        Assert.StartsWith("▶1 select 1", screen[0]);
+        Assert.StartsWith("│▶1 select 1", screen[1]);
         Assert.Contains("esc cancel", screen[^1]);
     }
 
@@ -172,7 +173,7 @@ public class KilnViewTests
         var m = Model("selec 1") with { Width = 140 };
         m = (KilnModel)m.Update(new DiagnosticsMsg(m.Editor.Version, [new Kiln.Data.Scripting.ScriptError(1, 1, 0, "Incorrect syntax near 'selec'.")])).Model;
         var screen = Draw(m);
-        Assert.StartsWith("●1 selec 1", screen[0]);
+        Assert.StartsWith("│●1 selec 1", screen[1]);
         Assert.Contains("✗ 1 parse error", screen[^2]);
         Assert.Contains("Incorrect syntax near 'selec'.", screen[^2]);
     }
@@ -253,15 +254,17 @@ public class KilnViewTests
     {
         var m = Finding("select a\nfrom t\nselect b", "select");
         var screen = Draw(m);
-        var barRow = m.Layout.EditorRows - 1;
+        // The bar is inside the editor's box: the bottom border comes after it.
+        var barRow = m.Layout.EditorRows - 2;
         Assert.Contains("Find", screen[barRow]);
         Assert.Contains("select", screen[barRow]);
         Assert.Contains("1 of 2", screen[barRow]);
         Assert.Contains("[Aa]", screen[barRow]);
         Assert.Contains("[W]", screen[barRow]);
         // The text above it is still the buffer, and the results tabs start right below the bar.
-        Assert.StartsWith(" 1 select a", screen[0]);
-        Assert.Contains("Results", screen[barRow + 1]);
+        Assert.StartsWith("│ 1 select a", screen[1]);
+        Assert.StartsWith("╰", screen[barRow + 1]);
+        Assert.Contains("Results", screen[barRow + 3]);
         // The help bar lists the bar's keys.
         Assert.Contains("enter next", screen[^1]);
         Assert.Contains("esc close", screen[^1]);
@@ -270,7 +273,7 @@ public class KilnViewTests
     [Fact]
     public void Find_bar_says_when_nothing_matches()
     {
-        Assert.Contains("no matches", Draw(Finding("abc", "zzz"))[Finding("abc", "zzz").Layout.EditorRows - 1]);
+        Assert.Contains("no matches", Draw(Finding("abc", "zzz"))[Finding("abc", "zzz").Layout.EditorRows - 2]);
     }
 
     [Fact]
@@ -278,7 +281,7 @@ public class KilnViewTests
     {
         var m = Finding("abc", "", replace: true);
         var screen = Draw(m);
-        var last = m.Layout.EditorRows - 1;
+        var last = m.Layout.EditorRows - 2;
         Assert.Contains("Find", screen[last - 1]);
         Assert.Contains("With", screen[last]);
         Assert.Contains("alt+a all", screen[last]);
@@ -289,7 +292,7 @@ public class KilnViewTests
     {
         var m = Finding("select a", "sel");
         var (_, cursor) = TextScreen.DrawWithCursor(m.View(), m.Width, m.Height);
-        Assert.Equal(m.Layout.EditorRows - 1, cursor?.Row);
+        Assert.Equal(m.Layout.EditorRows - 2, cursor?.Row);
     }
 
     [Fact]
@@ -297,14 +300,14 @@ public class KilnViewTests
     {
         var m = Finding("foo bar foo\nbaz", "foo");
         var screen = TextScreen.Paint(m.View(), m.Width, m.Height);
-        // Text starts after the gutter (marker column, one digit, one space).
-        Style Cell(int col) => screen.StyleAt(3 + col, 0);
+        // Text starts after the border and the gutter (marker column, one digit, one space), on row 1.
+        Style Cell(int col) => screen.StyleAt(4 + col, 1);
         Assert.NotNull(Cell(0).Bg);
         Assert.NotNull(Cell(2).Bg);
         Assert.Null(Cell(3).Bg); // the space after the first foo
         Assert.Null(Cell(5).Bg);
         Assert.NotNull(Cell(8).Bg);
-        Assert.Null(screen.StyleAt(3, 1).Bg);
+        Assert.Null(screen.StyleAt(4, 2).Bg);
         // The current match (the first) differs from the other.
         Assert.NotEqual(Cell(0), Cell(8));
     }
@@ -315,8 +318,8 @@ public class KilnViewTests
         var m = Finding("select 1", "sel");
         m = m with { Editor = m.Editor.WithHighlight(m.Editor.Version, Highlighting.Compute(m.Editor.FullText)) };
         var screen = TextScreen.Paint(m.View(), m.Width, m.Height);
-        var inside = screen.StyleAt(3, 0);      // "s" of select: a keyword and a match
-        var outside = screen.StyleAt(6, 0);     // "e" of select: a keyword, not a match
+        var inside = screen.StyleAt(4, 1);      // "s" of select: a keyword and a match
+        var outside = screen.StyleAt(7, 1);     // "e" of select: a keyword, not a match
         Assert.NotNull(inside.Bg);
         Assert.Null(outside.Bg);
         Assert.NotNull(inside.Fg);               // the keyword colour survives under the match

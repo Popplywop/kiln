@@ -347,7 +347,7 @@ public class KilnModelTests
     public void Resizing_recomputes_every_viewport()
     {
         var m = Send(InMain(), new WindowResizeMsg(120, 50));
-        Assert.Equal(m.Layout.EditorRows, Frame.Settle(m).Editor.Viewport);
+        Assert.Equal(m.Layout.EditorInnerRows, Frame.Settle(m).Editor.Viewport);
         Assert.Equal(m.Layout.LogRows, m.Results.LogScroll.ViewportHeight);
     }
 
@@ -371,8 +371,8 @@ public class KilnModelTests
     public void A_frame_gives_the_grid_in_the_tabs_body_its_visible_rows_and_PageDown_pages_by_them()
     {
         var m = Frame.Settle(WithRows(InMain(), 1, 200));
-        // Results pane less the tab bar, the set strip and the table's header row.
-        var visible = m.Layout.ResultsRows - PaneLayout.TabBarRows - 1 - 1;
+        // Results pane less its border, the tab bar and the table's header row (the set strip is in the border).
+        var visible = m.Layout.ResultsRows - PaneLayout.BorderRows - PaneLayout.TabBarRows - 1;
         var grid = m.Results.CurrentSet!.Grid;
         Assert.True(visible > 1);
         Assert.Equal(visible, grid.ViewportHeight);
