@@ -13,7 +13,10 @@ public sealed partial class CatalogClient
     // calls are short-fused; the caller decides when to try again.
     private const int LinkedTimeoutSeconds = 10;
 
-    private async Task<List<T>> CallAsync<T>(string procedure, Func<SqlDataReader, T> read, CancellationToken ct, params (string Name, SqlDbType Type, object Value)[] parameters)
+    private Task<List<T>> CallAsync<T>(string procedure, Func<SqlDataReader, T> read, CancellationToken ct, params (string Name, SqlDbType Type, object Value)[] parameters) =>
+        RetryOnDeadlockAsync(token => CallOnceAsync(procedure, read, token, parameters), ct);
+
+    private async Task<List<T>> CallOnceAsync<T>(string procedure, Func<SqlDataReader, T> read, CancellationToken ct, (string Name, SqlDbType Type, object Value)[] parameters)
     {
         await using var connection = await OpenAsync(null, ct).ConfigureAwait(false);
         await using var command = new SqlCommand(procedure, connection) { CommandType = CommandType.StoredProcedure, CommandTimeout = LinkedTimeoutSeconds };

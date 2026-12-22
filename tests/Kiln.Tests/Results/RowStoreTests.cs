@@ -4,6 +4,7 @@ using Kiln.Results;
 
 namespace Kiln.Tests.Results;
 
+[Collection(TimingCollection.Name)]
 public class RowStoreTests
 {
     private static object?[][] Batch(int start, int count) =>

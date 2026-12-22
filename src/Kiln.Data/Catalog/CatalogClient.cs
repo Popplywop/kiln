@@ -49,7 +49,10 @@ public sealed partial class CatalogClient
         }
     }
 
-    private async Task<List<T>> QueryAsync<T>(string? database, string sql, Func<SqlDataReader, T> read, CancellationToken ct, params (string Name, object Value)[] parameters)
+    private Task<List<T>> QueryAsync<T>(string? database, string sql, Func<SqlDataReader, T> read, CancellationToken ct, params (string Name, object Value)[] parameters) =>
+        RetryOnDeadlockAsync(token => QueryOnceAsync(database, sql, read, token, parameters), ct);
+
+    private async Task<List<T>> QueryOnceAsync<T>(string? database, string sql, Func<SqlDataReader, T> read, CancellationToken ct, (string Name, object Value)[] parameters)
     {
         await using var connection = await OpenAsync(database, ct).ConfigureAwait(false);
         await using var command = new SqlCommand(sql, connection);

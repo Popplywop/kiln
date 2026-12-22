@@ -3,6 +3,7 @@ using Kiln.Results;
 
 namespace Kiln.Tests.Results;
 
+[Collection(TimingCollection.Name)]
 public class ResultsStateTests
 {
     private static readonly ColumnInfo[] OneColumn = [new(0, "n", "int", 4, 10, 0, false)];
