@@ -71,6 +71,30 @@ internal sealed partial record KilnModel
                 return RunScript();
             case RunStatementMsg:
                 return RunStatement();
+            case EstimatedPlanMsg:
+                return EstimatedPlan(statement: false);
+            case EstimatedStatementPlanMsg:
+                return EstimatedPlan(statement: true);
+            case ToggleActualPlanMsg:
+                return ToggleActualPlan();
+            case ShowPlanMsg:
+                return ShowPlan();
+            case CopyPlanXmlMsg:
+                return CopyPlanXml();
+            case SavePlanMsg:
+                return SavePlan();
+            case PlanSavedMsg saved:
+                return Say("Saved plan to " + saved.Path);
+            case PlanSaveFailedMsg failed:
+                return Say("Could not save the plan: " + failed.Error, error: true);
+            case ScrollPlanDetailsMsg scroll:
+                return ScrollPlanDetails(scroll.Direction);
+            case MissingIndexMsg:
+                return MissingIndexScript();
+            case RegionChangedMsg { FocusKey: Views.PlanView.TreeKey } region:
+                return this with { Results = Results with { Plan = Results.Plan.WithViewport(region.Region.Height) } };
+            case FocusRequestedMsg { Key: Views.PlanView.TreeKey } when Overlay is null:
+                return (this with { Focus = Pane.Results }).Relayout();
             case CancelRunMsg:
                 return Cancel();
             case RunStartedMsg s when Run?.Id == s.RunId:
@@ -171,7 +195,7 @@ internal sealed partial record KilnModel
             case ResetSplitMsg:
                 return (this with { Maximized = null, SplitEditorRows = null }).Relayout();
             case ToggleResultsTabMsg:
-                return this with { Results = Results.WithTab(Results.Tab == ResultsTab.Results ? ResultsTab.Messages : ResultsTab.Results) };
+                return this with { Results = Results.WithTab(NextTab()) };
             case MoveResultSetMsg m:
                 return this with { Results = Results.MoveSet(m.Delta).WithTab(ResultsTab.Results) };
             case OpenPaletteMsg:
@@ -270,6 +294,12 @@ internal sealed partial record KilnModel
 
     private Step ResultsKey(KeyMsg key)
     {
+        if (Results.Tab == ResultsTab.Plan)
+        {
+            var plan = Results.Plan.HandleKey(key);
+            return ReferenceEquals(plan, Results.Plan) ? this : this with { Results = Results with { Plan = plan } };
+        }
+
         if (Results.Tab == ResultsTab.Messages)
             return this with { Results = Results with { LogScroll = Results.LogScroll.HandleKey(key) } };
 
@@ -285,6 +315,12 @@ internal sealed partial record KilnModel
             var (text, cmd) = Editor.Text.Copy();
             return (this with { Editor = Editor with { Text = text } }, cmd);
         }
+        if (Results.Tab == ResultsTab.Plan)
+        {
+            if (Results.Plan.Selected is not { } node) return this;
+            var text = string.Join('\n', Plans.PlanDetails.Lines(node).Select(l => l.PlainText));
+            return (this.Say("Copied details"), Cmd.SetClipboard(Plans.PlanDetails.Title(node) + "\n" + text));
+        }
         if (Results.CurrentSet is not { } set || set.Rows.Count == 0) return this;
         var row = set.Rows[set.Grid.SelectedIndex];
         var line = string.Join('\t', row.Select((v, i) => CellFormatter.Format(v, set.Columns[i])));
@@ -294,7 +330,7 @@ internal sealed partial record KilnModel
     // ── Running ──────────────────────────────────────────────────────────────
 
     /// <summary>What a run would execute: the text, and the script lines it covers.</summary>
-    internal readonly record struct RunRequest(string Script, int StartLine, int LastLine);
+    internal readonly record struct RunRequest(string Script, int StartLine, int LastLine, PlanMode? Plan = null);
 
     /// <summary>The selection, or the whole script when nothing is selected.</summary>
     internal RunRequest PlanScript()
@@ -323,16 +359,18 @@ internal sealed partial record KilnModel
     private Step RunStatement() =>
         PlanStatement() is { } p ? StartRun(p.Script, p.StartLine, p.LastLine) : Say("No statement under the cursor.");
 
-    private Step StartRun(string script, int startLine, int lastLine)
+    private Step StartRun(string script, int startLine, int lastLine, PlanMode? plan = null)
     {
+        // Resolved here, once, so a run waiting for its session to open keeps what was asked when it was.
+        var mode = plan ?? (IncludeActualPlan ? PlanMode.Actual : PlanMode.None);
         if (Session is null && Opener is null) return Say("Not connected.", error: true);
         if (Run is not null) return Say("A query is already running.", error: true);
         if (string.IsNullOrWhiteSpace(script)) return Say("Nothing to run.");
         // Every buffer after the first connects on its first run, not when it is opened.
-        if (Session is null) return ConnectThenRun(new RunRequest(script, startLine, lastLine));
+        if (Session is null) return ConnectThenRun(new RunRequest(script, startLine, lastLine, mode));
         // The handle is a fresh cancellation source: allocation, not I/O. Nothing runs until the
         // subscription it keys is started by the loop.
-        var run = new Running.RunState { Id = NextRunId, Handle = new Running.RunHandle(), Script = script, StartLine = startLine };
+        var run = new Running.RunState { Id = NextRunId, Handle = new Running.RunHandle(), Script = script, StartLine = startLine, Plan = mode };
         return this with
         {
             Run = run,

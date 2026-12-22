@@ -112,8 +112,22 @@ public sealed class QueryRunner
             var total = Stopwatch.StartNew();
             var connection = session.Connection;
             connection.InfoMessage += OnInfoMessage;
+            var planOn = false;
             try
             {
+                if (options.Plan != PlanMode.None)
+                {
+                    var errorsBefore = _errors;
+                    await RunHiddenAsync(PlanSwitch(options.Plan, on: true), ct).ConfigureAwait(false);
+                    planOn = true;
+                    // Typically no SHOWPLAN permission: say so and run nothing rather than the script for real.
+                    if (_errors > errorsBefore)
+                    {
+                        await FlushAsync().ConfigureAwait(false);
+                        await WriteAsync(new QueryCompleted(total.Elapsed, _errors)).ConfigureAwait(false);
+                        return;
+                    }
+                }
                 for (var i = 0; i < batches.Count; i++)
                 {
                     var batch = batches[i];
@@ -145,9 +159,30 @@ public sealed class QueryRunner
             }
             finally
             {
+                // The switch belongs to the session, which outlives this run: left on, the next query would
+                // return a plan instead of rows. So it is turned off whatever happened, cancel included,
+                // before the stream ends and the session is handed back.
+                if (planOn && session.IsOpen) await SwitchPlanOffAsync().ConfigureAwait(false);
                 connection.InfoMessage -= OnInfoMessage;
                 writer.TryComplete();
             }
+        }
+
+        private static string PlanSwitch(PlanMode mode, bool on) =>
+            (mode == PlanMode.Estimated ? "SET SHOWPLAN_XML " : "SET STATISTICS XML ") + (on ? "ON" : "OFF");
+
+        // Runs a statement of Kiln's own: not a batch of the script, so no batch events and no script lines.
+        private async Task RunHiddenAsync(string sql, CancellationToken ct)
+        {
+            _batchIndex = -1;
+            await ExecuteBatchAsync(new ScriptBatch(sql, 0, 1, 1), ct).ConfigureAwait(false);
+            await FlushAsync().ConfigureAwait(false);
+        }
+
+        private async Task SwitchPlanOffAsync()
+        {
+            try { await RunHiddenAsync(PlanSwitch(options.Plan, on: false), CancellationToken.None).ConfigureAwait(false); }
+            catch (OperationCanceledException) { /* the consumer is gone; the switch itself has been sent */ }
         }
 
         private async Task ExecuteBatchAsync(ScriptBatch batch, CancellationToken ct)
@@ -156,9 +191,18 @@ public sealed class QueryRunner
             command.CommandText = batch.Text;
             command.CommandTimeout = options.CommandTimeoutSeconds;
             command.StatementCompleted += OnStatementCompleted;
+            using var finished = new CancellationTokenSource();
             try
             {
-                await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                // Not ExecuteReaderAsync(ct): SqlClient hands the token to SqlCommand.Cancel at once, and a Cancel
+                // that arrives before the request has really gone out is remembered as done without an attention
+                // ever being sent, and so is every later one. Esc right after F5 then left a WAITFOR running to
+                // its end. The cancel is held back until the server can be seen running the batch.
+                ct.ThrowIfCancellationRequested();
+                var begun = Stopwatch.StartNew();
+                var executing = command.ExecuteReaderAsync(CancellationToken.None);
+                using var cancel = ct.Register(() => _ = Task.Run(() => CancelWhenSentAsync(command, begun, finished.Token)));
+                await using var reader = await executing.ConfigureAwait(false);
                 await FlushAsync().ConfigureAwait(false);
                 do
                 {
@@ -191,6 +235,60 @@ public sealed class QueryRunner
             finally
             {
                 command.StatementCompleted -= OnStatementCompleted;
+                await finished.CancelAsync().ConfigureAwait(false);
+            }
+        }
+
+        // A batch older than this has certainly left the client; only a younger one can lose its cancel.
+        private static readonly TimeSpan SentForSure = TimeSpan.FromSeconds(2);
+
+        // Without VIEW SERVER STATE the other connection sees no request of ours, so looking longer than this only delays the cancel.
+        private static readonly TimeSpan ProbeFor = TimeSpan.FromSeconds(1);
+
+        private async Task CancelWhenSentAsync(SqlCommand command, Stopwatch sinceExecute, CancellationToken finished)
+        {
+            try
+            {
+                if (sinceExecute.Elapsed < SentForSure && !await ServerIsRunningAsync(sinceExecute, finished).ConfigureAwait(false))
+                {
+                    // Could not ask (no permission, no second connection): a moment is the next best thing.
+                    await Task.Delay(250, finished).ConfigureAwait(false);
+                }
+                if (!finished.IsCancellationRequested) command.Cancel();
+            }
+            catch (Exception e) when (e is OperationCanceledException or InvalidOperationException or ObjectDisposedException)
+            {
+                // The batch ended first, which is what the cancel was for.
+            }
+        }
+
+        // Whether the server has a request from this session: the batch is then fully received, so an attention
+        // sent now cannot overtake it. A session may always see its own request; the look is taken on a second
+        // connection, since this one is busy with it.
+        private async Task<bool> ServerIsRunningAsync(Stopwatch sinceExecute, CancellationToken finished)
+        {
+            try
+            {
+                await using var side = new SqlConnection(session.ConnectionString);
+                await side.OpenAsync(finished).ConfigureAwait(false);
+                await using var look = side.CreateCommand();
+                look.CommandText = "select count(*) from sys.dm_exec_requests where session_id = @spid";
+                look.Parameters.AddWithValue("@spid", session.Spid);
+                while (sinceExecute.Elapsed < ProbeFor)
+                {
+                    if ((int)(await look.ExecuteScalarAsync(finished).ConfigureAwait(false))! > 0) // count(*) is never null
+                    {
+                        // The row appears when the request starts; the client's last write may still be finishing.
+                        await Task.Delay(20, finished).ConfigureAwait(false);
+                        return true;
+                    }
+                    await Task.Delay(5, finished).ConfigureAwait(false);
+                }
+                return false;
+            }
+            catch (Exception e) when (e is SqlException or InvalidOperationException or InvalidCastException)
+            {
+                return false;
             }
         }
 

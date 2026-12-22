@@ -155,6 +155,8 @@ internal sealed partial record KilnModel
             case FormattedMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
             case SavedMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
             case SaveFailedMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
+            case PlanSavedMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
+            case PlanSaveFailedMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
             case DatabaseChangedMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
             case UseFailedMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
             case BufferConnectedMsg m:
@@ -214,7 +216,7 @@ internal sealed partial record KilnModel
         if (Session is not null) return (this, Commands.Discard(ok.Session));
         var model = this with { Session = ok.Session, Info = ok.Info };
         if (model.PendingRun is not { } pending) return model;
-        return (model with { PendingRun = null, Notice = null }).StartRun(pending.Script, pending.StartLine, pending.LastLine);
+        return (model with { PendingRun = null, Notice = null }).StartRun(pending.Script, pending.StartLine, pending.LastLine, pending.Plan);
     }
 
     private Step OnBufferConnectFailed(BufferConnectFailedMsg bad) =>

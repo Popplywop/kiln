@@ -57,6 +57,13 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
     /// <summary>How the last run ended.</summary>
     public RunSummary? Last { get; init; }
 
+    /// <summary>
+    /// Whether runs include their actual execution plan (SSMS's "Include Actual Execution Plan"). One setting
+    /// for the window, not for a buffer: it is a mode of working, and a buffer opened later should not
+    /// silently run without it.
+    /// </summary>
+    public bool IncludeActualPlan { get; init; }
+
     /// <summary>The focused pane.</summary>
     public Pane Focus { get; init; } = Pane.Editor;
 
@@ -125,7 +132,7 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         Focus,
         Run is not null || PendingRun is not null,
         Editor.Text.HasSelection,
-        Results.CurrentSet is { Rows.Count: > 0 },
+        Results.Tab == ResultsTab.Plan ? Results.Plan.Selected is not null : Results.CurrentSet is { Rows.Count: > 0 },
         Editor.CanUndo,
         Editor.CanRedo,
         Finding: Find is not null && Focus == Pane.Editor,
@@ -134,7 +141,11 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         VimBusy: Editor.Vim is { } vim && (vim.Mode != ConsoleForge.Core.VimMode.Normal || vim.PendingKeys.Length > 0),
         ExplorerShown: ExplorerShown,
         Node: Explorer.Selected?.Kind,
-        ExplorerFiltering: Explorer.Filtering && Focus == Pane.Explorer);
+        ExplorerFiltering: Explorer.Filtering && Focus == Pane.Explorer,
+        HasPlan: Results.Plan.HasPlan,
+        OnPlan: Results.Tab == ResultsTab.Plan,
+        MissingIndex: Results.Plan.MissingIndex is not null,
+        ActualPlan: IncludeActualPlan);
 
     /// <summary>
     /// The first model for a launch: connecting at once when the target is known (and needs no
@@ -177,7 +188,7 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         foreach (var buffer in AllBuffers)
         {
             if (buffer.Run is { } run && buffer.Session is { } session)
-                subs.Add((RunSubscription.Key(run.Id), RunSubscription.Create(session, run.Script, run.StartLine, run.Id, run.Handle)));
+                subs.Add((RunSubscription.Key(run.Id), RunSubscription.Create(session, run.Script, run.StartLine, run.Id, run.Handle, run.Plan == PlanMode.None ? null : new QueryRunOptions(Plan: run.Plan))));
         }
         if (subs.Count > 0) subs.Add(("kiln/clock", Sub.Interval(ClockInterval, now => new ClockMsg(now))));
         return subs;

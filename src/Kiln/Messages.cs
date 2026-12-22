@@ -59,6 +59,36 @@ internal sealed record RunScriptMsg : IMsg;
 /// <summary>Run the statement under the cursor.</summary>
 internal sealed record RunStatementMsg : IMsg;
 
+/// <summary>Show the estimated plan of the selection, or of the whole script, without running it.</summary>
+internal sealed record EstimatedPlanMsg : IMsg;
+
+/// <summary>Show the estimated plan of the statement under the cursor.</summary>
+internal sealed record EstimatedStatementPlanMsg : IMsg;
+
+/// <summary>Include the actual plan with every run, or stop doing so.</summary>
+internal sealed record ToggleActualPlanMsg : IMsg;
+
+/// <summary>Bring up the Plan tab.</summary>
+internal sealed record ShowPlanMsg : IMsg;
+
+/// <summary>Copy the XML of the plan the cursor is in.</summary>
+internal sealed record CopyPlanXmlMsg : IMsg;
+
+/// <summary>Save the plan the cursor is in as a <c>.sqlplan</c> file.</summary>
+internal sealed record SavePlanMsg : IMsg;
+
+/// <summary>The plan was written to <paramref name="Path"/>.</summary>
+internal sealed record PlanSavedMsg(string Path, int BufferId = 0) : IMsg;
+
+/// <summary>Writing the plan failed.</summary>
+internal sealed record PlanSaveFailedMsg(string Error, int BufferId = 0) : IMsg;
+
+/// <summary>Put the missing index suggestion of the plan's statement in a new buffer.</summary>
+internal sealed record MissingIndexMsg : IMsg;
+
+/// <summary>Scroll the Plan tab's details by half a page; <paramref name="Direction"/> is 1 for down, -1 for up.</summary>
+internal sealed record ScrollPlanDetailsMsg(int Direction) : IMsg;
+
 /// <summary>Cancel the running query.</summary>
 internal sealed record CancelRunMsg : IMsg;
 

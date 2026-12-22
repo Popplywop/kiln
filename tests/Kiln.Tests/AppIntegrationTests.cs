@@ -143,4 +143,69 @@ public class AppIntegrationTests
         Assert.Contains("Login failed", failed.Error);
         Assert.DoesNotContain("definitely-not-the-password", failed.Error);
     }
+
+    private const string AdventureWorksJoin =
+        "SELECT p.Name, SUM(d.LineTotal) AS Total FROM AdventureWorks2022.Sales.SalesOrderHeader h "
+        + "JOIN AdventureWorks2022.Sales.SalesOrderDetail d ON d.SalesOrderID = h.SalesOrderID "
+        + "JOIN AdventureWorks2022.Production.Product p ON p.ProductID = d.ProductID GROUP BY p.Name";
+
+    private static async Task AssertPlainSessionAsync(KilnModel m)
+    {
+        var events = await TestServer.RunAsync(m.Session!, "select 7 as seven");
+        Assert.Equal(7, Assert.Single(events.OfType<RowsReceived>()).Rows.Single()[0]);
+    }
+
+    [Fact]
+    public async Task The_estimated_plan_of_a_join_lands_in_the_plan_tab_and_the_session_is_left_alone()
+    {
+        await TestServer.SkipUnlessAdventureWorksAsync();
+        var m = await ConnectedAsync(AdventureWorksJoin);
+        m = (KilnModel)m.Update(new EstimatedPlanMsg()).Model;
+        m = await PlayAsync(m);
+
+        Assert.Empty(m.Results.Sets);
+        Assert.Equal(ResultsTab.Plan, m.Results.Tab);
+        var statement = Assert.Single(m.Results.Plan.Documents.Single().Statements);
+        var ops = statement.Root!.Descendants().Select(o => o.PhysicalOp).ToList();
+        Assert.Contains(ops, o => o.StartsWith("Hash Match", StringComparison.Ordinal) || o.StartsWith("Merge Join", StringComparison.Ordinal) || o.StartsWith("Nested Loops", StringComparison.Ordinal));
+        Assert.Contains(ops, o => o.Contains("Scan", StringComparison.Ordinal));
+        Assert.Equal(100, statement.Root.Descendants().Sum(o => o.CostPercent), 6);
+        Assert.False(statement.IsActual);
+        Assert.DoesNotContain(m.Results.Log, l => l.Text.Contains("row affected", StringComparison.Ordinal));
+        await AssertPlainSessionAsync(m);
+    }
+
+    [Fact]
+    public async Task The_actual_plan_comes_with_the_rows_and_the_runtime_counts()
+    {
+        await TestServer.SkipUnlessAdventureWorksAsync();
+        var m = await ConnectedAsync(AdventureWorksJoin);
+        m = (KilnModel)m.Update(new ToggleActualPlanMsg()).Model;
+        m = (KilnModel)m.Update(new RunScriptMsg()).Model;
+        m = await PlayAsync(m);
+
+        var set = Assert.Single(m.Results.Sets);
+        Assert.Equal(266, set.Rows.Count);
+        Assert.Equal(ResultsTab.Results, m.Results.Tab);
+        var statement = Assert.Single(m.Results.Plan.Documents.Single().Statements);
+        Assert.True(statement.IsActual);
+        Assert.Equal(266, statement.Root!.ActualRows);
+        Assert.All(statement.Root.Descendants().Where(o => o.HasActual), o => Assert.True(o.ActualExecutions >= 1));
+        // Still on: the next run brings its own plan. And a run without the setting leaves the session as it was.
+        Assert.True(m.IncludeActualPlan);
+        m = (KilnModel)m.Update(new ToggleActualPlanMsg()).Model;
+        await AssertPlainSessionAsync(m);
+    }
+
+    [Fact]
+    public async Task Cancelling_an_actual_plan_run_straight_after_it_started_leaves_the_session_out_of_showplan_mode()
+    {
+        var m = await ConnectedAsync("waitfor delay '00:00:20'; " + AdventureWorksJoin);
+        m = (KilnModel)m.Update(new ToggleActualPlanMsg()).Model;
+        m = (KilnModel)m.Update(new RunScriptMsg()).Model;
+        m = await PlayAsync(m, (model, msg) => msg is RunStartedMsg ? new CancelRunMsg() : null);
+
+        Assert.True(m.Last!.Cancelled);
+        await AssertPlainSessionAsync(m);
+    }
 }

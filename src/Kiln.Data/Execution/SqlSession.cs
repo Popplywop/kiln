@@ -13,7 +13,14 @@ public sealed class SqlSession : IAsyncDisposable
 {
     private int _running;
 
-    private SqlSession(SqlConnection connection) => Connection = connection;
+    private SqlSession(SqlConnection connection, string connectionString)
+    {
+        Connection = connection;
+        ConnectionString = connectionString;
+    }
+
+    // Held so a cancel can look at the server from a second connection. Never logged or shown.
+    internal string ConnectionString { get; }
 
     internal SqlConnection Connection { get; }
 
@@ -32,7 +39,7 @@ public sealed class SqlSession : IAsyncDisposable
             await connection.DisposeAsync().ConfigureAwait(false);
             throw;
         }
-        return new SqlSession(connection);
+        return new SqlSession(connection, connectionString);
     }
 
     /// <summary>Opens a session for <paramref name="profile"/>; <paramref name="password"/> is used for SQL logins only.</summary>

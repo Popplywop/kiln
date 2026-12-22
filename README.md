@@ -19,6 +19,7 @@ A terminal IDE for SQL Server and T-SQL, built on
   while you keep working, and cancel with Esc
 - An object explorer on the left (Ctrl+B or F2): databases, tables, views, procedures and functions with their columns, indexes and parameters, loaded as you open them; see [Object explorer](#object-explorer)
 - Panes in rounded boxes: the focused one has the accent border; windows under 60 columns or 16 rows drop the boxes to keep room for text
+- Execution plans, estimated (Ctrl+L) or actual (Alt+M), as a tree in a Plan tab with the costly operators, bad estimates, warnings and missing indexes marked; see [Execution plans](#execution-plans)
 - Results as a scrollable grid (several result sets, sideways scrolling) and a Messages tab with `PRINT`
   output, errors with their line, and row counts
 
@@ -61,7 +62,9 @@ is used when no option names a server.
 | Ctrl+B, F2 | Show or hide the object explorer (with Vim keys on, Ctrl+B is Vim's page-up in Normal and Visual mode: use F2 there); see [Object explorer](#object-explorer) |
 | F9 | Maximize the focused pane, or restore the split |
 | Ctrl+Down / Ctrl+Up, Alt+Down / Alt+Up | Give the editor / the results two more rows (each pane keeps at least 3; kept for the session; "reset pane sizes" in the palette). Some terminals swallow one of the two families (Ctrl+Arrow in macOS Mission Control, Alt+Arrow in some multiplexers), so both are bound |
-| F7 | Results / Messages |
+| Ctrl+L | Show the estimated execution plan of the selection, or the whole script, without running it; see [Execution plans](#execution-plans) |
+| Alt+M | Include the actual execution plan with every run, or stop (SSMS's Ctrl+M is the same byte as Enter in a terminal) |
+| F7 | Go round Results, Messages and (when a run brought a plan) Plan |
 | `[` `]`, Alt+Left/Right | Previous / next result set |
 | Arrows, PgUp/PgDn, Home/End | In the grid: move the cell cursor (scrolls sideways too) |
 | Ctrl+C | In the grid: copy the row, tab separated |
@@ -144,6 +147,47 @@ The same actions are in the palette ("explorer: ...") whenever the explorer is o
   collations, partitioning and filegroups are not included.
 - Not there yet: synonyms, user types, triggers, schemas as a grouping level, mouse selection, and filtering folders that
   have not been opened.
+
+## Execution plans
+
+- **Estimated plan** (Ctrl+L, or "estimated plan" in the palette): nothing runs. Kiln turns `SET SHOWPLAN_XML ON` on
+  for the buffer's session, collects the plan of each batch of the selection (or the whole script), and turns it off
+  again whatever happens, an error or a cancel included, so the session never stays in showplan mode.
+  "estimated plan for statement" in the palette does the same for the statement under the cursor.
+- **Actual plan** (Alt+M toggles "include actual plan", shown as `actual plan on` in the status bar): every run
+  (F5, F8, the explorer's SELECT TOP 1000) then runs with `SET STATISTICS XML ON`, which also switches off again at
+  the end. The plans come back as extra result sets; Kiln recognises them (one `xml` column named
+  *Microsoft SQL Server 2005 XML Showplan*) and keeps them out of the grid, so the Results tab holds only data.
+  Without a grid, or after an estimated plan, the Plan tab comes up by itself; otherwise F7 goes there.
+
+The **Plan** tab (it exists once a run brought a plan, and belongs to the buffer that ran) shows a tree: one root per
+statement (its text and total cost), the operators below it as `Clustered Index Scan [Sales].[SalesOrderDetail].[PK_…]`
+with their share of the statement's cost at the right (`34.2%`; with an actual plan also `rows / estimated rows`).
+Arrow keys, PgUp/PgDn, Home/End, Enter and Space (open and close) move through it with the results pane focused.
+
+| What is marked | How |
+|---|---|
+| Costly operator | Label in the warning colour from 25% of the statement's cost, in the error colour from 50%. An operator's cost is its own: its subtree less its children's, never below zero |
+| Bad row estimate | Actual plans: ` rows ×12` (more rows than expected) or ` rows ÷12` (fewer) after the label when the actual rows, against the estimate for all executions, are 10 times off or more and at least 100 rows are involved on the larger side |
+| Warning | `⚠` before the operator or statement: implicit conversions that affect the plan, missing join predicate, spills, missing or stale statistics, memory grant and wait warnings |
+| Missing index | `missing index 83%` on the statement |
+
+The box beside (or, in a narrow pane, below) the tree gives the details of the node under the cursor: object,
+costs, estimated and actual rows, executions, time and reads (summed over threads), predicates (seek and residual),
+output columns, and every warning in full; for a statement also the memory grant, parallelism and the missing index
+as a `CREATE INDEX`. Ctrl+D and Ctrl+U scroll it when it has more to say than fits (`▲`/`▼` on its edge say so).
+
+| Key (Plan tab, results focused) | Does |
+|---|---|
+| `m` | Put the statement's missing index suggestion (with a `USE`) in a new buffer |
+| Ctrl+D, Ctrl+U | Scroll the details down / up |
+| Ctrl+C | Copy the details of the node as text |
+
+In the palette: "show execution plan", "copy plan XML" (the plan the cursor is in), "save plan as .sqlplan" (next
+to the script's file, or in the directory Kiln started in; an existing file is never overwritten, the next free
+`name-2.sqlplan` is used), and "plan: missing index in new buffer". A `.sqlplan` opens in SSMS and Azure Data Studio.
+
+Needs the `SHOWPLAN` permission on the database. Not drawn: plans inside subqueries of scalar expressions.
 
 ## Formatting
 
@@ -246,12 +290,11 @@ overlap Vim's:
 - **Ctrl+F and Ctrl+E** are Vim's page-down and scroll-line in Normal, Visual and Visual line mode, as in Neovim, so
   find and run are not on them there: find opens from F3 or the palette (and `/` is Vim's own search), run is F5, F8
   or `:run`. In Insert mode and on the `:` line they stay Kiln's (find and run), and with Vim off they always are.
-  Ctrl+D, Ctrl+U, Ctrl+B and Ctrl+Y were never Kiln's.
+  Ctrl+D, Ctrl+U, Ctrl+B and Ctrl+Y were never Kiln's in the editor (Ctrl+D and Ctrl+U now scroll the Plan tab's details, with the results focused).
 - The scroll position is one value, kept across turning Vim on and off.
 
 ## Planned
 
-- Execution plans drawn as a tree, with the expensive operators marked
 - An object explorer that scripts tables, views and procedures
 - Completion from the schema
 

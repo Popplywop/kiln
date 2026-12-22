@@ -25,6 +25,18 @@ internal static class TestServer
         return await SqlSession.OpenAsync(connectionString!);
     }
 
+    /// <summary>
+    /// Skips the test unless the server has AdventureWorks2022 restored. CI's server is empty;
+    /// these tests assert on that database's real plans and row counts.
+    /// </summary>
+    public static async Task SkipUnlessAdventureWorksAsync()
+    {
+        await using var session = await OpenAsync();
+        var events = await RunAsync(session, "select count(*) from sys.databases where name = N'AdventureWorks2022'");
+        var found = events.OfType<RowsReceived>().SelectMany(r => r.Rows).Select(r => Convert.ToInt32(r[0])).FirstOrDefault();
+        Assert.SkipWhen(found == 0, "AdventureWorks2022 is not restored on this server.");
+    }
+
     public static async Task<List<QueryEvent>> RunAsync(SqlSession session, string script, QueryRunOptions? options = null, CancellationToken ct = default)
     {
         var events = new List<QueryEvent>();

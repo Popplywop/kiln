@@ -17,6 +17,9 @@ internal sealed record RunState
     /// <summary>Script line of the first line of <see cref="Script"/>.</summary>
     public int StartLine { get; init; } = 1;
 
+    /// <summary>Which plans the run collects.</summary>
+    public PlanMode Plan { get; init; }
+
     /// <summary>When the subscription began, once it has told us.</summary>
     public DateTimeOffset? Started { get; init; }
 

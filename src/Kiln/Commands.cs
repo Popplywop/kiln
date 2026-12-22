@@ -137,6 +137,25 @@ internal static class Commands
         }
     });
 
+    /// <summary>
+    /// Writes a plan's XML to <c>name.sqlplan</c> in <paramref name="directory"/>, or <c>name-2.sqlplan</c> and so on when
+    /// that exists: a plan is not worth overwriting a file for. Replies with <see cref="PlanSavedMsg"/> or <see cref="PlanSaveFailedMsg"/>.
+    /// </summary>
+    public static ICmd SavePlan(string directory, string name, string xml, int bufferId = 0) => Cmd.Run(async ct =>
+    {
+        try
+        {
+            var path = Path.Combine(directory, name + ".sqlplan");
+            for (var n = 2; File.Exists(path); n++) path = Path.Combine(directory, $"{name}-{n}.sqlplan");
+            await File.WriteAllTextAsync(path, xml, new UTF8Encoding(false), ct).ConfigureAwait(false);
+            return new PlanSavedMsg(path, bufferId);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            return new PlanSaveFailedMsg(e.Message, bufferId);
+        }
+    });
+
     /// <summary>Asks a running query to stop; the run's own event stream reports that it did.</summary>
     public static ICmd CancelRun(Running.RunHandle handle) => Cmd.Run(_ =>
     {
