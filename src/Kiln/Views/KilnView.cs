@@ -91,6 +91,8 @@ internal static class KilnView
             Highlights = matches,
             CurrentHighlight = m.Find is { } searching && matches is not null ? searching.CurrentIn(e.Text) : -1,
             LineNumbers = true,
+            // Vim's cursorline: the theme's tint across the cursor's row and its number, drawn only while the editor has the keys.
+            HighlightCursorLine = m.StoredSettings.CursorLine,
             GutterMarkers = Markers(m, inner - bar),
             GutterStyle = Theming.Muted,
             Height = SizeConstraint.Fixed(inner - bar),

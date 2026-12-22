@@ -48,6 +48,12 @@ internal sealed record KilnSettings
     public bool RestoreSession { get; init; } = true;
 
     /// <summary>
+    /// Whether the editor tints the cursor's line (Vim's <c>cursorline</c>), across the pane and its line number, while it has
+    /// the keys. On when the file does not say, as most Vim users <c>set cursorline</c>; <c>"cursorLine": false</c> turns it off.
+    /// </summary>
+    public bool CursorLine { get; init; } = true;
+
+    /// <summary>
     /// When to ask before running an <c>UPDATE</c> or <c>DELETE</c> with no <c>WHERE</c>, a <c>DROP</c>, a <c>TRUNCATE</c> or an
     /// <c>ALTER TABLE ... DROP</c>: <c>"prod"</c> (only on a connection tagged prod, the default), <c>"always"</c> or <c>"never"</c>.
     /// </summary>

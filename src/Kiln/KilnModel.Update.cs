@@ -69,6 +69,7 @@ internal sealed partial record KilnModel
         if (UpdateLimits(msg) is { } limits) return limits;
         if (UpdateSnippets(msg) is { } snippets) return snippets;
         if (UpdateDiagnostics(msg) is { } diagnostics) return diagnostics;
+        if (UpdateHighlights(msg) is { } highlights) return highlights;
 
         if (Find is { } find && Focus == Pane.Editor && msg is KeyMsg or PasteMsg && FindInput(find, msg) is { } handled)
             return handled;
