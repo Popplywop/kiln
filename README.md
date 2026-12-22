@@ -423,10 +423,10 @@ with its parse and compile time and its execution time (CPU and elapsed, in mill
 
 ```
 Statement 2 · batch 1 · compile: cpu 4 ms, elapsed 4 ms · execution: cpu 6 ms, elapsed 18 ms
-Table              Scans  Logical  Physical  Read-ahead  LOB logical  LOB physical  LOB read-ahead
-SalesOrderDetail      13       83         0           0            0             0               0
-Product                1        7         0           0            0             0               0
-Total                 14       90         0           0            0             0               0
+Table              Scans  Logical  Physical  Read-ahead  LOB logical
+SalesOrderDetail      13       83         0           0            0
+Product                1        7         0           0            0
+Total                 14       90         0           0            0
 ```
 
 - Lines are tied to statements by order: a statement ends at its `Execution Times` line. The number is the statement's
@@ -435,8 +435,8 @@ Total                 14       90         0           0            0            
   statement.
 - With more than one statement a last block adds everything up: the counters and both times.
 - Temp tables are named without the padding the server gives them (`#found`, not `#found_____…0000000000E6`); a columnstore's
-  segment lines join their table's row; the page server counters of Hyperscale and the segment counters get columns only
-  when something used them.
+  segment lines join their table's row; LOB physical and read-ahead reads, the page server counters of Hyperscale and the
+  segment counters get columns only when something used them.
 - The server's own lines stay in the Messages tab, dimmed. The two `SET` statements Kiln runs itself to switch it on and off
   are left out, so they never count as a statement.
 - English servers only: the messages are in the server's language, and one in another is not recognised (it stays in

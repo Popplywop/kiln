@@ -218,8 +218,8 @@ internal sealed record StatsState
 
     private readonly record struct Column(string Title, Func<TableIo, long> Value);
 
-    // The columns every run has, and the ones only a run that used them gets: hyperscale's page server counters and a
-    // columnstore's segments are 0 on most servers and would only push the rest sideways.
+    // The columns every run has, and the ones only a run that used them gets: LOB physical and read-ahead reads, hyperscale's page
+    // server counters and a columnstore's segments are 0 almost everywhere and would only push the rest out of a narrow pane.
     private static List<Column> Columns(IReadOnlyList<TableIo> tables)
     {
         var columns = new List<Column>
@@ -229,9 +229,12 @@ internal sealed record StatsState
             new("Physical", t => t.Physical),
             new("Read-ahead", t => t.ReadAhead),
             new("LOB logical", t => t.LobLogical),
-            new("LOB physical", t => t.LobPhysical),
-            new("LOB read-ahead", t => t.LobReadAhead),
         };
+        if (tables.Any(t => t.LobPhysical + t.LobReadAhead > 0))
+        {
+            columns.Add(new("LOB physical", t => t.LobPhysical));
+            columns.Add(new("LOB read-ahead", t => t.LobReadAhead));
+        }
         if (tables.Any(t => t.HasPageServer))
         {
             columns.Add(new("Page server", t => t.PageServer));

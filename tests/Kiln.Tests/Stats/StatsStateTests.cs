@@ -151,6 +151,17 @@ public class StatsStateTests
     }
 
     [Fact]
+    public void LobPhysicalAndReadAheadColumnsAppearOnlyWhenSomeTableUsedThem()
+    {
+        var plain = Fold((0, Table("A", lobLogical: 4)), (0, Exec(1, 1)));
+        Assert.Contains(plain.Lines, l => l.Text.Contains("LOB logical"));
+        Assert.DoesNotContain(plain.Lines, l => l.Text.Contains("LOB physical") || l.Text.Contains("LOB read-ahead"));
+
+        var lob = Fold((0, new TableIoLine(new TableIo("A") { LobPhysical = 2 })), (0, Exec(1, 1)));
+        Assert.Contains(lob.Lines, l => l.Text.Contains("LOB physical") && l.Text.Contains("LOB read-ahead"));
+    }
+
+    [Fact]
     public void ALongTableNameIsCutWithAnEllipsis()
     {
         var s = Fold((0, Table(new string('x', 80))), (0, Exec(1, 1)));

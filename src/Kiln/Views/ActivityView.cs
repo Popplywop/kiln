@@ -118,15 +118,15 @@ internal static class ActivityView
             new("Login", 14, false, r => r.Session.Login ?? "", 4),
             new("Host", 12, false, r => r.Session.Host ?? "", 11),
             new("Program", 16, false, r => r.Session.Program ?? "", 12),
-            new("Database", 12, false, r => r.Session.Database ?? "", 7),
+            new("Database", 12, false, r => r.Session.Database ?? "", 8),
             new("Status", 9, false, r => r.Session.Status, 1),
             new("Command", 12, false, r => r.Session.Command ?? "", 3),
-            new("Wait", 18, false, Wait, 5),
+            new("Wait", 16, false, Wait, 5),
             new("Blk", 5, true, r => r.Session.BlockedBy > 0 ? r.Session.BlockedBy.ToString(CultureInfo.InvariantCulture) : "", 2),
-            new("CPU", 7, true, r => Duration(r.Session.CpuMs), 8),
-            new("Reads", 11, true, r => r.Session.Reads.ToString("N0", CultureInfo.InvariantCulture), 9),
+            new("CPU", 7, true, r => Duration(r.Session.CpuMs), 9),
+            new("Reads", 10, true, r => r.Session.Reads.ToString("N0", CultureInfo.InvariantCulture), 10),
             new("Time", 8, true, r => Duration(r.Session.ElapsedMs), 6),
-            new("Tran", 4, true, r => r.Session.OpenTransactions > 0 ? r.Session.OpenTransactions.ToString(CultureInfo.InvariantCulture) : "", 10),
+            new("Tran", 4, true, r => r.Session.OpenTransactions > 0 ? r.Session.OpenTransactions.ToString(CultureInfo.InvariantCulture) : "", 7),
         };
         const int MinStatement = 20;
         var kept = new HashSet<string>();
