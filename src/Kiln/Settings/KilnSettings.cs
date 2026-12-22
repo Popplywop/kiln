@@ -11,6 +11,13 @@ internal sealed record KilnSettings
 {
     /// <summary>Whether the editor takes Vim keys.</summary>
     public bool Vim { get; init; }
+
+    /// <summary>
+    /// Whether Vim's yanks and deletes also go to the system clipboard (Neovim's
+    /// <c>clipboard=unnamedplus</c>). On when the file does not say, since copying out of an editor
+    /// into the rest of the desktop is what people expect first.
+    /// </summary>
+    public bool VimClipboard { get; init; } = true;
 }
 
 /// <summary>Reads and writes <see cref="KilnSettings"/> as <c>settings.json</c>, next to the saved connections.</summary>

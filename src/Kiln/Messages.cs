@@ -123,6 +123,9 @@ internal sealed record CloseFindMsg : IMsg;
 /// <summary>Turn Vim mode on if it is off and off if it is on, and remember the choice.</summary>
 internal sealed record ToggleVimMsg : IMsg;
 
+/// <summary>Vim's yanks and deletes going to the system clipboard, or not: flip it and remember it.</summary>
+internal sealed record ToggleVimClipboardMsg : IMsg;
+
 /// <summary>The settings were written to disk.</summary>
 internal sealed record SettingsSavedMsg : IMsg;
 

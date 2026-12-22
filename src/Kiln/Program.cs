@@ -43,11 +43,11 @@ if (options.File is { } file)
     }
 }
 
-editor = editor.WithVim(options.Vim ?? settings.Vim);
+editor = editor.WithVimClipboard(settings.VimClipboard).WithVim(options.Vim ?? settings.Vim);
 notice ??= settingsProblem;
 
 var connect = target is null ? ConnectState.Choose(profiles) : ConnectState.For(target, profiles);
 
 // Adaptive follows the terminal's own colours; bracketed paste keeps a pasted script from being typed key by key.
-await App.Run(KilnModel.Start(connect, editor, notice), theme: Theme.Adaptive, enableBracketedPaste: true);
+await App.Run(KilnModel.Start(connect, editor, notice) with { StoredSettings = settings }, theme: Theme.Adaptive, enableBracketedPaste: true);
 return 0;

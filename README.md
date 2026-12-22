@@ -73,7 +73,7 @@ what the current mode can do. The results grid is unchanged: Vim keys are for th
 - `p P` (also with a count, and over a Visual selection), `u` and Ctrl+R, `.` repeats the last change, `J`, `r`, `/` and `?` (literal, smartcase, with counts)
 - Paging: Ctrl+D / Ctrl+U (half a window), Ctrl+F / Ctrl+B and PgDn / PgUp (a window), Ctrl+E / Ctrl+Y (a line), `H M L`, `zz zt zb`
 - Insert mode keeps the line's indentation on Enter, `o` and `O` (four spaces per Tab, as in the plain editor)
-- Yanks and deletes also go to the system clipboard; a bracketed paste is typed in Insert mode
+- Yanks and deletes also go to the system clipboard (like Neovim's `clipboard=unnamedplus`); `:set noclipboard` or "toggle Vim clipboard" in the palette turns that off, and it is remembered. A bracketed paste is typed in Insert mode
 - Not there: named registers, macros, marks, Visual block, ranges and regexes in `:` and `/`, PgUp/PgDn and Ctrl+Home/End in Insert mode
 
 Ex commands:
@@ -86,6 +86,7 @@ Ex commands:
 | `:e <path>` | Open a file as Ctrl+O does: asks first if there are unsaved changes; `:e! <path>` discards them. `:e!` alone reloads the current file |
 | `:run` | Run the script, like F5 |
 | `:set vim`, `:set novim` | Vim keys on or off, remembered |
+| `:set clipboard=unnamedplus`, `:set clipboard=` (or `:set noclipboard`) | Yanks and deletes mirrored to the system clipboard or not, remembered (`vimClipboard` in `settings.json`, on when missing) |
 | `:<n>`, `:$` | Go to a line |
 
 Anything else says `Not an editor command: foo`.

@@ -94,6 +94,12 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
     /// <summary>The file the settings live in.</summary>
     public string SettingsPath { get; init; } = Settings.SettingsStore.DefaultPath;
 
+    /// <summary>
+    /// The settings as the file holds them. Kept whole so that changing one writes the others back as
+    /// they were: <c>--vim</c> is for one run and must not reach the file because the clipboard was toggled.
+    /// </summary>
+    public Settings.KilnSettings StoredSettings { get; init; } = new();
+
     /// <summary>The directory Kiln was started in; where a relative path starts when the buffer has no file.</summary>
     public string WorkingDirectory { get; init; } = Environment.CurrentDirectory;
 

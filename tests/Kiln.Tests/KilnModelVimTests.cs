@@ -633,6 +633,105 @@ public sealed class KilnModelVimTests : IDisposable
         Assert.Equal("Unknown option: wrap", bad.Notice);
     }
 
+    // ── The clipboard setting ────────────────────────────────────────────────
+
+    [Fact]
+    public void Yanks_and_deletes_reach_the_clipboard_by_default_and_not_once_it_is_off()
+    {
+        var on = Vim("abc\ndef");
+        Assert.NotNull(Step(Keys(on, "y"), Key(ConsoleKey.Y, 'y')).Cmd);
+        Assert.NotNull(Step(Keys(on, "v"), Key(ConsoleKey.Y, 'y')).Cmd);
+
+        var off = Send(Keys(on, ":set noclipboard"), Key(ConsoleKey.Enter, '\r'));
+        Assert.False(off.Editor.VimClipboard);
+        // The yank lands in the register and nowhere else: no clipboard command.
+        var (yanked, yankCmd) = Step(Keys(off, "y"), Key(ConsoleKey.Y, 'y'));
+        Assert.Null(yankCmd);
+        Assert.Equal("abc", yanked.Editor.Vim!.Register.Text.TrimEnd('\n'));
+        Assert.Null(Step(Keys(off, "v"), Key(ConsoleKey.Y, 'y')).Cmd);
+        // Editing still reschedules the highlight, which is a different command.
+        Assert.NotNull(Step(off, Key(ConsoleKey.X, 'x')).Cmd);
+    }
+
+    [Theory]
+    [InlineData(":set noclipboard", false)]
+    [InlineData(":set clipboard=", false)]
+    [InlineData(":set clipboard=unnamedplus", true)]
+    [InlineData(":set clipboard=unnamed", true)]
+    public async Task Set_clipboard_turns_the_mirror_on_or_off_and_remembers_it(string line, bool expected)
+    {
+        var start = Vim("abc");
+        // Start from the other state so the command has something to do.
+        start = start with { Editor = start.Editor.WithVimClipboard(!expected) };
+        var (after, cmd) = Step(Keys(start, line), Key(ConsoleKey.Enter, '\r'));
+        Assert.Equal(expected, after.Editor.VimClipboard);
+        Assert.Equal(expected, after.Editor.Vim!.SyncClipboard);
+        Assert.Equal(expected ? "Vim clipboard on" : "Vim clipboard off", after.Notice);
+        Assert.IsType<SettingsSavedMsg>(await cmd!());
+        Assert.Equal(expected, new SettingsStore(start.SettingsPath).Load(out _).VimClipboard);
+    }
+
+    [Fact]
+    public void Set_clipboard_with_another_value_is_refused()
+    {
+        var m = Send(Keys(Vim("abc"), ":set clipboard=primary"), Key(ConsoleKey.Enter, '\r'));
+        Assert.True(m.NoticeIsError);
+        Assert.Contains("primary", m.Notice);
+        Assert.True(m.Editor.VimClipboard);
+    }
+
+    [Fact]
+    public async Task The_palette_toggles_the_clipboard_and_it_keeps_the_other_settings()
+    {
+        var m = Vim("abc");
+        var entries = Assert.IsType<PaletteOverlay>(Send(m, Key(ConsoleKey.P, 'p', ctrl: true)).Overlay).State;
+        Assert.Contains(entries.Entries, e => e.Description == "toggle Vim clipboard");
+
+        var (closed, pick) = Step(m with { Overlay = new PaletteOverlay(entries.WithQuery("clipboard")) }, Key(ConsoleKey.Enter, '\r'));
+        var (off, save) = Step(closed, await pick!());
+        Assert.False(off.Editor.VimClipboard);
+        await save!();
+        var stored = new SettingsStore(m.SettingsPath).Load(out _);
+        Assert.False(stored.VimClipboard);
+
+        var (on, saveOn) = Step(off, new ToggleVimClipboardMsg());
+        Assert.True(on.Editor.VimClipboard);
+        await saveOn!();
+        Assert.True(new SettingsStore(m.SettingsPath).Load(out _).VimClipboard);
+    }
+
+    [Fact]
+    public async Task Toggling_the_clipboard_does_not_write_a_vim_flag_that_was_for_this_run_only()
+    {
+        // Launched with --vim over a file that says vim is off: the file keeps saying so.
+        var m = Vim("abc") with { StoredSettings = new KilnSettings { Vim = false } };
+        var (_, cmd) = Step(m, new ToggleVimClipboardMsg());
+        await cmd!();
+        var stored = new SettingsStore(m.SettingsPath).Load(out _);
+        Assert.False(stored.Vim);
+        Assert.False(stored.VimClipboard);
+
+        // And turning Vim off keeps the clipboard choice.
+        var (_, off) = Step(Vim("abc") with { StoredSettings = new KilnSettings { VimClipboard = false } }, new ToggleVimMsg());
+        await off!();
+        Assert.False(new SettingsStore(m.SettingsPath).Load(out _).VimClipboard);
+    }
+
+    [Fact]
+    public void The_choice_outlives_turning_Vim_off_and_on_and_opening_another_file()
+    {
+        var m = Send(Keys(Vim("abc"), ":set noclipboard"), Key(ConsoleKey.Enter, '\r'));
+        m = Send(Send(m, new ToggleVimMsg()), new ToggleVimMsg());
+        Assert.False(m.Editor.Vim!.SyncClipboard);
+
+        var path = Path.Combine(_dir, "b.sql");
+        m = m with { Overlay = new OpenFileOverlay(new TextInputState(path), _dir, Reading: path) };
+        m = Send(m, new FileReadMsg(path, "other"));
+        Assert.False(m.Editor.VimClipboard);
+        Assert.False(m.Editor.Vim!.SyncClipboard);
+        Assert.Null(Step(Keys(m, "y"), Key(ConsoleKey.Y, 'y')).Cmd);
+    }
+
     // ── The toggle ───────────────────────────────────────────────────────────
 
     [Fact]

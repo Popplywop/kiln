@@ -129,6 +129,8 @@ internal sealed partial record KilnModel
                 return Say("Could not save settings: " + bad.Error, error: true);
             case ToggleVimMsg:
                 return SetVim(Editor.Vim is null);
+            case ToggleVimClipboardMsg:
+                return SetVimClipboard(!Editor.VimClipboard);
             case ProfilesSaveFailedMsg bad:
                 return Say("Could not save connections: " + bad.Error, error: true);
             case NewFileMsg:

@@ -34,6 +34,35 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.False(store.Load(out _).Vim);
     }
 
+    [Fact]
+    public void The_clipboard_setting_is_on_unless_the_file_says_otherwise()
+    {
+        Assert.True(Store().Load(out _).VimClipboard);
+
+        var store = Store();
+        Directory.CreateDirectory(Path.GetDirectoryName(store.Path)!);
+        File.WriteAllText(store.Path, "{\"vim\": true}");
+        Assert.True(store.Load(out _).VimClipboard);
+
+        File.WriteAllText(store.Path, "{\"vimClipboard\": false}");
+        Assert.False(store.Load(out _).VimClipboard);
+    }
+
+    [Fact]
+    public void The_clipboard_setting_round_trips_beside_vim()
+    {
+        var store = Store();
+        store.Save(new KilnSettings { Vim = true, VimClipboard = false });
+        var back = store.Load(out var problem);
+        Assert.Null(problem);
+        Assert.True(back.Vim);
+        Assert.False(back.VimClipboard);
+        Assert.Contains("\"vimClipboard\": false", File.ReadAllText(store.Path));
+
+        store.Save(new KilnSettings());
+        Assert.True(store.Load(out _).VimClipboard);
+    }
+
     [Theory]
     [InlineData("{ not json")]
     [InlineData("[]")]

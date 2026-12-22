@@ -62,6 +62,9 @@ internal static class KilnKeys
     /// <summary>Turn Vim keys on or off and remember it; reachable from the palette only.</summary>
     public static readonly KeyBinding ToggleVim = new("", "toggle Vim mode");
 
+    /// <summary>Send Vim's yanks and deletes to the system clipboard, or stop; reachable from the palette and <c>:set clipboard</c>.</summary>
+    public static readonly KeyBinding ToggleVimClipboard = new("", "toggle Vim clipboard");
+
     /// <summary>Save the buffer.</summary>
     public static readonly KeyBinding Save = new("ctrl+s", "save", KeyPattern.WithCtrl(ConsoleKey.S));
 
@@ -206,6 +209,7 @@ internal static class KilnKeys
             .On(ReplaceOne with { Enabled = c.Finding && c.Replacing }, () => new ReplaceOneMsg())
             .On(CloseFind with { Enabled = c.Finding }, () => new CloseFindMsg())
             .On(ToggleVim, () => new ToggleVimMsg())
+            .On(ToggleVimClipboard, () => new ToggleVimClipboardMsg())
             .On(Palette, () => new OpenPaletteMsg())
             .On(Quit, () => new QuitRequestedMsg());
 

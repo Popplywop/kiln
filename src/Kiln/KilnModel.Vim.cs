@@ -80,18 +80,33 @@ internal sealed partial record KilnModel
         return (this with { Overlay = overlay }, Commands.ReadFile(full));
     }
 
-    private Step Set(string args) => args.Trim() switch
+    private Step Set(string args)
     {
-        "vim" => SetVim(true),
-        "novim" => SetVim(false),
-        "vim!" or "invvim" => SetVim(Editor.Vim is null),
-        var other => Say($"Unknown option: {other}", error: true),
-    };
+        var option = args.Trim();
+        switch (option)
+        {
+            case "vim": return SetVim(true);
+            case "novim": return SetVim(false);
+            case "vim!" or "invvim": return SetVim(Editor.Vim is null);
+            case "noclipboard": return SetVimClipboard(false);
+            // Vim's value is a list; Kiln has one register to mirror, so the two ways of naming
+            // the system clipboard mean on and an empty list means off.
+            case "clipboard=unnamedplus" or "clipboard=unnamed": return SetVimClipboard(true);
+            case "clipboard=": return SetVimClipboard(false);
+        }
+        return option.StartsWith("clipboard=", StringComparison.Ordinal)
+            ? Say($"Unknown clipboard value: {option["clipboard=".Length..]} (unnamedplus, or empty for none)", error: true)
+            : Say($"Unknown option: {option}", error: true);
+    }
 
     /// <summary>Vim keys on or off, remembered for the next launch.</summary>
-    internal Step SetVim(bool on)
-    {
-        var next = this with { Editor = Editor.WithVim(on) };
-        return (next.Say(on ? "Vim mode on" : "Vim mode off"), Commands.SaveSettings(SettingsPath, new KilnSettings { Vim = on }));
-    }
+    internal Step SetVim(bool on) =>
+        Remember(this with { Editor = Editor.WithVim(on) }, StoredSettings with { Vim = on }, on ? "Vim mode on" : "Vim mode off");
+
+    /// <summary>Vim's yanks and deletes mirrored to the system clipboard or not, remembered for the next launch.</summary>
+    internal Step SetVimClipboard(bool on) =>
+        Remember(this with { Editor = Editor.WithVimClipboard(on) }, StoredSettings with { VimClipboard = on }, on ? "Vim clipboard on" : "Vim clipboard off");
+
+    private static Step Remember(KilnModel next, KilnSettings settings, string notice) =>
+        ((next with { StoredSettings = settings }).Say(notice), Commands.SaveSettings(next.SettingsPath, settings));
 }

@@ -42,6 +42,12 @@ internal sealed record EditorState
     /// </summary>
     public int Viewport { get; init; } = 20;
 
+    /// <summary>
+    /// Whether Vim's yanks and deletes are also sent to the system clipboard. The setting lives in
+    /// <c>settings.json</c>; this is its copy for the Vim state, lent to it with the text.
+    /// </summary>
+    public bool VimClipboard { get; init; } = true;
+
     /// <summary>File the buffer was loaded from or saved to; null for a new buffer.</summary>
     public string? Path { get; init; }
 
@@ -123,9 +129,9 @@ internal sealed record EditorState
     public EditorState Replaced(string? path, string text)
     {
         var version = Version + 1;
-        var fresh = Open(path, text) with { Version = version, SavedVersion = version, BaseVersion = version, Viewport = Viewport };
+        var fresh = Open(path, text) with { Version = version, SavedVersion = version, BaseVersion = version, Viewport = Viewport, VimClipboard = VimClipboard };
         // Vim stays on across files, in Normal mode at the top, keeping what was yanked and searched for.
-        return Vim is { } vim ? fresh with { Vim = FreshVim(fresh.Text, vim) } : fresh;
+        return Vim is { } vim ? fresh with { Vim = FreshVim(fresh.Text, vim, VimClipboard) } : fresh;
     }
 
     /// <summary>The whole script, lines joined with <c>\n</c>; offsets from <see cref="OffsetOf"/> index into it.</summary>
@@ -298,12 +304,15 @@ internal sealed record EditorState
     // ── Vim ──────────────────────────────────────────────────────────────────
 
     /// <summary>The buffer with Vim keys on or off. Turning them on starts in Normal mode.</summary>
-    public EditorState WithVim(bool on) => on == (Vim is not null) ? this : this with { Vim = on ? FreshVim(Text, null) : null };
+    public EditorState WithVim(bool on) => on == (Vim is not null) ? this : this with { Vim = on ? FreshVim(Text, null, VimClipboard) : null };
 
-    private static VimState FreshVim(TextAreaState text, VimState? previous) => new(text)
+    /// <summary>The buffer with Vim's yanks and deletes going to the system clipboard or not.</summary>
+    public EditorState WithVimClipboard(bool on) => this with { VimClipboard = on, Vim = Vim is { } vim ? vim with { SyncClipboard = on } : null };
+
+    private static VimState FreshVim(TextAreaState text, VimState? previous, bool clipboard) => new(text)
     {
         // A yank goes to the terminal's clipboard too, as Copy does for the plain editor.
-        SyncClipboard = true,
+        SyncClipboard = clipboard,
         // What the plain editor does for Enter and Tab, so the two modes indent alike.
         AutoIndent = true,
         ExpandTab = true,
@@ -331,7 +340,7 @@ internal sealed record EditorState
                 text = text with { CursorRow = start.Row, CursorCol = start.Col, SelectionAnchor = null };
             }
             // The scroll and the pane's height are the buffer's, lent like the text.
-            return vim with { Text = text, ScrollRow = ScrollRow, ViewportHeight = Math.Max(1, Viewport) };
+            return vim with { Text = text, ScrollRow = ScrollRow, ViewportHeight = Math.Max(1, Viewport), SyncClipboard = VimClipboard };
         }
     }
 
