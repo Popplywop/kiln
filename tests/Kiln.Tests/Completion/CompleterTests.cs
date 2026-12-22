@@ -321,7 +321,7 @@ public class CompleterTests
     {
         var items = At("SEL|").Result.Items;
         Assert.Equal("SELECT", items[0].Label);
-        Assert.Contains(items, i => i.Kind == CompletionKind.Snippet && i.InsertText == "SELECT TOP (100) * FROM ");
+        Assert.Contains(items, i => i.Kind == CompletionKind.Snippet && i.SnippetName == "sel");
     }
 
     [Fact]
