@@ -34,7 +34,7 @@ internal sealed partial record KilnModel
             string.Equals(d.Name, current, StringComparison.OrdinalIgnoreCase) ? "current"
             : !d.CanAccess ? "no access"
             : !d.State.Equals("ONLINE", StringComparison.OrdinalIgnoreCase) ? d.State.ToLowerInvariant()
-            : d.IsSystem ? "system" : "";
+            : d.IsSystem ? "system" : "user"; // never empty: a keyless palette row has its text cut short
 
         var ordered = databases
             .OrderByDescending(d => string.Equals(d.Name, current, StringComparison.OrdinalIgnoreCase))

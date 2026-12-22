@@ -24,7 +24,9 @@ internal sealed partial record KilnModel
     [
         .. ExportFormats.SelectMany(f => new[]
         {
-            new CommandPaletteEntry("", ResultExporter.Label(f) + " to clipboard", Cmd.Msg(new ExportChosenMsg(f, ToFile: false))),
+            // A keyless entry would have its description cut short by the palette widget (it subtracts the dialog's own
+            // column from the room); the right-hand note avoids that and says what the choice does.
+            new CommandPaletteEntry("clipboard", ResultExporter.Label(f) + " to clipboard", Cmd.Msg(new ExportChosenMsg(f, ToFile: false))),
             new CommandPaletteEntry(ResultExporter.Extension(f), ResultExporter.Label(f) + " to file…", Cmd.Msg(new ExportChosenMsg(f, ToFile: true))),
         }),
     ];

@@ -37,6 +37,7 @@ public sealed class ExportModelTests : IDisposable
         Assert.Equal("Export 3 rows", picker.Title);
         Assert.Equal(8, picker.State.Entries.Count);
         Assert.Contains(picker.State.Entries, e => e.Description == "SQL INSERT to file…" && e.Key == ".sql");
+        Assert.Contains(picker.State.Entries, e => e.Description == "CSV to clipboard" && e.Key == "clipboard");
     }
 
     [Fact]

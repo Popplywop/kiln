@@ -58,7 +58,7 @@ public class DatabaseSwitchTests
     {
         var entries = Picker(Listed(Model())).State.Entries;
         Assert.Equal(["Hr", "master", "tempdb", "Sales", "Archive", "Locked"], entries.Select(e => e.Description));
-        Assert.Equal(["current", "system", "system", "", "offline", "no access"], entries.Select(e => e.Key));
+        Assert.Equal(["current", "system", "system", "user", "offline", "no access"], entries.Select(e => e.Key));
     }
 
     [Fact]
