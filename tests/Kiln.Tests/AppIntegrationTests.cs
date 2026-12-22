@@ -158,6 +158,7 @@ public class AppIntegrationTests
     [Fact]
     public async Task The_estimated_plan_of_a_join_lands_in_the_plan_tab_and_the_session_is_left_alone()
     {
+        await TestServer.SkipUnlessAdventureWorksAsync();
         var m = await ConnectedAsync(AdventureWorksJoin);
         m = (KilnModel)m.Update(new EstimatedPlanMsg()).Model;
         m = await PlayAsync(m);
@@ -177,6 +178,7 @@ public class AppIntegrationTests
     [Fact]
     public async Task The_actual_plan_comes_with_the_rows_and_the_runtime_counts()
     {
+        await TestServer.SkipUnlessAdventureWorksAsync();
         var m = await ConnectedAsync(AdventureWorksJoin);
         m = (KilnModel)m.Update(new ToggleActualPlanMsg()).Model;
         m = (KilnModel)m.Update(new RunScriptMsg()).Model;

@@ -29,6 +29,7 @@ public class PlanRunTests
     [Fact]
     public async Task EstimatedPlanOfAJoinComesBackAsXmlAndRunsNothing()
     {
+        await TestServer.SkipUnlessAdventureWorksAsync();
         await using var session = await TestServer.OpenAsync();
         var events = await TestServer.RunAsync(session, Join, new QueryRunOptions(Plan: PlanMode.Estimated));
 
@@ -48,6 +49,7 @@ public class PlanRunTests
     [Fact]
     public async Task ActualPlanCarriesRowCountsNextToTheRows()
     {
+        await TestServer.SkipUnlessAdventureWorksAsync();
         await using var session = await TestServer.OpenAsync();
         var events = await TestServer.RunAsync(session, Join, new QueryRunOptions(Plan: PlanMode.Actual));
 
