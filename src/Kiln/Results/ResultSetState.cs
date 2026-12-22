@@ -36,8 +36,44 @@ internal sealed record ResultSetState
     /// </summary>
     public TableState Grid { get; init; } = new();
 
+    /// <summary>Sort and filter of the grid; the rows themselves stay as the server sent them.</summary>
+    public GridView View { get; init; } = GridView.None;
+
+    /// <summary>The filter line while it is open over the grid, null otherwise.</summary>
+    public TextInputState? FilterInput { get; init; }
+
+    /// <summary>Rows the grid shows: all of them, or those that pass the filter.</summary>
+    public int ViewCount => View.Order?.Length ?? Rows.Count;
+
+    /// <summary>The rows in the order and selection the grid shows, for copy and export; no copy is made.</summary>
+    public IReadOnlyList<object?[]> Visible => View.Order is { } order ? new ViewRows(Rows, order) : Rows;
+
+    /// <summary>The set looked at through another sort and filter; the cursor goes to the first row, and stays in its column.</summary>
+    public ResultSetState WithView(int sortColumn, bool descending, string filterText)
+    {
+        var view = GridView.Build(Rows, Columns, sortColumn, descending, filterText);
+        var count = view.Order?.Length ?? Rows.Count;
+        return (this with { View = view, Grid = Grid.WithRowCount(count).MoveTo(0, Grid.SelectedColumn) }).WithMetrics();
+    }
+
     /// <summary>Text width of each column (header and the first sampled rows), without padding.</summary>
     public ImmutableArray<int> ColumnWidths { get; init; } = [];
+
+    // The store's rows through an index array. Row access is the store's (a search over its chunks), which is fine
+    // for what reads it: a screenful, a copy, an export, none of them in a loop of millions per keystroke.
+    private sealed class ViewRows(RowStore rows, int[] order) : IReadOnlyList<object?[]>
+    {
+        public int Count => order.Length;
+
+        public object?[] this[int index] => rows[order[index]];
+
+        public IEnumerator<object?[]> GetEnumerator()
+        {
+            for (var i = 0; i < order.Length; i++) yield return rows[order[i]];
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
 
     private int Sampled { get; init; }
 
@@ -63,7 +99,8 @@ internal sealed record ResultSetState
         {
             Math.Max(3, Rows.Count.ToString(System.Globalization.CultureInfo.InvariantCulture).Length) + CellPadding,
         };
-        widths.AddRange(ColumnWidths.Select(w => w + CellPadding));
+        // The sorted column's header gets two more cells for its arrow, so a sort never cuts the name.
+        widths.AddRange(ColumnWidths.Select((w, c) => w + CellPadding + (c == View.SortColumn ? 2 : 0)));
         return widths;
     }
 
@@ -80,7 +117,8 @@ internal sealed record ResultSetState
     {
         if (batch.Count == 0) return this;
         var rows = Rows.Append(batch);
-        var next = this with { Rows = rows, Grid = Grid.WithRowCount(rows.Count) };
+        var view = View.Extend(batch, Columns);
+        var next = this with { Rows = rows, View = view, Grid = Grid.WithRowCount(view.Order?.Length ?? rows.Count) };
         return (Sampled < WidthSampleRows ? next.Sample(batch) : next).WithMetrics();
     }
 

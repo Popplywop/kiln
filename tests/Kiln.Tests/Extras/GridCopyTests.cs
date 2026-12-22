@@ -91,7 +91,16 @@ public class GridCopyTests
         var m = Send(Grid(), new Kiln.ToggleResultsTabMsg());
         var (after, cmd) = Step(m, Char('y'));
         Assert.Null(ClipboardOf(cmd));
-        Assert.Contains("Nothing in the grid", after.Notice);
+        // The grid's keys belong to the grid tab only, so on Messages `y` is not a grid key at all.
+        Assert.DoesNotContain("Copied", after.Notice ?? "");
+    }
+
+    [Fact]
+    public void Enter_on_the_messages_tab_is_not_the_cell_viewer()
+    {
+        var m = Send(Grid(), new Kiln.ToggleResultsTabMsg());
+        var after = Send(m, new ConsoleForge.Core.KeyMsg(ConsoleKey.Enter, '\r'));
+        Assert.IsNotType<CellViewerOverlay>(after.Overlay);
     }
 
     [Fact]

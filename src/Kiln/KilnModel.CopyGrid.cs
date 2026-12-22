@@ -12,13 +12,13 @@ internal sealed partial record KilnModel
     private enum GridPart { Cell, Row, RowWithHeaders, Column, ColumnWithHeader }
 
     // The grid has one cell cursor, no range (TableState has no multi-row selection), so these copy the
-    // cursor's cell, row or column; the whole set goes through the export picker (TSV to clipboard).
+    // cursor's cell, row or column, of the rows the sort and filter leave in view; the whole set goes through the export picker (TSV to clipboard).
     private Step CopyFromGrid(GridPart part)
     {
-        if (Results.Tab != ResultsTab.Results || Results.CurrentSet is not { Rows.Count: > 0 } set)
+        if (Results.Tab != ResultsTab.Results || Results.CurrentSet is not { ViewCount: > 0 } set)
             return Say("Nothing in the grid to copy.");
 
-        var row = Math.Clamp(set.Grid.SelectedIndex, 0, set.Rows.Count - 1);
+        var row = Math.Clamp(set.Grid.SelectedIndex, 0, set.ViewCount - 1);
         // Column 0 of the grid is the row number; the data columns follow.
         var column = Math.Clamp(set.Grid.SelectedColumn - 1, 0, set.Columns.Count - 1);
         var onNumber = set.Grid.SelectedColumn == 0;
@@ -34,9 +34,9 @@ internal sealed partial record KilnModel
             case GridPart.RowWithHeaders:
                 return Copied(GridCopy.Row(set, row, headers: true), $"Copied row {row + 1} with headers");
             case GridPart.Column:
-                return Copied(GridCopy.Column(set, column, header: false), $"Copied column {name} ({set.Rows.Count:N0} {(set.Rows.Count == 1 ? "value" : "values")})");
+                return Copied(GridCopy.Column(set, column, header: false), $"Copied column {name} ({set.ViewCount:N0} {(set.ViewCount == 1 ? "value" : "values")})");
             default:
-                return Copied(GridCopy.Column(set, column, header: true), $"Copied column {name} with its header ({set.Rows.Count:N0} {(set.Rows.Count == 1 ? "value" : "values")})");
+                return Copied(GridCopy.Column(set, column, header: true), $"Copied column {name} with its header ({set.ViewCount:N0} {(set.ViewCount == 1 ? "value" : "values")})");
         }
     }
 

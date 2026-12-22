@@ -25,6 +25,8 @@ A terminal IDE for SQL Server and T-SQL, built on
 - Your buffers come back at the next launch, with their cursors, connections and unsaved text; see [Session restore](#session-restore)
 - Results as a scrollable grid (several result sets, sideways scrolling) and a Messages tab with `PRINT`
   output, errors with their line, and row counts
+- In the grid: open a cell's whole value in a viewer (XML and JSON indented), and sort and filter the rows without
+  running the query again; see [Viewing a cell](#viewing-a-cell) and [Sorting and filtering the grid](#sorting-and-filtering-the-grid)
 
 ```bash
 kiln [file.sql] [-S server] [-d database] [-U user | -E] [-C]
@@ -80,6 +82,9 @@ is used when no option names a server.
 | Alt+E | Export the result set (CSV, TSV, JSON or INSERT statements) to the clipboard or a file; see [Exporting and copying results](#exporting-and-copying-results) |
 | Ctrl+U | Switch the buffer's database from a list (also `:use <db>`; with Vim keys on, or on the Plan tab, it is palette-only); see [Switching database](#switching-database) |
 | `y`, `Y`, `c`, `C` | In the grid: copy the cell, the row with headers, the column, the column with its header |
+| Enter, `v` | In the grid: open the cell's whole value in the cell viewer; see [Viewing a cell](#viewing-a-cell) |
+| `s` | In the grid: sort by the cell's column, ascending, then descending, then off; see [Sorting and filtering the grid](#sorting-and-filtering-the-grid) |
+| `/` | In the grid: filter the rows (Enter keeps the filter, Esc takes it off; Esc in the grid does too) |
 | Ctrl+P, F1 | Command palette: every command with its key |
 | Ctrl+Q | Quit (one question listing every buffer with unsaved changes: save all, discard all, cancel; with [session restore](#session-restore) on, unsaved work is kept instead and nothing is asked) |
 
@@ -216,6 +221,50 @@ takes at most 256 KiB of text; a larger set says so and points to a file.
 In the grid: `y` copies the cell, `Y` the row with the column headers, `c` the column, `C` the column with its
 header, Ctrl+C the row; all tab separated. "grid: copy all rows with headers (TSV)" in the palette copies the set.
 There is no multi-row selection yet.
+
+Copying and exporting work on the rows the grid shows: with a sort or a filter on, the clipboard and the file get the
+rows in that order, and only those that pass. The export picker's title says how many.
+
+## Viewing a cell
+
+Enter or `v` in the grid (or "grid: view cell" in the palette, or `:cell` with Vim keys on) opens the current cell in a
+large dialog: the column's name, its type and length (characters, or bytes for binary), and the whole value, which
+the grid cuts at 40 columns. A NULL says `NULL` in the muted colour, apart from a text that spells it.
+
+- XML (an `xml` column, or text that starts with `<` and parses) and JSON (text starting with `{` or `[` that parses) are
+  shown indented. When they do not parse, or are over 2,000,000 characters, the value is shown as it is, and the line
+  above says so. DTDs in XML are refused, never read.
+- Text wraps at the width; indented XML and JSON, and binary (a hex dump: offset, bytes, characters), scroll sideways instead.
+- Keys: arrows, PgUp/PgDn, Home/End scroll (Left/Right sideways when not wrapping); `w` turns wrapping on or off; `y` or
+  Ctrl+C copies the value as shown (indented, and binary as `0x...`), `Y` as the server sent it; Esc, Enter or `q` closes.
+  The copy is limited like every clipboard copy, 256 KiB; the dialog says when a value is too big and points at export.
+- Only the rows on screen are built, so a value of several megabytes opens and scrolls as fast as a short one. Lines
+  are broken by character count, which is exact except for wide (CJK) characters.
+
+## Sorting and filtering the grid
+
+Both are done in Kiln on the rows that came back; the query is not run again and the rows are not touched, so the
+server's order is one `s` away.
+
+- `s` sorts by the column under the cursor: ascending (header `▲`), descending (`▼`), then off; another column starts
+  at ascending. "grid: clear sort" in the palette and `:nosort` take it off; `:sort` does what `s` does.
+- Numbers compare as numbers whatever their type, dates by the instant, text ignoring case with ordinal rules (never the
+  machine's culture), binary by bytes. NULL is lowest, as in SQL Server: first when ascending, last when descending.
+  Equal values keep the order the server sent them in, either way.
+- `/` opens a filter line in place of the help bar. A filter is one of:
+  - `text`: rows where any cell contains the text, ignoring case;
+  - `column:text`: that column's cell contains the text; `column=value`: it is the value (numbers compare as numbers, so
+    `Price=34.5` finds `34.50`); `column!=value`: it is not. NULL is `NULL`: `Name=NULL`;
+  - the column is its name ignoring case, or a prefix only one column has; `[Order ID]=5` for a name with spaces;
+    `Name="  padded "` keeps the spaces of a value;
+  - if the part before the `:` or `=` is no column, the whole line is plain text, so `12:30` searches for that.
+  Cells are compared as the grid shows them. With 20,000 rows or fewer the grid follows each keystroke; a larger set
+  is filtered at Enter. Enter keeps the filter, Esc (in the line, or later in the grid) shows all rows again.
+  `:filter text` sets one from Vim's command line, `:nofilter` takes it off.
+- The title says `12 of 121,317 rows`, the sorted column and the filter; the `#` column keeps each row's number from the
+  server's order, so a sorted grid still says where a row came from.
+- A set that is still arriving can be sorted and filtered: rows that come later are filtered and put in place as they
+  arrive. A new run starts without either.
 
 ## Switching database
 
@@ -473,6 +522,9 @@ Ex commands:
 | `:run` | Run the script, like F5 |
 | `:cn`, `:cp`, `:cc [N]`, `:copen` | Next / previous error of the last run, the current (or Nth) one, and show the Messages tab; see [Going to an error](#going-to-an-error) |
 | `:set restore`, `:set norestore` | Session restore on or off, remembered (`restoreSession` in `settings.json`, on when missing); see [Session restore](#session-restore) |
+| `:filter <text>`, `:filter`, `:nofilter` | Filter the results grid (the syntax of `/` in the grid), open the filter line, or show all rows |
+| `:sort`, `:nosort` | Sort the grid by the cursor's column (as `s` does), or back to the server's order |
+| `:cell` (`:view`) | Open the grid's cell in the cell viewer |
 | `:fmt`, `:format`, `:Format` | Format the script, like "format document" (no range: select and press Shift+Alt+F to format part) |
 | `:set vim`, `:set novim` | Vim keys on or off, remembered |
 | `:set clipboard=unnamedplus`, `:set clipboard=` (or `:set noclipboard`) | Yanks and deletes mirrored to the system clipboard or not, remembered (`vimClipboard` in `settings.json`, on when missing) |

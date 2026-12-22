@@ -33,12 +33,37 @@ internal static partial class KilnKeys
     private static readonly KeyBinding CopyColumn = new("c", "grid: copy column", KeyPattern.OfChar('c'));
     private static readonly KeyBinding CopyColumnWithHeader = new("C", "grid: copy column with header", KeyPattern.OfChar('C'));
 
+    /// <summary>Open the grid's cell in the cell viewer. Enter or <c>v</c>, only while the grid has the keys.</summary>
+    private static readonly KeyBinding ViewCell = new("enter", "grid: view cell", KeyPattern.Of(ConsoleKey.Enter), KeyPattern.OfChar('v'));
+
+    /// <summary>Sort the grid by the cell's column: ascending, descending, off.</summary>
+    private static readonly KeyBinding SortColumn = new("s", "grid: sort by column (ascending, descending, off)", KeyPattern.OfChar('s'));
+
+    private static readonly KeyBinding ClearSort = new("", "grid: clear sort");
+
+    /// <summary>Filter the grid's rows. Vim's search key, but Vim keys are for the editor only.</summary>
+    private static readonly KeyBinding FilterRows = new("/", "grid: filter rows…", KeyPattern.OfChar('/'));
+
+    /// <summary>Take the filter off. Esc: below Cancel, which has it while a query runs.</summary>
+    private static readonly KeyBinding ClearFilter = new("esc", "grid: clear filter", KeyPattern.Of(ConsoleKey.Escape));
+
     private static readonly KeyBinding CopyAll = new("", "grid: copy all rows with headers (TSV)");
 
     private static KeyBinding InGrid(KeyBinding b, KeyContext c)
     {
-        var keys = c.Focus == Pane.Results;
+        // Only with the grid in front: on the Messages tab Enter goes to an error's line, and the
+        // letters have nothing to copy.
+        var keys = c.Focus == Pane.Results && c.OnGrid;
         return b with { Enabled = c.HasRows && !c.OnPlan, Patterns = keys ? b.Patterns : [], HelpKey = keys ? b.HelpKey : "" };
+    }
+
+    // What the grid's own keys are called in the help bar: only while the grid has the keys, where they are the useful ones.
+    private static IEnumerable<KeyBinding> GridHelp(KeyContext c)
+    {
+        if (c.Focus != Pane.Results || !c.HasRows || c.OnPlan) yield break;
+        yield return InGrid(ViewCell, c) with { HelpDescription = "view cell" };
+        yield return InGrid(SortColumn, c) with { HelpDescription = "sort" };
+        yield return InGrid(FilterRows, c) with { HelpDescription = "filter" };
     }
 
     private static void ExtraBindings(KeyMap map, KeyContext c)
@@ -47,6 +72,12 @@ internal static partial class KilnKeys
         map.On(InGrid(CopyRowWithHeaders, c), () => new CopyRowMsg(true));
         map.On(InGrid(CopyColumn, c), () => new CopyColumnMsg(false));
         map.On(InGrid(CopyColumnWithHeader, c), () => new CopyColumnMsg(true));
+        map.On(InGrid(ViewCell, c), () => new ViewCellMsg());
+        map.On(InGrid(SortColumn, c), () => new SortGridMsg());
+        map.On(InGrid(ClearSort, c), () => new ClearSortMsg());
+        map.On(InGrid(FilterRows, c), () => new FilterGridMsg());
+        // Esc is the running query's first (Cancel is registered ahead and enabled while one runs).
+        map.On(InGrid(ClearFilter, c) with { Enabled = c.GridFiltered && c.Focus == Pane.Results && !c.OnPlan }, () => new ClearFilterMsg());
         map.On(CopyAll with { Enabled = c.HasRows && !c.OnPlan }, () => new ExportChosenMsg(Data.Export.ExportFormat.Tsv, ToFile: false));
         map.On(History, () => new HistoryMsg());
         // The find bar reads Alt+C as "match case" while it is open; the palette still offers the command.

@@ -13,6 +13,19 @@ internal sealed partial record KilnModel
     {
         switch (msg)
         {
+            // The grid's filter line takes the keys before the keymap's letters do.
+            case KeyMsg or PasteMsg when GridFilterEditing:
+                return GridFilterInput(msg);
+            case ViewCellMsg:
+                return OpenCellViewer();
+            case SortGridMsg:
+                return SortGrid();
+            case ClearSortMsg:
+                return ClearSort();
+            case FilterGridMsg filter:
+                return OpenGridFilter(filter.Text);
+            case ClearFilterMsg:
+                return ClearGridFilter();
             case HistoryMsg:
                 return OpenHistory();
             case HistoryLoadedMsg loaded:
@@ -67,6 +80,8 @@ internal sealed partial record KilnModel
                 return UpdateConnectPassword(pw, msg);
             case ExportPathOverlay e:
                 return UpdateExportPath(e, msg);
+            case CellViewerOverlay v:
+                return UpdateCellViewer(v, msg);
         }
         return null;
     }

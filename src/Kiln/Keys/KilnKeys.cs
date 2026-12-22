@@ -39,12 +39,14 @@ internal enum Pane
 /// <param name="ErrorSelected">The Messages tab has the keys and its cursor is on such an error, so Enter goes to it.</param>
 /// <param name="Completing">The completion list is open, so Up, Down, Enter, Tab and Esc are its.</param>
 /// <param name="ExplorerAvailable">The window has room for the object explorer, shown or not, so the help bar can say how to toggle it.</param>
+/// <param name="OnGrid">The Results tab (the grid) is in front of the results pane, so the grid's letter keys and Enter are its.</param>
+/// <param name="GridFiltered">The result grid in view has a filter set, which Esc takes off.</param>
 internal readonly record struct KeyContext(
     Pane Focus, bool Running, bool HasSelection, bool HasRows, bool CanUndo = false, bool CanRedo = false,
     bool Finding = false, bool Replacing = false, VimMode? Vim = null, bool VimBusy = false,
     bool ExplorerShown = false, Explorer.ExplorerKind? Node = null, bool ExplorerFiltering = false,
     bool HasPlan = false, bool OnPlan = false, bool MissingIndex = false, bool ActualPlan = false, bool Completing = false,
-    bool ExplorerAvailable = false, bool Errors = false, bool ErrorSelected = false)
+    bool ExplorerAvailable = false, bool Errors = false, bool ErrorSelected = false, bool GridFiltered = false, bool OnGrid = false)
 {
     /// <summary>The editor has the keyboard and Vim reads its keys.</summary>
     public bool VimEditing => Vim is not null && Focus == Pane.Editor && !Finding;
@@ -433,9 +435,10 @@ internal static partial class KilnKeys
         if (c.Focus == Pane.Explorer) return ExplorerHelp(c);
         return
         [
+            .. new[] { Cancel with { Enabled = c.Running, HelpDescription = "cancel" } }.Where(b => b.Enabled),
+            .. GridHelp(c),
             .. new[]
             {
-                Cancel with { Enabled = c.Running, HelpDescription = "cancel" },
                 Run with { HelpDescription = "run" },
                 RunStatement with { HelpDescription = "run statement" },
                 Save,

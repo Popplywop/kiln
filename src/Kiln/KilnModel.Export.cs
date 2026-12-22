@@ -34,8 +34,8 @@ internal sealed partial record KilnModel
     private Step OpenExport()
     {
         if (Results.CurrentSet is not { } set) return Say("No result set to export. Run a query first.");
-        var rows = set.Rows.Count.ToString("N0", CultureInfo.InvariantCulture);
-        return this with { Overlay = new PickerOverlay($"Export {rows} {(set.Rows.Count == 1 ? "row" : "rows")}", CommandPaletteState.From(ExportChoices(), ExportChoices().Count)) };
+        var rows = set.ViewCount.ToString("N0", CultureInfo.InvariantCulture);
+        return this with { Overlay = new PickerOverlay($"Export {rows} {(set.ViewCount == 1 ? "row" : "rows")}", CommandPaletteState.From(ExportChoices(), ExportChoices().Count)) };
     }
 
     private Step OnExportChosen(ExportChosenMsg chosen)
@@ -59,11 +59,11 @@ internal sealed partial record KilnModel
 
     private Step ExportToClipboard(ExportFormat format, ResultSetState set)
     {
-        var (text, summary) = ResultExporter.ToText(format, set.Columns, set.Rows, new ExportOptions(MaxChars: ClipboardLimit));
+        var (text, summary) = ResultExporter.ToText(format, set.Columns, set.Visible, new ExportOptions(MaxChars: ClipboardLimit));
         var label = ResultExporter.Label(format);
         var rows = summary.Rows.ToString("N0", CultureInfo.InvariantCulture);
         var notice = summary.Truncated
-            ? $"Copied {rows} of {set.Rows.Count:N0} rows as {label}: that is all the clipboard takes; export to a file for the rest."
+            ? $"Copied {rows} of {set.ViewCount:N0} rows as {label}: that is all the clipboard takes; export to a file for the rest."
             : $"Copied {rows} {(summary.Rows == 1 ? "row" : "rows")} as {label}" + (set.Completed ? "" : " so far (the query is still running)");
         return (Say(notice), Cmd.SetClipboard(text));
     }
@@ -75,7 +75,7 @@ internal sealed partial record KilnModel
         if (typed.Length == 0) return this;
         var full = PathPrompt.Resolve(typed, BaseDirectory, HomeDirectory);
         return (this with { Overlay = o with { Writing = true, ConfirmOverwrite = false, Error = null } },
-            ExportCommands.ToFile(full, o.Format, set.Columns, set.Rows, overwrite));
+            ExportCommands.ToFile(full, o.Format, set.Columns, set.Visible, overwrite));
     }
 
     private Step OnExportDone(ExportDoneMsg done)
