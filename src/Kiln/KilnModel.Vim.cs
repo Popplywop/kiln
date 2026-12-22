@@ -82,6 +82,8 @@ internal sealed partial record KilnModel
                 return Set(ex.Args);
             case "use":
                 return UseCommand(ex.Args);
+            case "connect" or "conn":
+                return ConnectCommand(ex.Args);
         }
         return Say($"Not an editor command: {ex.Name}", error: true);
     }

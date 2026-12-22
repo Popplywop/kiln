@@ -33,7 +33,11 @@ internal sealed partial record KilnModel
     {
         // Ctrl+C quits here, but not in the form, where it is as likely to be a reach for copy.
         if (msg is KeyMsg { Ctrl: true, Key: ConsoleKey.Q } or KeyMsg { Ctrl: true, Key: ConsoleKey.C } && !(Connect.Phase == ConnectPhase.EditingProfile && msg is KeyMsg { Key: ConsoleKey.C }))
+        {
+            // With buffers behind the form Ctrl+Q asks about their unsaved changes like anywhere else; Ctrl+C is the form's.
+            if (Connect.ReturnTo is not null) return msg is KeyMsg { Key: ConsoleKey.Q } ? LeaveForm().QuitRequested() : this;
             return (this, Cmd.Quit());
+        }
 
         if (msg is ProfilesSavedMsg) return this;
         if (msg is ProfilesSaveFailedMsg bad)
@@ -81,7 +85,7 @@ internal sealed partial record KilnModel
                 switch (msg)
                 {
                     case KeyMsg { Key: ConsoleKey.Escape }:
-                        return this with { Connect = Connect with { Phase = ConnectPhase.ChoosingProfile, Form = null } };
+                        return Connect.ReturnTo is not null ? LeaveForm() : this with { Connect = Connect with { Phase = ConnectPhase.ChoosingProfile, Form = null } };
                     case KeyMsg { Key: ConsoleKey.Enter }:
                         return SaveForm(form);
                     case KeyMsg k:
@@ -121,6 +125,10 @@ internal sealed partial record KilnModel
         return this;
     }
 
+    // Back to the main screen from the form opened by "New connection…", nothing changed.
+    private KilnModel LeaveForm() =>
+        this with { Screen = Screen.Main, Connect = Connect with { Phase = ConnectPhase.ChoosingProfile, Form = null, ReturnTo = null, Note = null } };
+
     private Step EditProfile(ProfileForm form) =>
         this with { Connect = Connect with { Phase = ConnectPhase.EditingProfile, Form = form, Note = null } };
 
@@ -130,6 +138,14 @@ internal sealed partial record KilnModel
         if (profile is null) return this with { Connect = Connect with { Form = form with { Error = error } } };
 
         var profiles = ProfileList.Put(Connect.Profiles, profile, form.Index);
+        if (Connect.ReturnTo is not null)
+        {
+            // Back to the buffer, with the connection saved (no password) and the buffer on its way to it.
+            var back = LeaveForm();
+            var saved = back with { Connect = back.Connect with { Profiles = profiles, ProfileList = new ListState(profiles.Count, ProfileList.IndexOf(profiles, profile)) } };
+            var (connecting, cmd) = saved.ConnectBuffer(ConnectionTarget.FromProfile(profile));
+            return (connecting, Cmd.Batch(Commands.SaveProfiles(ProfilesPath, profiles), cmd));
+        }
         return (this with
         {
             Connect = Connect with

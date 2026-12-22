@@ -22,6 +22,12 @@ internal static partial class KilnKeys
     /// </summary>
     public static readonly KeyBinding SwitchDatabase = new("ctrl+u", "switch database…", KeyPattern.WithCtrl(ConsoleKey.U));
 
+    /// <summary>
+    /// Point the buffer at another connection (SSMS's Change Connection). Alt+C is also "match case" while the find
+    /// bar is open, which has the keys then; Vim has no Alt keys, so nothing there competes.
+    /// </summary>
+    public static readonly KeyBinding ChangeConnection = new("alt+c", "change connection…", KeyPattern.WithAlt(ConsoleKey.C));
+
     private static readonly KeyBinding CopyCell = new("y", "grid: copy cell", KeyPattern.OfChar('y'));
     private static readonly KeyBinding CopyRowWithHeaders = new("Y", "grid: copy row with headers", KeyPattern.OfChar('Y'));
     private static readonly KeyBinding CopyColumn = new("c", "grid: copy column", KeyPattern.OfChar('c'));
@@ -43,6 +49,8 @@ internal static partial class KilnKeys
         map.On(InGrid(CopyColumnWithHeader, c), () => new CopyColumnMsg(true));
         map.On(CopyAll with { Enabled = c.HasRows && !c.OnPlan }, () => new ExportChosenMsg(Data.Export.ExportFormat.Tsv, ToFile: false));
         map.On(History, () => new HistoryMsg());
+        // The find bar reads Alt+C as "match case" while it is open; the palette still offers the command.
+        map.On(c.Finding ? ChangeConnection with { Patterns = [], HelpKey = "" } : ChangeConnection, () => new ConnectionsMsg());
         var ctrlUTaken = c.VimEditing || c is { Focus: Pane.Results, OnPlan: true };
         map.On(ctrlUTaken ? SwitchDatabase with { Patterns = [], HelpKey = "" } : SwitchDatabase, () => new DatabasesMsg());
         map.On(Export with { Enabled = c.HasRows && !c.OnPlan }, () => new ExportMsg());

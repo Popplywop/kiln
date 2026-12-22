@@ -46,6 +46,9 @@ internal sealed partial record KilnModel
                 return this with { Editor = Editor.WithErrors(d.Errors) };
         }
 
+        // Changing a buffer's connection borrows the connect screen's form; the rest of the window carries on
+        // meanwhile (a background run's rows, a late save), so only the keys are the form's.
+        if (Screen == Screen.Connect && Connect.ReturnTo is not null && msg is not (KeyMsg or PasteMsg or MouseMsg)) return UpdateMain(msg);
         return Screen == Screen.Connect ? UpdateConnect(msg) : UpdateMain(msg);
     }
 
@@ -116,7 +119,7 @@ internal sealed partial record KilnModel
             case BufferSwitchFailedMsg failed:
                 return OnBufferSwitchFailed(failed);
             case ConnectBufferMsg to:
-                return ChangeConnection(to.Target);
+                return ConnectBuffer(to.Target);
             case QueryEventMsg e when Run?.Id == e.RunId:
                 return OnQueryEvent(e.Event);
             case RunFailedMsg f when Run?.Id == f.RunId:

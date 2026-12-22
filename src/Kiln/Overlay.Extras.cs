@@ -44,3 +44,11 @@ internal sealed record PickerOverlay(string Title, CommandPaletteState State) : 
 /// <param name="Writing">The write is in flight.</param>
 /// <param name="Error">Why the last attempt failed.</param>
 internal sealed record ExportPathOverlay(Data.Export.ExportFormat Format, TextInputState Path, bool ConfirmOverwrite = false, bool Writing = false, string? Error = null) : Overlay;
+
+/// <summary>
+/// The password of a SQL login the active buffer is about to connect with. Typed here, held for the one attempt,
+/// never stored; <paramref name="Target"/> has none.
+/// </summary>
+/// <param name="Target">Where to connect, without a password.</param>
+/// <param name="Password">The password typed so far.</param>
+internal sealed record ConnectPasswordOverlay(Connection.ConnectionTarget Target, TextInputState Password) : Overlay;
