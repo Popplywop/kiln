@@ -38,8 +38,8 @@ internal static class HistoryFilter
     public static string Row(HistoryEntry e) =>
         $"{Stamp(e)} {Marker(e.Status)} {Shorten(e.Database, 18),-18} {Duration(e.DurationMs),7}  {e.FirstLine}";
 
-    /// <summary>When it started, in the offset it was written with (the local time of the machine that ran it).</summary>
-    public static string Stamp(HistoryEntry e) => e.Time.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+    /// <summary>When it started, in this machine's local time (entries are written in UTC).</summary>
+    public static string Stamp(HistoryEntry e) => TimeZoneInfo.ConvertTime(e.Time, TimeZoneInfo.Local).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 
     private static string Shorten(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
 }
