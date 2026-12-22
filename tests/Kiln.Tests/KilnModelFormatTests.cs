@@ -289,4 +289,25 @@ public class KilnModelFormatTests
         Assert.Equal("SELECT a,\n       b\nFROM t\nGO\nSELECT 2", done.Editor.FullText);
         Assert.Equal("\r\n", done.Editor.Newline);
     }
+
+    [Theory]
+    [InlineData("a\nb", "a\nx\nb")]
+    [InlineData("a\nb", "x\na\nb")]
+    [InlineData("a\nb", "a\nb\nx")]
+    [InlineData("a\nx\nb", "a\nb")]
+    [InlineData("a", "a\nb")]
+    [InlineData("a\nb\nc", "c")]
+    [InlineData("a", "b")]
+    [InlineData("a\nb", "a\nb")]
+    public void Any_two_texts_are_joined_by_one_undoable_replacement(string before, string after)
+    {
+        var t = new TextAreaState(before.Split('\n'));
+        var next = KilnModel.Replaced(t, after);
+        Assert.Equal(after, next.Text());
+        if (before != after)
+        {
+            Assert.Equal(1, next.UndoDepth);
+            Assert.Equal(before, next.Undo().Text());
+        }
+    }
 }

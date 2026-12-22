@@ -372,4 +372,56 @@ public class SqlFormatterTests
             Assert.True(SqlTokenEquivalence.SameScript(script, r.Text), $"script {index} with {options}\n{r.Text}");
         }
     }
+
+    // Sprinkles comments over a script: a block comment after some tokens, a line comment at the end of some lines
+    // (never inside a token). Seeded, so a failure is the same every run.
+    private static string WithComments(string script, int seed)
+    {
+        var random = new Random(seed);
+        var tokens = Microsoft.SqlServer.TransactSql.ScriptDom.TSqlParser.CreateParser(Microsoft.SqlServer.TransactSql.ScriptDom.SqlVersion.Sql170, true)
+            .GetTokenStream(new StringReader(script), out _);
+        var inserts = new SortedDictionary<int, List<string>>();
+        var n = 0;
+        foreach (var t in tokens)
+        {
+            if (t.Text is null || SqlTokenEquivalence.IsTrivia(t.TokenType) && t.TokenType != Microsoft.SqlServer.TransactSql.ScriptDom.TSqlTokenType.WhiteSpace) continue;
+            var end = t.Offset + t.Text.Length;
+            if (t.TokenType == Microsoft.SqlServer.TransactSql.ScriptDom.TSqlTokenType.WhiteSpace)
+            {
+                // A line comment goes in front of a line break that sits between tokens.
+                var at = t.Text.IndexOf('\n');
+                if (at >= 0 && random.Next(4) == 0)
+                    inserts.TryAdd(t.Offset + at - (at > 0 && t.Text[at - 1] == '\r' ? 1 : 0), []);
+                if (at >= 0 && inserts.TryGetValue(t.Offset + at - (at > 0 && t.Text[at - 1] == '\r' ? 1 : 0), out var list)) list.Add(" -- c" + n++);
+            }
+            else if (random.Next(7) == 0)
+            {
+                if (!inserts.TryAdd(end, [" /* c" + n++ + " */"])) inserts[end].Add(" /* c" + n++ + " */");
+            }
+        }
+        var sb = new System.Text.StringBuilder(script);
+        foreach (var (offset, texts) in inserts.Reverse())
+            sb.Insert(offset, string.Concat(texts.Take(texts.Any(x => x.Contains("--")) ? 1 : texts.Count)));
+        return sb.ToString();
+    }
+
+    [Theory]
+    [MemberData(nameof(FormatterCorpus.Scripts), MemberType = typeof(FormatterCorpus))]
+    public void ScriptsWithCommentsScatteredOverThemNeverLoseOne(int index, string script)
+    {
+        for (var seed = 0; seed < 12; seed++)
+        {
+            var messy = WithComments(script, seed);
+            if (ScriptAnalyzer.GetErrors(messy).Count > 0) continue; // a comment in a place that is not one (inside a GO line)
+            var r = SqlFormatter.Format(messy);
+            Assert.Empty(r.Errors);
+            Assert.True(SqlTokenEquivalence.SameScript(messy, r.Text), $"script {index}, seed {seed}: code or comments differ\n--- in\n{messy}\n--- out\n{r.Text}");
+            Assert.Empty(ScriptAnalyzer.GetErrors(r.Text));
+            if (r.Skipped.Count == 0)
+            {
+                var again = SqlFormatter.Format(r.Text);
+                Assert.True(r.Text == again.Text, $"script {index}, seed {seed}: not stable\n--- in\n{messy}\n--- once\n{r.Text}\n--- twice\n{again.Text}");
+            }
+        }
+    }
 }

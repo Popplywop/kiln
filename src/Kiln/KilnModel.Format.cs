@@ -76,7 +76,7 @@ internal sealed partial record KilnModel
 
     // The smallest run of lines that differs, replaced in one edit: the lines above and below the change keep
     // their identity (so the highlight, error gutter and undo diff stay small) and the cursor row is not lost.
-    private static TextAreaState Replaced(TextAreaState t, string text)
+    internal static TextAreaState Replaced(TextAreaState t, string text)
     {
         var after = text.ReplaceLineEndings("\n").Split('\n');
         var before = t.Lines;
