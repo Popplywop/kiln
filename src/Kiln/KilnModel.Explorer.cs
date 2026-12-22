@@ -164,7 +164,12 @@ internal sealed partial record KilnModel
 
     private Step OnScriptReady(ScriptReadyMsg ready)
     {
-        var (model, cmd) = PutInEditor(ExplorerText.CreateScript(ready.Node, ready.Definition, Info?.Database), run: false);
+        var script = ExplorerText.CreateScript(ready.Node, ready.Definition, Info?.Database);
+        // CREATE VIEW, PROCEDURE and FUNCTION must be the first statement of their batch, so after other text they
+        // need a GO of their own (a USE header already ends the batch with its own).
+        if (ready.Node.Kind != ExplorerKind.Table && !string.IsNullOrWhiteSpace(Editor.FullText) && !script.StartsWith("USE ", StringComparison.Ordinal))
+            script = "GO\n" + script;
+        var (model, cmd) = PutInEditor(script, run: false);
         return (((KilnModel)model).Say($"Scripted {ready.Node.Label}"), cmd);
     }
 

@@ -503,6 +503,20 @@ public class KilnModelExplorerTests
     }
 
     [Fact]
+    public void AViewScriptAfterOtherTextStartsItsOwnBatchButATableOrAnEmptyBufferDoesNot()
+    {
+        var after = WithTable(text: "select 1;", kind: "view");
+        var view = after.Explorer.Selected!;
+        Assert.Equal("select 1;\n\nGO\nCREATE VIEW v AS SELECT 1", Send(after, new ScriptReadyMsg(view, "CREATE VIEW v AS SELECT 1")).Editor.FullText.TrimEnd('\n'));
+
+        var empty = WithTable(kind: "view");
+        Assert.Equal("CREATE VIEW v AS SELECT 1", Send(empty, new ScriptReadyMsg(empty.Explorer.Selected!, "CREATE VIEW v AS SELECT 1")).Editor.FullText.TrimEnd('\n'));
+
+        var table = WithTable(text: "select 1;");
+        Assert.DoesNotContain("GO", Send(table, new ScriptReadyMsg(table.Explorer.Selected!, "CREATE TABLE t (a int);")).Editor.FullText);
+    }
+
+    [Fact]
     public void AScriptFailureIsANotice()
     {
         var m = Send(WithTable(), new ScriptFailedMsg("denied"));

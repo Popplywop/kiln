@@ -102,4 +102,36 @@ public class ExplorerFilterTests
 
         Assert.Equal(views.Id, Assert.Single(step.Loads).Id);
     }
+
+    [Fact]
+    public void AFolderNameMatchesEvenWhenTheCursorWasDeepInAnotherBranch()
+    {
+        var state = Loaded();
+        var table = ExplorerStateTests.Node(state, ExplorerKind.Table, "Sales.Customer");
+        state = state with { Nav = state.Nav.Select(table.Id, state.Shown).WithViewport(10, state.Shown) };
+
+        state = Typed(state, "Views");
+
+        Assert.Equal(["srv", "Databases", "AdventureWorks", "Views"], Rows(state).Take(4));
+        Assert.Equal("Views", state.Selected?.Label);
+    }
+
+    [Fact]
+    public void AScrolledTreeIsBroughtBackWhenTheFilterShrinksIt()
+    {
+        var state = ExplorerStateTests.WithDatabases(out _);
+        state = ExplorerStateTests.Opened(state, ExplorerStateTests.Node(state, ExplorerKind.Database, "AdventureWorks"), out _);
+        var tables = ExplorerStateTests.Node(state, ExplorerKind.Tables);
+        state = ExplorerStateTests.Opened(state, tables, out _);
+        state = state.Loaded(tables.Id, tables.FromObjects([.. Enumerable.Range(0, 80).Select(i => new CatalogObject(i + 1, "dbo", "T" + i, ObjectKind.Table))])).State;
+        state = state.WithViewport(10);
+        var last = state.Infos.Values.Single(i => i.Kind == ExplorerKind.Table && i.Name == "T79");
+        state = state with { Nav = state.Nav.Select(last.Id, state.Shown) };
+        Assert.True(state.Nav.ScrollOffset > 50);
+
+        state = Typed(state, "Views");
+
+        Assert.Equal(0, state.Nav.ScrollOffset);
+        Assert.Equal(["srv", "Databases", "AdventureWorks", "Views"], Rows(state).Take(4));
+    }
 }

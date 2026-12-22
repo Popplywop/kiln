@@ -105,7 +105,7 @@ The same actions are in the palette ("explorer: ...") whenever the explorer is o
 - **Names** are always bracket-quoted (`]` doubled), so `a]b` or a reserved word is safe. An object in a database other than
   the editor's gets a three-part name (`SELECT`, insert) or a `USE [db]` and `GO` first (`CREATE` script). Catalog queries
   take names as parameters and switch database with `ChangeDatabase`; no name is ever pasted into SQL.
-- **CREATE scripts** for views, procedures and functions are the stored text (`OBJECT_DEFINITION`); encrypted ones and ones
+- **CREATE scripts** (after other text, a view, procedure or function gets a `GO` line first so it starts its own batch) for views, procedures and functions are the stored text (`OBJECT_DEFINITION`); encrypted ones and ones
   you cannot see say so. A table's script is generated from the catalog: columns with types, nullability, identity,
   defaults and computed columns, the primary key and unique constraints. Indexes, foreign keys, check constraints,
   collations, partitioning and filegroups are not included.
