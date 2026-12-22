@@ -42,6 +42,12 @@ Same rules as ConsoleForge, applied to an app:
   (a run's messages are found by their `RunId`, unique across buffers) and is handled in that buffer by
   `Retargeted`/`InBuffer`. A new message type for such work needs a `BufferId`. One session per buffer, opened
   lazily by `SessionOpener` on the buffer's first run.
+- **Completion.** `Kiln.Data/Completion` is pure: script + cursor + `SchemaSnapshot` in, replace span + ranked
+  items out; only a window around the cursor is lexed (see `SqlScanner`), so a keystroke stays cheap on a long
+  script. The snapshots live on the model (`Schemas`, keyed by server and database), not per buffer: a
+  `SchemaLoadedMsg` carries a `BufferId` only to say who gets the notice and is deliberately *not* routed through
+  `Retargeted`, so a reply for a buffer closed meanwhile still fills the cache instead of leaving it Loading.
+  The open list (`Completion`) is only shown while `ActiveCompletion` says it still matches the editor.
 - **T-SQL is parsed with ScriptDom**, not regexes: `GO` batches, the statement under the
   cursor, and later formatting and validation.
 
