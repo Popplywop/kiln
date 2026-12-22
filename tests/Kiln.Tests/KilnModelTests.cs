@@ -368,6 +368,25 @@ public class KilnModelTests
     }
 
     [Fact]
+    public void A_frame_gives_the_grid_in_the_tabs_body_its_visible_rows_and_PageDown_pages_by_them()
+    {
+        var m = Frame.Settle(WithRows(InMain(), 1, 200));
+        // Results pane less the tab bar, the set strip and the table's header row.
+        var visible = m.Layout.ResultsRows - PaneLayout.TabBarRows - 1 - 1;
+        var grid = m.Results.CurrentSet!.Grid;
+        Assert.True(visible > 1);
+        Assert.Equal(visible, grid.ViewportHeight);
+
+        var paged = Send(m, Key(ConsoleKey.PageDown)).Results.CurrentSet!.Grid;
+        Assert.Equal(visible, paged.SelectedIndex - grid.SelectedIndex);
+        Assert.InRange(paged.SelectedIndex - paged.ScrollOffset, 0, visible - 1);
+
+        // Splitting differently is a new region, and the grid follows it.
+        var taller = Frame.Settle(Send(m, new ResizeSplitMsg(-4)));
+        Assert.Equal(visible + 4, taller.Results.CurrentSet!.Grid.ViewportHeight);
+    }
+
+    [Fact]
     public void Window_size_alone_does_not_set_the_grid_viewport()
     {
         var m = WithRows(InMain(), 1, 50);

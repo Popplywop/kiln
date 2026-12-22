@@ -93,19 +93,15 @@ internal static class KilnView
         var results = r.Sets.Count > 0 ? $"Results ({r.Sets.Count})" : "Results";
         var messages = r.ErrorCount > 0 ? $"Messages ({r.ErrorCount} error{(r.ErrorCount == 1 ? "" : "s")})" : "Messages";
         var focused = m.Focus == Pane.Results && m.Overlay is null;
-        // The body is the tab bar's sibling, not its Tabs.Body: Tabs does not implement
-        // ISingleBodyWidget, so layout would never allocate the grid's Table a region and its
-        // RegionChangedMsg (the grid's viewport) would never be sent.
-        return new Container(Axis.Vertical,
-        [
-            new Tabs
-            {
-                Labels = [results, messages],
-                ActiveIndex = r.Tab == ResultsTab.Results ? 0 : 1,
-                Height = SizeConstraint.Fixed(PaneLayout.TabBarRows),
-            },
-            r.Tab == ResultsTab.Results ? GridBody(r, focused) : MessagesBody(r),
-        ]) { Height = SizeConstraint.Fixed(rows) };
+        // Tabs lays out its body below the bar (ISingleBodyWidget), so the grid's Table is given a region
+        // and reports it as a RegionChangedMsg, the grid's viewport.
+        return new Tabs
+        {
+            Labels = [results, messages],
+            ActiveIndex = r.Tab == ResultsTab.Results ? 0 : 1,
+            Body = r.Tab == ResultsTab.Results ? GridBody(r, focused) : MessagesBody(r),
+            Height = SizeConstraint.Fixed(rows),
+        };
     }
 
     private static IWidget GridBody(ResultsState r, bool focused)

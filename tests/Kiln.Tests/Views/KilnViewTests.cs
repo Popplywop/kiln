@@ -53,8 +53,8 @@ public class KilnViewTests
     [Fact]
     public void Layout_gives_the_grid_a_region_whose_height_is_the_pane_less_its_tab_bar()
     {
-        // The grid's viewport is whatever the framework reports for this key. Tabs.Body is not
-        // traversed by layout, so a grid built inside it would silently never be reported.
+        // The grid's viewport is whatever the framework reports for this key; it is the Body of the
+        // Tabs, which lays its body out, so layout finds the grid there.
         var m = Model();
         m = m with { Run = new RunState { Id = 1, Handle = new RunHandle(), Script = "x", Started = default, Now = default } };
         m = (KilnModel)m.Update(new QueryEventMsg(1, new ResultSetStarted(0, 0, Columns))).Model;
