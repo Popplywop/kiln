@@ -74,6 +74,18 @@ internal static class KilnKeys
     /// <summary>Start an empty buffer.</summary>
     public static readonly KeyBinding NewFile = new("ctrl+n", "new file", KeyPattern.WithCtrl(ConsoleKey.N));
 
+    /// <summary>
+    /// Format the selection, or the whole script when nothing is selected. Shift+Alt+F is VS Code's key and
+    /// arrives as Esc F from a legacy terminal (Alt) with a capital (Shift); F4 is the same command for
+    /// a terminal or multiplexer that swallows Alt chords.
+    /// </summary>
+    public static readonly KeyBinding Format = new("shift+alt+f/F4", "format document",
+        new KeyPattern(ConsoleKey.F, Shift: true, Alt: true, Ctrl: false),
+        new KeyPattern(ConsoleKey.F4, Shift: false, Alt: false, Ctrl: false));
+
+    /// <summary>Format the whole script even with a selection; reachable from the palette only.</summary>
+    public static readonly KeyBinding FormatDocument = new("", "format document");
+
     /// <summary>Open the find bar.</summary>
     public static readonly KeyBinding Find = new("ctrl+f", "find", KeyPattern.WithCtrl(ConsoleKey.F));
 
@@ -179,6 +191,10 @@ internal static class KilnKeys
             // Ctrl+E is Vim's scroll-by-line in Normal and Visual mode; F5 and :run still run.
             .On(c.VimPaging ? Run with { Patterns = [KeyPattern.Of(ConsoleKey.F5)] } : Run, () => new RunScriptMsg())
             .On(RunStatement, () => new RunStatementMsg())
+            // Registered ahead of Find: that one is Ctrl+F with Alt a wildcard, which F4 and Shift+Alt+F are not, but
+            // keeping the formatter first means no later pattern can shadow it.
+            .On(Format with { Enabled = c.Focus == Pane.Editor && !c.Finding, HelpDescription = c.HasSelection ? "format selection" : "format document" }, () => new FormatMsg())
+            .On(FormatDocument with { Enabled = c.Focus == Pane.Editor && c.HasSelection && !c.Finding }, () => new FormatDocumentMsg())
             .On(Save, () => new SaveMsg())
             .On(SaveConnection, () => new SaveConnectionMsg())
             .On(OpenFile, () => new OpenFileMsg())

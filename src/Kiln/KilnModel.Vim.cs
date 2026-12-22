@@ -46,6 +46,9 @@ internal sealed partial record KilnModel
         {
             case "run":
                 return RunScript();
+            // Vim has no formatter of ours; `:Format` is how a user command would be spelled there.
+            case "fmt" or "format" or "Format":
+                return Format(selection: false);
             case "e" or "edit":
                 return EditFile(ex);
             case "set":

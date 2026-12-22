@@ -37,6 +37,20 @@ internal sealed record HighlightedMsg(int Version, IReadOnlyList<StyledText> Lin
 /// <summary>Parse errors of the buffer at <paramref name="Version"/>.</summary>
 internal sealed record DiagnosticsMsg(int Version, IReadOnlyList<ScriptError> Errors) : IMsg;
 
+/// <summary>Format the selection when there is one, the whole buffer otherwise.</summary>
+internal sealed record FormatMsg : IMsg;
+
+/// <summary>Format the whole buffer, selection or not.</summary>
+internal sealed record FormatDocumentMsg : IMsg;
+
+/// <summary>
+/// The formatter's answer for the buffer as it was at <paramref name="Version"/>, over the text from
+/// <paramref name="Start"/> to <paramref name="End"/> (the whole buffer, or the statements a selection
+/// touched). <paramref name="Problem"/> is set instead of <paramref name="Result"/> when there was
+/// nothing to format.
+/// </summary>
+internal sealed record FormattedMsg(int Version, int Start, int End, int StartLine, int StartColumn, FormatResult? Result, string? Problem = null) : IMsg;
+
 // ── Running ──────────────────────────────────────────────────────────────────
 
 /// <summary>Run the selection, or the whole script when nothing is selected.</summary>

@@ -12,6 +12,7 @@ A terminal IDE for SQL Server and T-SQL, built on
 - Connect from the command line, a saved connection or `KILN_CONNECTION`; a SQL login's password is asked for
 - Optional Vim editing in the editor (`--vim`, or "toggle Vim mode" in the palette), see [Vim mode](#vim-mode)
 - Find and replace in the editor, with whole-word and case options
+- Format the document or the selection through Microsoft's T-SQL parser, comments kept, in one undo step: see [Formatting](#formatting)
 - A T-SQL editor with syntax highlighting and parse errors marked in the gutter, open (with path completion), new and save files
 - Run the whole script or selection (F5), or the statement under the cursor (F8), with results streaming in
   while you keep working, and cancel with Esc
@@ -42,6 +43,7 @@ is used when no option names a server.
 | Ctrl+S | Save (asks for a path if the buffer has none) |
 | Ctrl+O | Open a file: type a path, Tab completes, Up/Down pick an entry, Enter opens (asks first if the buffer has unsaved changes; relative paths start at the current file's directory, else where Kiln was started; files over 10 MB and binary files are refused) |
 | Ctrl+N | New empty buffer (asks first if there are unsaved changes) |
+| Shift+Alt+F, F4 | Format the selection (whole statements), or the script when nothing is selected; see [Formatting](#formatting). F4 is for terminals and multiplexers that swallow Alt chords. "format document" in the palette formats everything even with a selection |
 | Ctrl+F | Find in the editor (in Vim's Normal and Visual mode it pages instead; use F3 or the palette): a bar under it, matches highlighted as you type (over the syntax colours), `3 of 17`. A selection on one line seeds the query |
 | Enter, Shift+Enter, F3, Shift+F3 | Next / previous match, wrapping round (`↻` shows when it did); F3 with the bar closed reopens the last search |
 | Alt+C, Alt+W | Match case / whole word, in the find bar |
@@ -58,6 +60,50 @@ is used when no option names a server.
 | Ctrl+C | In the grid: copy the row, tab separated |
 | Ctrl+P, F1 | Command palette: every command with its key |
 | Ctrl+Q | Quit (asks if there are unsaved changes) |
+
+## Formatting
+
+Shift+Alt+F (or F4), or "format document" / "format selection" in the palette, or `:fmt` with Vim keys on, lays the
+T-SQL out with ScriptDom's own generator (`Sql180ScriptGenerator`): keywords cased, one select column per line,
+`FROM`, `WHERE` and `ORDER BY` on their own lines, joins with their `ON` under them. With a selection it formats the
+whole statements the selection touches; without one, the script. The result replaces the text in one undo step, the
+cursor stays on the same word, and the buffer is marked modified. The work runs off the key loop (about half a second
+for 3000 lines); if you type meanwhile, the answer is dropped rather than applied to text that has changed.
+
+- **`GO` batches** are formatted one at a time. `GO` lines (with counts and comments), blank lines around them and
+  comment-only batches stay exactly as they were.
+- **Syntax errors**: a script that does not parse is not touched, and the status bar names the first error's line and
+  column. Fix it, or select the statements that do parse.
+- **Comments** are kept. A comment between statements stays between them: on the statement's last line if it started
+  there (`select 1; -- why`), otherwise on its own line above the next statement. Inside a statement the generator drops
+  comments, so Kiln matches the statement's tokens against its output and attaches each comment to the token it stood
+  next to: a `-- comment` after a token goes at the end of that token's new line, a `/* block */` right after it, and a
+  comment on its own line goes on its own line above the line of the next token, indented like it. Two line comments
+  that would end on one line do not merge: the second goes on its own line below. When tokens cannot be matched or no
+  safe place exists (inside a multi-line string), that statement is left as it was and the status bar says which line.
+  Every batch is checked afterwards (it must parse, hold the same code and the same comments), and one that is not is
+  left as it was, with a note. Nothing is dropped without a note.
+- **Semicolons**: the ones you wrote stay, none are added (a `;` before `WITH` is moved onto the statement above, so the
+  script still runs). A blank line between statements stays one blank line; longer runs shrink to one; statements that
+  shared a line are split. Top-level statements start at column 0.
+- Things the generator does by itself: `AS` before aliases, `INNER` and `OUTER` on joins, `INTO` after `INSERT`,
+  `EXECUTE` for `EXEC`, `TRANSACTION` after `BEGIN`/`COMMIT`, `DELETE` without `FROM`, column constraints in its own order. These never change what a script does.
+
+`settings.json` (next to `connections.json`) can hold a `format` object; every field is optional:
+
+```json
+{ "format": { "keywordCase": "upper", "indent": 4, "alignClauseBodies": false, "predicatePerLine": true } }
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `keywordCase` | `"upper"` | `"upper"`, `"lower"` or `"pascal"`. Identifiers, function names and literals are never recased |
+| `indent` | `4` | Spaces per indent level, 1 to 8 |
+| `alignClauseBodies` | `false` | Line the bodies of clauses up in one column (`FROM   t`, `WHERE  x = 1`) |
+| `predicatePerLine` | `true` | Each `AND`/`OR` predicate of a `WHERE` or `HAVING` on its own line |
+
+Anything else about the layout is the generator's, deliberately: a long list of knobs means formatting that depends on
+who configured it.
 
 ## Vim mode
 
@@ -88,6 +134,7 @@ Ex commands:
 | `:wq`, `:x` | Save and quit |
 | `:e <path>` | Open a file as Ctrl+O does: asks first if there are unsaved changes; `:e! <path>` discards them. `:e!` alone reloads the current file |
 | `:run` | Run the script, like F5 |
+| `:fmt`, `:format`, `:Format` | Format the script, like "format document" (no range: select and press Shift+Alt+F to format part) |
 | `:set vim`, `:set novim` | Vim keys on or off, remembered |
 | `:set clipboard=unnamedplus`, `:set clipboard=` (or `:set noclipboard`) | Yanks and deletes mirrored to the system clipboard or not, remembered (`vimClipboard` in `settings.json`, on when missing) |
 | `:<n>`, `:$` | Go to a line |
@@ -116,7 +163,7 @@ overlap Vim's:
 - Several buffers
 - Execution plans drawn as a tree, with the expensive operators marked
 - An object explorer that scripts tables, views and procedures
-- Completion from the schema, and formatting through Microsoft's own T-SQL parser
+- Completion from the schema
 
 ## Building
 

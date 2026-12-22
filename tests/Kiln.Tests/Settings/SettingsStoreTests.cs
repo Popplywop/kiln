@@ -96,4 +96,49 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(Path.GetDirectoryName(Kiln.Data.Connections.ProfileStore.DefaultPath), Path.GetDirectoryName(SettingsStore.DefaultPath));
         Assert.Equal("settings.json", Path.GetFileName(SettingsStore.DefaultPath));
     }
+
+    [Fact]
+    public void Format_choices_default_when_left_out()
+    {
+        var store = Store();
+        Directory.CreateDirectory(Path.GetDirectoryName(store.Path)!);
+        File.WriteAllText(store.Path, "{\"vim\": true}");
+        var options = store.Load(out var problem).Format.ToOptions();
+        Assert.Null(problem);
+        Assert.Equal(new Kiln.Data.Scripting.FormatOptions(), options);
+        Assert.Equal(Kiln.Data.Scripting.KeywordCase.Upper, options.KeywordCase);
+        Assert.Equal(4, options.IndentSize);
+        Assert.False(options.AlignClauseBodies);
+        Assert.True(options.PredicatePerLine);
+    }
+
+    [Fact]
+    public void Format_choices_round_trip_as_words()
+    {
+        var store = Store();
+        store.Save(new KilnSettings { Format = new FormatSettings { KeywordCase = Kiln.Data.Scripting.KeywordCase.Lower, Indent = 2, AlignClauseBodies = true, PredicatePerLine = false } });
+        var text = File.ReadAllText(store.Path);
+        Assert.Contains("\"keywordCase\": \"lower\"", text);
+        Assert.Contains("\"indent\": 2", text);
+
+        var back = store.Load(out var problem).Format;
+        Assert.Null(problem);
+        Assert.Equal(Kiln.Data.Scripting.KeywordCase.Lower, back.KeywordCase);
+        Assert.Equal(2, back.Indent);
+        Assert.True(back.AlignClauseBodies);
+        Assert.False(back.PredicatePerLine);
+    }
+
+    [Fact]
+    public void An_unknown_keyword_case_does_not_cost_the_rest_of_the_file()
+    {
+        var store = Store();
+        Directory.CreateDirectory(Path.GetDirectoryName(store.Path)!);
+        File.WriteAllText(store.Path, "{\"vim\": true, \"format\": {\"keywordCase\": \"shout\", \"indent\": 99}}");
+        var settings = store.Load(out var problem);
+        Assert.Null(problem);
+        Assert.True(settings.Vim);
+        Assert.Equal(Kiln.Data.Scripting.KeywordCase.Upper, settings.Format.KeywordCase);
+        Assert.Equal(8, settings.Format.ToOptions().EffectiveIndentSize);
+    }
 }

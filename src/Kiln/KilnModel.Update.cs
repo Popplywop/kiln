@@ -77,6 +77,13 @@ internal sealed partial record KilnModel
                     Info = Info is null ? null : Info with { Database = done.Database },
                 };
 
+            case FormatMsg:
+                return Format(selection: true);
+            case FormatDocumentMsg:
+                return Format(selection: false);
+            case FormattedMsg done:
+                return OnFormatted(done);
+
             case SaveMsg:
                 return Save();
             case SavedMsg saved:
