@@ -23,9 +23,16 @@ internal sealed partial record KilnModel
         switch (msg)
         {
             case WindowResizeMsg r:
-                return (this with { Width = r.Width, Height = r.Height }).Relayout();
+                {
+                    var (resized, started) = (this with { Width = r.Width, Height = r.Height }).Relayout().StartedExplorer();
+                    return (resized, started);
+                }
             case ConnectedMsg or ConnectFailedMsg:
-                return OnConnectResult(msg);
+                {
+                    var (model, cmd) = OnConnectResult(msg);
+                    var (connected, started) = ((KilnModel)model).StartedExplorer();
+                    return (connected, Cmd.Batch(cmd, started));
+                }
 
             // Colouring starts at launch, while the connect screen is still up, so the file is
             // already highlighted when the editor appears.
@@ -47,11 +54,14 @@ internal sealed partial record KilnModel
         if (Find is { } find && Focus == Pane.Editor && msg is KeyMsg or PasteMsg && FindInput(find, msg) is { } handled)
             return handled;
 
+        if (Focus == Pane.Explorer && Explorer.Filtering && msg is KeyMsg or PasteMsg && ExplorerFilterInput(msg) is { } filtered)
+            return filtered;
+
         switch (msg)
         {
             case KeyMsg key:
                 if (KilnKeys.For(KeyContext).Handle(key) is { } action) return Route(action);
-                return Focus == Pane.Editor ? EditorKey(key) : ResultsKey(key);
+                return Focus switch { Pane.Editor => EditorKey(key), Pane.Results => ResultsKey(key), _ => ExplorerKey(key) };
             case PasteMsg paste when Focus == Pane.Editor:
                 return Editor.Vim is null ? Edited(Editor.Insert(paste.Text, out var pasted), pasted) : VimPaste(paste.Text);
 
@@ -75,6 +85,7 @@ internal sealed partial record KilnModel
                     Run = null,
                     Editor = Editor with { RunLines = null },
                     Info = Info is null ? null : Info with { Database = done.Database },
+                    Explorer = Explorer.WithCurrent(done.Database),
                 };
 
             case FormatMsg:
@@ -104,9 +115,44 @@ internal sealed partial record KilnModel
             case FocusRequestedMsg { Key: Views.ResultGrid.Key } when Overlay is null:
                 return (this with { Focus = Pane.Results }).Relayout();
             case SwitchFocusMsg:
-                // Focusing a pane that is hidden by the other's maximizing would show nothing, so it restores the split.
-                return (this with { Focus = Focus == Pane.Editor ? Pane.Results : Pane.Editor, Maximized = null }).Relayout();
-            case ToggleMaximizeMsg:
+                return CycleFocus();
+            case FocusPaneMsg to:
+                return (this with { Focus = to.Pane, Maximized = null }).Relayout();
+
+            case ToggleExplorerMsg:
+                return ToggleExplorer();
+            case ResizeExplorerMsg r:
+                return ResizeExplorer(r.Columns);
+            case ExplorerSelectMsg s:
+                return ExplorerSelect(s.Run);
+            case ExplorerScriptMsg:
+                return ExplorerScript();
+            case ExplorerInsertNameMsg:
+                return ExplorerInsertName();
+            case ExplorerUseMsg:
+                return ExplorerUse();
+            case ExplorerRefreshMsg:
+                return ExplorerRefresh();
+            case ExplorerFilterMsg:
+                return this with { Explorer = Explorer.BeginFilter(), Focus = Pane.Explorer };
+            case ExplorerLoadedMsg loaded:
+                return Stepped(Explorer.Loaded(loaded.NodeId, loaded.Children));
+            case ExplorerLoadFailedMsg failed:
+                return (this with { Explorer = Explorer.Failed(failed.NodeId) }).Say("Explorer: " + failed.Error, error: true);
+            case ScriptReadyMsg ready:
+                return OnScriptReady(ready);
+            case ScriptFailedMsg failed:
+                return Say("Could not read the definition: " + failed.Error, error: true);
+            case DatabaseChangedMsg changed:
+                return OnDatabaseChanged(changed.Database);
+            case UseFailedMsg failed:
+                return Say("Could not change database: " + failed.Error, error: true);
+            // The tree's room, from layout: its region less the border is the rows a page key moves.
+            case RegionChangedMsg { FocusKey: Views.KilnView.ExplorerKey } region:
+                return this with { Explorer = Explorer.WithViewport(region.Region.Height) };
+            case FocusRequestedMsg { Key: Views.KilnView.ExplorerKey } when Overlay is null && ExplorerShown:
+                return (this with { Focus = Pane.Explorer }).Relayout();
+            case ToggleMaximizeMsg when Focus != Pane.Explorer:
                 return (this with { Maximized = Maximized is null ? Focus : null }).Relayout();
             case ResizeSplitMsg r:
                 // Resizing a maximized pane shows the split first: there is no divider to move otherwise.

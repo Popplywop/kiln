@@ -21,8 +21,30 @@ internal sealed record KilnSettings
     /// </summary>
     public bool VimClipboard { get; init; } = true;
 
+    /// <summary>The object explorer's visibility and width.</summary>
+    public ExplorerSettings Explorer { get; init; } = new();
+
     /// <summary>How "format document" and "format selection" lay out T-SQL.</summary>
     public FormatSettings Format { get; init; } = new();
+}
+
+/// <summary>The <c>explorer</c> object of <c>settings.json</c>: whether the object explorer shows, and how wide.</summary>
+internal sealed record ExplorerSettings
+{
+    /// <summary>The narrowest the explorer goes, in columns, border included.</summary>
+    public const int MinWidth = 18;
+
+    /// <summary>Its width when the file does not say.</summary>
+    public const int DefaultWidth = 34;
+
+    /// <summary>
+    /// <c>true</c> or <c>false</c> once the user has chosen with Ctrl+B or F2; null (the file says nothing) means
+    /// automatic: shown in windows of <see cref="Kiln.KilnModel.AutoShowWidth"/> columns or more.
+    /// </summary>
+    public bool? Visible { get; init; }
+
+    /// <summary>Width in columns including the border; brought into range when the window is drawn.</summary>
+    public int Width { get; init; } = DefaultWidth;
 }
 
 /// <summary>

@@ -1,5 +1,7 @@
 using ConsoleForge.Core;
 
+using Kiln.Explorer;
+
 namespace Kiln.Keys;
 
 /// <summary>The two panes of the main screen.</summary>
@@ -10,6 +12,9 @@ internal enum Pane
 
     /// <summary>Result grids and messages.</summary>
     Results,
+
+    /// <summary>The object explorer, on the left.</summary>
+    Explorer,
 }
 
 /// <summary>What decides which bindings are active, derived from the model each time.</summary>
@@ -23,9 +28,13 @@ internal enum Pane
 /// <param name="Replacing">The find bar shows its replace row.</param>
 /// <param name="Vim">The Vim mode, or null while Vim keys are off.</param>
 /// <param name="VimBusy">Vim is in a mode other than Normal, or has half a command typed, so Esc is its to take.</param>
+/// <param name="ExplorerShown">The object explorer is on screen.</param>
+/// <param name="Node">What the explorer's cursor is on, or null when it is on nothing.</param>
+/// <param name="ExplorerFiltering">The explorer's filter line has the keyboard.</param>
 internal readonly record struct KeyContext(
     Pane Focus, bool Running, bool HasSelection, bool HasRows, bool CanUndo = false, bool CanRedo = false,
-    bool Finding = false, bool Replacing = false, VimMode? Vim = null, bool VimBusy = false)
+    bool Finding = false, bool Replacing = false, VimMode? Vim = null, bool VimBusy = false,
+    bool ExplorerShown = false, Explorer.ExplorerKind? Node = null, bool ExplorerFiltering = false)
 {
     /// <summary>The editor has the keyboard and Vim reads its keys.</summary>
     public bool VimEditing => Vim is not null && Focus == Pane.Editor && !Finding;
@@ -149,6 +158,45 @@ internal static class KilnKeys
     /// <summary>Swap Results and Messages.</summary>
     public static readonly KeyBinding ToggleTab = new("F7", "results / messages", KeyPattern.Of(ConsoleKey.F7));
 
+    /// <summary>
+    /// Show or hide the object explorer. Ctrl+B is Vim's page-up in Normal and Visual mode, where Vim keeps it
+    /// and F2 is the way; elsewhere both work.
+    /// </summary>
+    public static readonly KeyBinding ToggleExplorer = new("ctrl+b/F2", "toggle object explorer", KeyPattern.WithCtrl(ConsoleKey.B), KeyPattern.Of(ConsoleKey.F2));
+
+    /// <summary>Columns the explorer's edge moves per press.</summary>
+    public const int ExplorerResizeStep = 2;
+
+    /// <summary>Narrow the explorer, with it focused. Alt+Arrow is the same, for terminals that swallow Ctrl+Arrow.</summary>
+    public static readonly KeyBinding NarrowExplorer = new("ctrl+←", "explorer: narrower", KeyPattern.WithCtrl(ConsoleKey.LeftArrow), KeyPattern.WithAlt(ConsoleKey.LeftArrow));
+
+    /// <summary>Widen the explorer, with it focused.</summary>
+    public static readonly KeyBinding WidenExplorer = new("ctrl+→", "explorer: wider", KeyPattern.WithCtrl(ConsoleKey.RightArrow), KeyPattern.WithAlt(ConsoleKey.RightArrow));
+
+    // The explorer's one-letter keys: no chord, so each is only the letter while it is focused. They are
+    // also in the palette (under "explorer:") for when it is not.
+    private static readonly KeyBinding ExplorerSelect = new("s", "explorer: SELECT TOP 1000", KeyPattern.OfChar('s'));
+    private static readonly KeyBinding ExplorerSelectRun = new("S", "explorer: SELECT TOP 1000 and run", KeyPattern.OfChar('S'));
+    private static readonly KeyBinding ExplorerScript = new("c", "explorer: script CREATE", KeyPattern.OfChar('c'));
+    private static readonly KeyBinding ExplorerInsert = new("i", "explorer: insert name", KeyPattern.OfChar('i'));
+    private static readonly KeyBinding ExplorerUse = new("u", "explorer: USE database", KeyPattern.OfChar('u'));
+    private static readonly KeyBinding ExplorerRefresh = new("r", "explorer: refresh", KeyPattern.OfChar('r'));
+    private static readonly KeyBinding ExplorerFilter = new("/", "explorer: filter", KeyPattern.OfChar('/'));
+
+    private static bool CanName(ExplorerKind? node) => node is ExplorerKind.Database or ExplorerKind.Table or ExplorerKind.View or ExplorerKind.Procedure
+        or ExplorerKind.Function or ExplorerKind.Column or ExplorerKind.Index or ExplorerKind.Parameter;
+
+    // Everything below the databases belongs to one; the server and the folder of databases do not.
+    private static bool CanUse(ExplorerKind? node) => node is not null and not (ExplorerKind.Server or ExplorerKind.Databases);
+
+    // An explorer action: in the palette whenever the explorer is on screen and the node allows it, and
+    // on its letter only while the explorer has the keys.
+    private static KeyBinding InExplorer(KeyBinding b, KeyContext c, bool allowed)
+    {
+        var keys = c.Focus == Pane.Explorer && !c.ExplorerFiltering;
+        return b with { Enabled = c.ExplorerShown && allowed, Patterns = keys ? b.Patterns : [], HelpKey = keys ? b.HelpKey : "" };
+    }
+
     /// <summary>Open the palette.</summary>
     public static readonly KeyBinding Palette = new("ctrl+p", "commands", KeyPattern.WithCtrl(ConsoleKey.P), KeyPattern.Of(ConsoleKey.F1));
 
@@ -170,9 +218,9 @@ internal static class KilnKeys
     /// <summary>Redo. Ctrl+Shift+Z needs a terminal that reports Shift with Ctrl, such as one speaking the Kitty protocol.</summary>
     public static readonly KeyBinding Redo = new("ctrl+y", "redo", KeyPattern.WithCtrl(ConsoleKey.Y), new KeyPattern(ConsoleKey.Z, Shift: true, Ctrl: true));
 
-    private static KeyBinding Copy(Pane focus) => focus == Pane.Editor
-        ? new KeyBinding("ctrl+c", "copy selection", KeyPattern.WithCtrl(ConsoleKey.C))
-        : new KeyBinding("ctrl+c", "copy row", KeyPattern.WithCtrl(ConsoleKey.C));
+    private static KeyBinding Copy(Pane focus) => focus == Pane.Results
+        ? new KeyBinding("ctrl+c", "copy row", KeyPattern.WithCtrl(ConsoleKey.C))
+        : new KeyBinding("ctrl+c", "copy selection", KeyPattern.WithCtrl(ConsoleKey.C));
 
     private static KeyBinding PreviousSet(Pane focus) => focus == Pane.Results
         ? new KeyBinding("[", "previous result set", KeyPattern.OfChar('['), KeyPattern.WithAlt(ConsoleKey.LeftArrow))
@@ -200,14 +248,25 @@ internal static class KilnKeys
             .On(OpenFile, () => new OpenFileMsg())
             .On(NewFile, () => new NewFileMsg())
             .On(SwitchFocus, () => new SwitchFocusMsg())
-            .On(Maximize, () => new ToggleMaximizeMsg())
+            .On(c.VimPaging ? ToggleExplorer with { Patterns = [KeyPattern.Of(ConsoleKey.F2)], HelpKey = "F2" } : ToggleExplorer, () => new ToggleExplorerMsg())
+            .On(NarrowExplorer with { Enabled = c.Focus == Pane.Explorer }, () => new ResizeExplorerMsg(-ExplorerResizeStep))
+            .On(WidenExplorer with { Enabled = c.Focus == Pane.Explorer }, () => new ResizeExplorerMsg(ExplorerResizeStep))
+            .On(InExplorer(ExplorerSelect, c, c.Node is ExplorerKind.Table or ExplorerKind.View), () => new ExplorerSelectMsg(false))
+            .On(InExplorer(ExplorerSelectRun, c, c.Node is ExplorerKind.Table or ExplorerKind.View), () => new ExplorerSelectMsg(true))
+            .On(InExplorer(ExplorerScript, c, c.Node is ExplorerKind.Table or ExplorerKind.View or ExplorerKind.Procedure or ExplorerKind.Function), () => new ExplorerScriptMsg())
+            .On(InExplorer(ExplorerInsert, c, CanName(c.Node)), () => new ExplorerInsertNameMsg())
+            .On(InExplorer(ExplorerUse, c, CanUse(c.Node)), () => new ExplorerUseMsg())
+            .On(InExplorer(ExplorerRefresh, c, c.Node is not null), () => new ExplorerRefreshMsg())
+            .On(InExplorer(ExplorerFilter, c, true), () => new ExplorerFilterMsg())
+            .On(Maximize with { Enabled = c.Focus != Pane.Explorer }, () => new ToggleMaximizeMsg())
             .On(GrowEditor, () => new ResizeSplitMsg(ResizeStep))
             .On(ShrinkEditor, () => new ResizeSplitMsg(-ResizeStep))
             .On(ResetSplit, () => new ResetSplitMsg())
             .On(ToggleTab, () => new ToggleResultsTabMsg())
-            .On(PreviousSet(c.Focus), () => new MoveResultSetMsg(-1))
-            .On(NextSet(c.Focus), () => new MoveResultSetMsg(1))
-            .On(Copy(c.Focus) with { Enabled = c.Focus == Pane.Editor ? c.HasSelection && !c.Finding : c.HasRows }, () => new CopyMsg())
+            // Alt+Left and Right size the explorer while it has the keys.
+            .On(PreviousSet(c.Focus) with { Enabled = c.Focus != Pane.Explorer }, () => new MoveResultSetMsg(-1))
+            .On(NextSet(c.Focus) with { Enabled = c.Focus != Pane.Explorer }, () => new MoveResultSetMsg(1))
+            .On(Copy(c.Focus) with { Enabled = c.Focus switch { Pane.Editor => c.HasSelection && !c.Finding, Pane.Results => c.HasRows, _ => false } }, () => new CopyMsg())
             .On(Cut with { Enabled = c.Focus == Pane.Editor && c.HasSelection && !c.Finding }, () => new CutMsg())
             // Vim has its own undo (u, Ctrl+R) and no select-all; its keys are the editor's while it is on.
             .On(Undo with { Enabled = c.Focus == Pane.Editor && c.CanUndo && c.Vim is null }, () => new UndoMsg())
@@ -230,10 +289,10 @@ internal static class KilnKeys
             .On(Quit, () => new QuitRequestedMsg());
 
         // Unlisted: in the grid Tab is the way back to the editor; in the editor it indents.
-        if (c.Focus == Pane.Results)
+        if (c.Focus is Pane.Results or Pane.Explorer)
         {
-            map.On(KeyPattern.Plain(ConsoleKey.Tab), () => new SwitchFocusMsg());
-            map.On(KeyPattern.WithShift(ConsoleKey.Tab), () => new SwitchFocusMsg());
+            map.On(KeyPattern.Plain(ConsoleKey.Tab), () => new FocusPaneMsg(Pane.Editor));
+            map.On(KeyPattern.WithShift(ConsoleKey.Tab), () => new FocusPaneMsg(Pane.Editor));
         }
         return map;
     }
@@ -254,6 +313,7 @@ internal static class KilnKeys
             ];
         }
         if (c.VimEditing) return VimHelp(c);
+        if (c.Focus == Pane.Explorer) return ExplorerHelp(c);
         return
         [
             .. new[]
@@ -269,6 +329,28 @@ internal static class KilnKeys
                 results ? Palette : Quit,
                 Quit,
             }.Where(b => b.Enabled).Distinct(),
+        ];
+    }
+
+    private static IReadOnlyList<KeyBinding> ExplorerHelp(KeyContext c)
+    {
+        var table = c.Node is ExplorerKind.Table or ExplorerKind.View;
+        var scriptable = table || c.Node is ExplorerKind.Procedure or ExplorerKind.Function;
+        return
+        [
+            .. new[]
+            {
+                Cancel with { Enabled = c.Running, HelpDescription = "cancel" },
+                InExplorer(ExplorerSelect, c, table) with { HelpDescription = "select" },
+                InExplorer(ExplorerSelectRun, c, table) with { HelpDescription = "select + run" },
+                InExplorer(ExplorerScript, c, scriptable) with { HelpDescription = "script" },
+                InExplorer(ExplorerInsert, c, CanName(c.Node)) with { HelpDescription = "insert name" },
+                InExplorer(ExplorerUse, c, CanUse(c.Node)) with { HelpDescription = "use" },
+                InExplorer(ExplorerRefresh, c, c.Node is not null) with { HelpDescription = "refresh" },
+                InExplorer(ExplorerFilter, c, true) with { HelpDescription = "filter" },
+                SwitchFocus with { HelpDescription = "pane" },
+                Quit,
+            }.Where(b => b.Enabled),
         ];
     }
 

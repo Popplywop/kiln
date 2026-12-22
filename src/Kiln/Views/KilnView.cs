@@ -7,6 +7,7 @@ using ConsoleForge.Widgets;
 
 using Kiln.Connection;
 using Kiln.Editor;
+using Kiln.Explorer;
 using Kiln.Keys;
 using Kiln.Results;
 
@@ -22,12 +23,31 @@ internal static class KilnView
 
         var layout = m.Layout;
         var panes = new List<IWidget>();
-        if (layout.EditorRows > 0) panes.Add(EditorPane(m, layout.EditorRows));
-        if (layout.ResultsRows > 0) panes.Add(ResultsPane(m, layout.ResultsRows));
+        var stacked = new List<IWidget>();
+        if (layout.EditorRows > 0) stacked.Add(EditorPane(m, layout.EditorRows));
+        if (layout.ResultsRows > 0) stacked.Add(ResultsPane(m, layout.ResultsRows));
+        if (m.ExplorerShown)
+        {
+            // The explorer takes the full height beside the stack of editor and results; the status and
+            // help bars stay full width below both.
+            var rows = layout.EditorRows + layout.ResultsRows;
+            panes.Add(new Container(Axis.Horizontal,
+            [
+                ExplorerPane(m, rows),
+                new Container(Axis.Vertical, [.. stacked]) { Width = SizeConstraint.Flex(1) },
+            ])
+            { Height = SizeConstraint.Fixed(rows) });
+        }
+        else
+        {
+            panes.AddRange(stacked);
+        }
         panes.Add(StatusBar.Render(m));
         panes.Add(m.Overlay is null && m.Editor.SyncedVim is { Prompt: { } prompt } vim
             ? StatusBar.CommandLine(prompt, vim)
-            : new HelpBar(KilnKeys.Help(m.KeyContext)) { KeyStyle = Theming.Accent });
+            : m.Overlay is null && m.ExplorerShown && m.Focus == Pane.Explorer && m.Explorer.Filtering
+                ? FilterLine(m.Explorer)
+                : new HelpBar(KilnKeys.Help(m.KeyContext)) { KeyStyle = Theming.Accent });
 
         IWidget main = new Container(Axis.Vertical, [.. panes]);
         return m.Overlay is null ? main : new ZStack([main, OverlayView.Render(m)]);
@@ -35,6 +55,9 @@ internal static class KilnView
 
     /// <summary>The editor's <c>FocusKey</c>: it makes layout report the editor's region, the viewport.</summary>
     public const string EditorKey = "editor";
+
+    /// <summary>The explorer tree's <c>FocusKey</c>: layout reports its region, the rows a page key moves.</summary>
+    public const string ExplorerKey = "explorer";
 
     private static readonly StyledText ErrorMarker = new([new StyledSpan("●", Theming.Error)]);
     private static readonly StyledText RunningMarker = new([new StyledSpan("▶", Theming.Success)]);
@@ -94,6 +117,32 @@ internal static class KilnView
         }
         return markers;
     }
+
+    private static IWidget ExplorerPane(KilnModel m, int rows)
+    {
+        var e = m.Explorer;
+        var focused = m.Focus == Pane.Explorer && m.Overlay is null;
+        IWidget body = e.HasTree
+            ? new Tree(e.Shown, e.Nav)
+            {
+                FocusKey = ExplorerKey,
+                // The filter line has the keyboard while it is open; the cursor row stays marked either way.
+                HasFocus = focused,
+                SelectedItemStyle = Style.Default.Reverse(true),
+                PaddingLeft = 0,
+                PaddingRight = 0,
+            }
+            : new TextBlock(m.Catalog is null ? "Not connected." : "Loading…", Theming.Muted);
+        var title = e.FilterText.Length > 0 ? $" Explorer /{e.FilterText} " : " Explorer ";
+        return new BorderBox(title, body, Theming.Border(focused)) { Width = SizeConstraint.Fixed(m.ExplorerWidth), Height = SizeConstraint.Fixed(rows) };
+    }
+
+    private static IWidget FilterLine(ExplorerState e) => new Container(Axis.Horizontal,
+    [
+        new TextBlock("/", Style.Default) { Wrap = false, Width = SizeConstraint.Fixed(1) },
+        new TextInput(e.Filter) { HasFocus = true },
+    ])
+    { Height = SizeConstraint.Fixed(1) };
 
     private static IWidget ResultsPane(KilnModel m, int rows)
     {

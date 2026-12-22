@@ -35,6 +35,26 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void The_explorer_is_automatic_and_34_wide_unless_the_file_says_otherwise()
+    {
+        var defaults = Store().Load(out _).Explorer;
+        Assert.Null(defaults.Visible);
+        Assert.Equal(34, defaults.Width);
+    }
+
+    [Fact]
+    public void The_explorers_choice_and_width_round_trip()
+    {
+        var store = Store();
+        store.Save(new KilnSettings { Explorer = new ExplorerSettings { Visible = false, Width = 42 } });
+
+        var back = store.Load(out _).Explorer;
+        Assert.False(back.Visible);
+        Assert.Equal(42, back.Width);
+        Assert.Contains("\"explorer\"", File.ReadAllText(store.Path));
+    }
+
+    [Fact]
     public void The_clipboard_setting_is_on_unless_the_file_says_otherwise()
     {
         Assert.True(Store().Load(out _).VimClipboard);

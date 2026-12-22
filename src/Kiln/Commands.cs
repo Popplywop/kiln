@@ -16,7 +16,7 @@ internal static class Commands
         try
         {
             var session = await SqlSession.OpenAsync(target.ConnectionString, ct).ConfigureAwait(false);
-            return new ConnectedMsg(attempt, session, new SessionInfo(session.Server, session.Database, session.Spid));
+            return new ConnectedMsg(attempt, session, new SessionInfo(session.Server, session.Database, session.Spid), new Data.Catalog.CatalogClient(target.ConnectionString));
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -96,6 +96,46 @@ internal static class Commands
             ({ } text, _) => (IMsg)new FileReadMsg(path, text),
             (_, var error) => new FileReadFailedMsg(path, error ?? "Cannot read " + path),
         }, ct));
+
+    /// <summary>Reads the children of <paramref name="node"/>; replies with <see cref="ExplorerLoadedMsg"/> or <see cref="ExplorerLoadFailedMsg"/>.</summary>
+    public static ICmd LoadExplorer(Data.Catalog.CatalogClient catalog, Explorer.ExplorerNodeInfo node) => Cmd.Run(async ct =>
+    {
+        try
+        {
+            return new ExplorerLoadedMsg(node.Id, await Explorer.ExplorerLoader.LoadAsync(catalog, node, ct).ConfigureAwait(false));
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            return new ExplorerLoadFailedMsg(node.Id, e.Message);
+        }
+    });
+
+    /// <summary>Reads the definition of <paramref name="node"/>; replies with <see cref="ScriptReadyMsg"/> or <see cref="ScriptFailedMsg"/>.</summary>
+    public static ICmd ReadDefinition(Data.Catalog.CatalogClient catalog, Explorer.ExplorerNodeInfo node) => Cmd.Run(async ct =>
+    {
+        try
+        {
+            return new ScriptReadyMsg(node, await catalog.ScriptAsync(node.Database!, node.ObjectId, ct).ConfigureAwait(false));
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            return new ScriptFailedMsg(e.Message);
+        }
+    });
+
+    /// <summary>Switches the session's database; replies with <see cref="DatabaseChangedMsg"/> or <see cref="UseFailedMsg"/>.</summary>
+    public static ICmd UseDatabase(SqlSession session, string database) => Cmd.Run(async ct =>
+    {
+        try
+        {
+            await session.ChangeDatabaseAsync(database, ct).ConfigureAwait(false);
+            return new DatabaseChangedMsg(session.Database);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            return new UseFailedMsg(e.Message);
+        }
+    });
 
     /// <summary>Asks a running query to stop; the run's own event stream reports that it did.</summary>
     public static ICmd CancelRun(Running.RunHandle handle) => Cmd.Run(_ =>

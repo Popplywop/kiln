@@ -45,6 +45,9 @@ internal sealed record ExplorerState
     /// <summary>The database the editor is using, drawn in the accent colour.</summary>
     public string? Current { get; init; }
 
+    /// <summary>Whether the tree has been built and has nodes to draw.</summary>
+    public bool HasTree => Roots.Count > 0;
+
     /// <summary>The filter text as typed.</summary>
     public TextInputState Filter { get; init; } = new();
 
