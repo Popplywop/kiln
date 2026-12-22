@@ -88,6 +88,12 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
     /// <summary>The user's home directory, for <c>~</c> in a typed path.</summary>
     public string HomeDirectory { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
+    /// <summary>The find bar, or null while it is closed.</summary>
+    public FindState? Find { get; init; }
+
+    /// <summary>What the bar last searched for, so the next Ctrl+F or F3 starts from it.</summary>
+    public (string Query, SearchOptions Options) LastSearch { get; init; }
+
     /// <summary>Row and pane sizes for the current window.</summary>
     public PaneLayout Layout => PaneLayout.Compute(Height, Maximized);
 
@@ -98,7 +104,9 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         Editor.Text.HasSelection,
         Results.CurrentSet is { Rows.Count: > 0 },
         Editor.CanUndo,
-        Editor.CanRedo);
+        Editor.CanRedo,
+        Finding: Find is not null && Focus == Pane.Editor,
+        Replacing: Find is { Replacing: true });
 
     /// <summary>
     /// The first model for a launch: connecting at once when the target is known (and needs no
@@ -107,13 +115,16 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
     public static KilnModel Start(ConnectState connect, EditorState editor, string? notice = null) =>
         new KilnModel { Connect = connect, Editor = editor, Notice = notice }.Relayout();
 
+    /// <summary>Rows the find bar takes off the bottom of the editor pane: one, two with the replace row, none while closed or the pane is too small.</summary>
+    public int FindBarRows => Find is null ? 0 : Math.Min(Find.Replacing ? 2 : 1, Math.Max(0, Layout.EditorRows - 1));
+
     /// <summary>The model with every pane's viewport recomputed from the window size and layout.</summary>
     public KilnModel Relayout()
     {
         var layout = Layout;
         return this with
         {
-            Editor = Editor.WithViewport(layout.EditorRows),
+            Editor = Editor.WithViewport(Math.Max(1, layout.EditorRows - FindBarRows)),
             // The log has no set strip or header, so it shows two more rows than the grid.
             Results = Results.WithViewport(layout.GridRows, Width),
         };

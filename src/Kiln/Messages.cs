@@ -80,6 +80,35 @@ internal sealed record FileReadMsg(string Path, string Text) : IMsg;
 /// <summary>The file asked for cannot be opened.</summary>
 internal sealed record FileReadFailedMsg(string Path, string Error) : IMsg;
 
+// ── Find and replace ─────────────────────────────────────────────────────────
+
+/// <summary>Open the find bar.</summary>
+internal sealed record FindMsg : IMsg;
+
+/// <summary>Open the find bar with its replace row.</summary>
+internal sealed record ReplaceMsg : IMsg;
+
+/// <summary>Go to the next match (or open the bar on the last search).</summary>
+internal sealed record FindNextMsg : IMsg;
+
+/// <summary>Go to the previous match.</summary>
+internal sealed record FindPreviousMsg : IMsg;
+
+/// <summary>Switch case-sensitive search on or off.</summary>
+internal sealed record ToggleMatchCaseMsg : IMsg;
+
+/// <summary>Switch whole-word search on or off.</summary>
+internal sealed record ToggleWholeWordMsg : IMsg;
+
+/// <summary>Replace the current match and move to the next.</summary>
+internal sealed record ReplaceOneMsg : IMsg;
+
+/// <summary>Replace every match, as one undo step.</summary>
+internal sealed record ReplaceAllMsg : IMsg;
+
+/// <summary>Close the find bar, leaving the editor on the current match.</summary>
+internal sealed record CloseFindMsg : IMsg;
+
 // ── Interface ────────────────────────────────────────────────────────────────
 
 /// <summary>Move focus between the editor and the results.</summary>

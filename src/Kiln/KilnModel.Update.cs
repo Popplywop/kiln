@@ -44,6 +44,9 @@ internal sealed partial record KilnModel
     {
         if (Overlay is not null && msg is KeyMsg or PasteMsg) return UpdateOverlay(msg);
 
+        if (Find is { } find && Focus == Pane.Editor && msg is KeyMsg or PasteMsg && FindInput(find, msg) is { } handled)
+            return handled;
+
         switch (msg)
         {
             case KeyMsg key:
@@ -118,6 +121,24 @@ internal sealed partial record KilnModel
                 return Edited(Editor.Undo(out var undone), undone);
             case RedoMsg:
                 return Edited(Editor.Redo(out var redone), redone);
+            case FindMsg:
+                return OpenFind(replacing: false);
+            case ReplaceMsg:
+                return OpenFind(replacing: true);
+            case FindNextMsg:
+                return Find is null ? OpenFind(replacing: false, step: true) : FindStep(forward: true);
+            case FindPreviousMsg:
+                return Find is null ? OpenFind(replacing: false, step: true, forward: false) : FindStep(forward: false);
+            case ToggleMatchCaseMsg when Find is { } f:
+                return Researched(f with { Options = f.Options with { MatchCase = !f.Options.MatchCase } });
+            case ToggleWholeWordMsg when Find is { } f:
+                return Researched(f with { Options = f.Options with { WholeWord = !f.Options.WholeWord } });
+            case ReplaceOneMsg when Find is not null:
+                return ReplaceOne();
+            case ReplaceAllMsg when Find is not null:
+                return ReplaceAll();
+            case CloseFindMsg when Find is not null:
+                return CloseFind();
             case GoToLineMsg g:
                 return this with { Editor = Editor.GoToLine(g.Line), Focus = Pane.Editor };
         }
@@ -135,10 +156,13 @@ internal sealed partial record KilnModel
         return Edited(next, changed);
     }
 
-    private Step Edited(EditorState next, bool changed, ICmd? also = null) =>
+    private Step Edited(EditorState next, bool changed, ICmd? also = null) => EditedWith(next, changed, also);
+
+    private (KilnModel Model, ICmd? Cmd) EditedWith(EditorState next, bool changed, ICmd? also = null) =>
         // Colours and parse errors are recomputed once typing pauses, not per keystroke; until then
-        // the editor draws the lines that changed plain.
-        (this with { Editor = next }, changed ? Cmd.Batch(also, Highlighting.Schedule(next.Version)) : also);
+        // the editor draws the lines that changed plain. Matches are found again at once: they
+        // would otherwise point at text that is no longer there.
+        ((this with { Editor = next }).Refound(), changed ? Cmd.Batch(also, Highlighting.Schedule(next.Version)) : also);
 
     // ── Results pane ─────────────────────────────────────────────────────────
 
@@ -279,7 +303,8 @@ internal sealed partial record KilnModel
     private Step Replaced(string? path, string text, string notice)
     {
         var editor = Editor.Replaced(path, text);
-        var next = (this with { Editor = editor.WithViewport(Layout.EditorRows), Focus = Pane.Editor }).Say(notice);
+        // The find bar's matches belong to the old text, so it closes.
+        var next = (this with { Editor = editor, Focus = Pane.Editor, Find = null }).Relayout().Say(notice);
         return (next, text.Length > 0 ? Cmd.Msg(new HighlightDueMsg(editor.Version)) : null);
     }
 
