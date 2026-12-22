@@ -63,6 +63,13 @@ internal sealed record ScriptBuffer
     /// <summary>A change of this buffer's connection in flight, or null.</summary>
     public KilnModel.ConnectionSwitch? Switching { get; init; }
 
+    /// <summary>
+    /// How many transactions are open on <see cref="Session"/> (<c>@@TRANCOUNT</c>), as of the end of its last run or
+    /// commit/rollback. Zero when there is no session. Only Kiln's own reads change it, so a transaction started and
+    /// ended inside one run is never seen.
+    /// </summary>
+    public int OpenTransactions { get; init; }
+
     /// <summary>This buffer's find bar, or null while it is closed.</summary>
     public FindState? Find { get; init; }
 

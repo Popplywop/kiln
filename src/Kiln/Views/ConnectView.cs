@@ -4,6 +4,7 @@ using ConsoleForge.Styling;
 using ConsoleForge.Widgets;
 
 using Kiln.Connection;
+using Kiln.Data.Connections;
 
 namespace Kiln.Views;
 
@@ -130,8 +131,8 @@ internal static class ConnectView
             new TextInput(value, hint) { HasFocus = f.Field == field };
 
         // A choice has no cursor, so focus shows as a reversed label.
-        IWidget Choice(string text, ProfileField field) =>
-            new TextBlock(" " + text + " ", f.Field == field ? Style.Default.Reverse(true) : Style.Default) { Wrap = false, Width = SizeConstraint.Auto };
+        IWidget Choice(string text, ProfileField field, Style? style = null) =>
+            new TextBlock(" " + text + " ", f.Field == field ? (style ?? Style.Default).Reverse(true) : style ?? Style.Default) { Wrap = false, Width = SizeConstraint.Auto };
 
         yield return Row("Name", Text(f.Name, ProfileField.Name, "dev"));
         yield return Row("Server", Text(f.Server, ProfileField.Server, "host, host,port or host\\instance"));
@@ -139,6 +140,7 @@ internal static class ConnectView
         yield return Row("Sign in", Choice("◂ " + AuthLabel(f.Auth) + " ▸", ProfileField.Auth));
         if (f.UsesUser) yield return Row("User", Text(f.User, ProfileField.User, f.Auth == Kiln.Data.Connections.AuthenticationKind.SqlLogin ? "login name" : "account hint (optional)"));
         yield return Row("Trust cert", Choice(f.Trust ? "[x] trust the server certificate" : "[ ] check the server certificate", ProfileField.Trust));
+        yield return Row("Env", Choice("◂ " + (f.Environment == ConnectionEnvironment.None ? "none" : f.Environment.Label()) + " ▸", ProfileField.Environment, Theming.Env(f.Environment)));
         yield return f.Error is { } error
             ? new TextBlock(error, Theming.Error) { Wrap = false }
             : new TextBlock("No password is saved; a SQL login is asked for it when you connect.", Theming.Muted) { Wrap = false };
@@ -153,7 +155,7 @@ internal static class ConnectView
     };
 
     private static string Describe(Kiln.Data.Connections.ConnectionProfile p) =>
-        $"{p.Name}  {p.Server}{(string.IsNullOrEmpty(p.Database) ? "" : "/" + p.Database)}";
+        $"{p.Name}  {p.Server}{(string.IsNullOrEmpty(p.Database) ? "" : "/" + p.Database)}{(p.Environment == Kiln.Data.Connections.ConnectionEnvironment.None ? "" : "  [" + p.Environment.Label() + "]")}";
 
     // The state holds the real text; MaskChar only changes what is drawn. TextInputState.HandleKey
     // leaves Ctrl+C and Ctrl+X unbound and the model never calls Copy() or Cut() on the password,

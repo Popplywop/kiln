@@ -98,6 +98,73 @@ public sealed class SqlSession : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// The session's <c>@@TRANCOUNT</c>: how many transactions are open on it (nested <c>BEGIN TRAN</c>s count each).
+    /// Read between runs, on the same connection, so it is outside any run's results and messages. Zero when the
+    /// connection is gone (a transaction does not outlive it); null when it could not be asked: a run is in progress,
+    /// or the server did not answer.
+    /// </summary>
+    public async Task<int?> ReadTranCountAsync(CancellationToken cancellationToken = default)
+    {
+        if (!IsOpen) return 0;
+        if (!TryBeginRun()) return null;
+        try
+        {
+            await using var command = Connection.CreateCommand();
+            command.CommandText = "SELECT @@TRANCOUNT";
+            return Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture);
+        }
+        catch (Exception e) when (e is SqlException or InvalidOperationException or InvalidCastException or IOException or OperationCanceledException)
+        {
+            return null;
+        }
+        finally
+        {
+            EndRun();
+        }
+    }
+
+    /// <summary>
+    /// Commits (<paramref name="commit"/>) or rolls back every transaction open on the session, and returns how many
+    /// are left (normally 0). <c>COMMIT</c> alone would only close the innermost of nested ones.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">A run is in progress, or the server refused (a doomed transaction cannot be committed).</exception>
+    public async Task<int> EndTransactionAsync(bool commit, CancellationToken cancellationToken = default)
+    {
+        if (!TryBeginRun()) throw new InvalidOperationException("A query is running on this session.");
+        // The connection reports errors as InfoMessage events instead of throwing (see OpenAsync), so a refused
+        // COMMIT would otherwise look like one that worked.
+        string? refused = null;
+        void OnInfo(object sender, SqlInfoMessageEventArgs e)
+        {
+            foreach (SqlError error in e.Errors)
+                if (error.Class > 10) refused ??= error.Message;
+        }
+
+        Connection.InfoMessage += OnInfo;
+        try
+        {
+            await using var command = Connection.CreateCommand();
+            command.CommandText = commit
+                ? "WHILE @@TRANCOUNT > 0 COMMIT TRAN"
+                : "IF @@TRANCOUNT > 0 ROLLBACK TRAN";
+            await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            if (refused is not null) throw new InvalidOperationException(refused);
+            await using var count = Connection.CreateCommand();
+            count.CommandText = "SELECT @@TRANCOUNT";
+            return Convert.ToInt32(await count.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture);
+        }
+        catch (SqlException e)
+        {
+            throw new InvalidOperationException(e.Message, e);
+        }
+        finally
+        {
+            Connection.InfoMessage -= OnInfo;
+            EndRun();
+        }
+    }
+
     internal bool TryBeginRun() => Interlocked.CompareExchange(ref _running, 1, 0) == 0;
 
     internal void EndRun() => Volatile.Write(ref _running, 0);
@@ -105,10 +172,32 @@ public sealed class SqlSession : IAsyncDisposable
     /// <summary>Whether <see cref="DisposeAsync"/> has been called, which a test reads to see that a session nobody wants was closed.</summary>
     internal bool IsDisposed => Volatile.Read(ref _disposed) != 0;
 
-    /// <summary>Closes the connection. A running query is not waited for: cancel it first.</summary>
-    public ValueTask DisposeAsync()
+    /// <summary>
+    /// Closes the connection. A running query is not waited for: cancel it first. A transaction left open is rolled
+    /// back first: a closed connection goes back to SqlClient's pool with its transaction (and locks) until something
+    /// reuses it, which could be never.
+    /// </summary>
+    public async ValueTask DisposeAsync()
     {
         Volatile.Write(ref _disposed, 1);
-        return Connection.DisposeAsync();
+        if (IsOpen && TryBeginRun())
+        {
+            try
+            {
+                using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                await using var command = Connection.CreateCommand();
+                command.CommandText = "IF @@TRANCOUNT > 0 ROLLBACK TRAN";
+                await command.ExecuteNonQueryAsync(limit.Token).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                // Closing was what was asked; a connection that cannot answer is closed all the same.
+            }
+            finally
+            {
+                EndRun();
+            }
+        }
+        await Connection.DisposeAsync().ConfigureAwait(false);
     }
 }

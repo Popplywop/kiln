@@ -4,6 +4,7 @@ using ConsoleForge.Core;
 
 using Kiln.Buffers;
 using Kiln.Connection;
+using Kiln.Data.Connections;
 using Kiln.Editor;
 using Kiln.Keys;
 using Kiln.Results;
@@ -74,6 +75,7 @@ internal sealed partial record KilnModel
         Catalog = Catalog,
         Switching = Switching,
         Deferred = Deferred,
+        OpenTransactions = OpenTransactions,
     };
 
     /// <summary>Every buffer, the active one as it is now.</summary>
@@ -97,6 +99,7 @@ internal sealed partial record KilnModel
         Catalog = b.Catalog,
         Switching = b.Switching,
         Deferred = b.Deferred,
+        OpenTransactions = b.OpenTransactions,
     };
 
     private KilnModel Entered(int index)
@@ -145,7 +148,8 @@ internal sealed partial record KilnModel
             var front = KeyOf(all[ActiveIndex]);
             // Only a buffer somewhere else than the one in front is marked, and only when there is a choice of servers at all.
             return [.. all.Select((b, i) => new BufferTab(i + 1, b.Editor.DisplayName, b.Editor.IsDirty, b.IsBusy, i == ActiveIndex, b.Info?.Database,
-                i != ActiveIndex && KeyOf(b) is { } key && key != front ? b.Opener?.Server ?? b.Info?.Server : null))];
+                i != ActiveIndex && KeyOf(b) is { } key && key != front ? b.Opener?.Server ?? b.Info?.Server : null,
+                b.Opener?.Environment ?? ConnectionEnvironment.None, b.OpenTransactions))];
         }
     }
 
@@ -255,7 +259,7 @@ internal sealed partial record KilnModel
         if (Session is not null) return (this, Commands.Discard(ok.Session));
         var model = this with { Session = ok.Session, Info = ok.Info };
         if (model.PendingRun is not { } pending) return model;
-        return (model with { PendingRun = null, Notice = null }).StartRun(pending.Script, pending.StartLine, pending.LastLine, pending.Plan);
+        return (model with { PendingRun = null, Notice = null }).StartRun(pending.Script, pending.StartLine, pending.LastLine, pending.Plan, confirmed: true);
     }
 
     private Step OnBufferConnectFailed(BufferConnectFailedMsg bad) =>
@@ -317,7 +321,8 @@ internal sealed partial record KilnModel
         if (all.Count == 1)
         {
             // Nothing to close into: a fresh buffer on the same connection.
-            var fresh = Fresh(null, "") with { Session = gone.Session, Info = gone.Info };
+            // The session lives on, so a transaction open on it does too.
+            var fresh = Fresh(null, "") with { Session = gone.Session, Info = gone.Info, OpenTransactions = gone.OpenTransactions };
             var cleared = (Synced() with { Buffers = ImmutableList.Create(fresh), NextBufferId = NextBufferId + 1, AlternateId = null, Overlay = null }).Loaded(fresh, 0);
             return ((cleared with { Focus = Pane.Editor }).Relayout().Say("Closed " + gone.Editor.DisplayName),
                 gone.Run is { } run ? Commands.CancelRun(run.Handle) : null);
@@ -359,4 +364,7 @@ internal sealed partial record KilnModel
 /// <param name="Active">The buffer in front.</param>
 /// <param name="Database">The database its session is in.</param>
 /// <param name="OtherServer">The server it is on, when that is not the server of the buffer in front; null otherwise.</param>
-internal sealed record BufferTab(int Number, string Name, bool Dirty, bool Running, bool Active, string? Database = null, string? OtherServer = null);
+/// <param name="Env">The connection's environment tag.</param>
+/// <param name="Transactions">Transactions open on its session.</param>
+internal sealed record BufferTab(int Number, string Name, bool Dirty, bool Running, bool Active, string? Database = null, string? OtherServer = null,
+    ConnectionEnvironment Env = ConnectionEnvironment.None, int Transactions = 0);

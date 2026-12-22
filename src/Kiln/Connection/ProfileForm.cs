@@ -24,6 +24,9 @@ internal enum ProfileField
 
     /// <summary>Accept the server's certificate without checking it.</summary>
     Trust,
+
+    /// <summary>What the server is for: none, dev, test or prod.</summary>
+    Environment,
 }
 
 /// <summary>
@@ -61,6 +64,9 @@ internal sealed record ProfileForm
     /// <summary>Whether to trust the server certificate.</summary>
     public bool Trust { get; init; }
 
+    /// <summary>The environment tag.</summary>
+    public ConnectionEnvironment Environment { get; init; }
+
     /// <summary>The field that has focus.</summary>
     public ProfileField Field { get; init; } = ProfileField.Name;
 
@@ -84,6 +90,7 @@ internal sealed record ProfileForm
         User = new TextInputState(profile.UserName ?? ""),
         Auth = profile.Authentication,
         Trust = profile.TrustServerCertificate,
+        Environment = profile.Environment,
     };
 
     /// <summary>The text field that has focus, or null on the choice fields.</summary>
@@ -123,7 +130,13 @@ internal sealed record ProfileForm
                 return form with { Auth = Kinds[(Array.IndexOf(Kinds, Auth) + (key.Key == ConsoleKey.LeftArrow ? Kinds.Length - 1 : 1)) % Kinds.Length] };
             case ProfileField.Trust when key.Key is ConsoleKey.LeftArrow or ConsoleKey.RightArrow || key.Character == ' ':
                 return form with { Trust = !Trust };
-            case ProfileField.Auth or ProfileField.Trust:
+            case ProfileField.Environment when key.Key is ConsoleKey.LeftArrow or ConsoleKey.RightArrow || key.Character == ' ':
+                {
+                    var all = Enum.GetValues<ConnectionEnvironment>();
+                    var step = key.Key == ConsoleKey.LeftArrow ? all.Length - 1 : 1;
+                    return form with { Environment = all[(Array.IndexOf(all, Environment) + step) % all.Length] };
+                }
+            case ProfileField.Auth or ProfileField.Trust or ProfileField.Environment:
                 return this;
         }
         return form.WithActive(form.Active!.HandleKey(key));
@@ -170,6 +183,7 @@ internal sealed record ProfileForm
             Authentication = Auth,
             UserName = UsesUser && user.Length > 0 ? user : null,
             TrustServerCertificate = Trust,
+            Environment = Environment,
         };
         return (profile, null);
     }

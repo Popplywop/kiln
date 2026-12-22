@@ -85,5 +85,6 @@ internal static partial class KilnKeys
         var ctrlUTaken = c.VimEditing || c is { Focus: Pane.Results, OnPlan: true };
         map.On(ctrlUTaken ? SwitchDatabase with { Patterns = [], HelpKey = "" } : SwitchDatabase, () => new DatabasesMsg());
         map.On(Export with { Enabled = c.HasRows && !c.OnPlan }, () => new ExportMsg());
+        SafetyBindings(map);
     }
 }

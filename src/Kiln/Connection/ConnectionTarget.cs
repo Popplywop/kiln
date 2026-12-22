@@ -13,11 +13,12 @@ namespace Kiln.Connection;
 /// </summary>
 /// <param name="DisplayName">What the UI calls it: the profile name, or the server.</param>
 /// <param name="ConnectionString">The connection string, possibly with a password.</param>
-internal sealed record ConnectionTarget(string DisplayName, string ConnectionString)
+/// <param name="Environment">What the server is for, from the saved connection or <c>--env</c>.</param>
+internal sealed record ConnectionTarget(string DisplayName, string ConnectionString, ConnectionEnvironment Environment = ConnectionEnvironment.None)
 {
     /// <summary>A target from a profile; the password, when the profile needs one, is asked for later.</summary>
     public static ConnectionTarget FromProfile(ConnectionProfile profile) =>
-        new(profile.Name, profile.ToConnectionString());
+        new(profile.Name, profile.ToConnectionString(), profile.Environment);
 
     /// <summary>A target from a raw connection string.</summary>
     /// <exception cref="ArgumentException">The string is not a connection string.</exception>

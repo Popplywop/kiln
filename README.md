@@ -14,6 +14,7 @@ A terminal IDE for SQL Server and T-SQL, built on
 - Find and replace in the editor, with whole-word and case options
 - Autocomplete from the connected database: tables, views, columns (aliases resolved), procedures, functions and keywords, and `db.schema.table` and linked-server `server.db.schema.table` names; see [Autocomplete](#autocomplete)
 - Format the document or the selection through Microsoft's T-SQL parser, comments kept, in one undo step: see [Formatting](#formatting)
+- Safety nets: a connection can be tagged dev, test or prod and shows it in colour; an open transaction is shown and asked about before it is lost; a statement that destroys data (`DELETE` with no `WHERE`, `DROP`, `TRUNCATE`) asks first; see [Safety](#safety)
 - Several buffers, like SSMS query tabs: each has its own file, undo history, results and connection, so a long query in one does not hold up another; a buffer can be pointed at another server (Alt+C) and the object explorer shows every server in use; see [Buffers](#buffers) and [Connections per buffer](#connections-per-buffer)
 - A T-SQL editor with syntax highlighting and parse errors marked in the gutter, open (with path completion), new and save files
 - Run the whole script or selection (F5), or the statement under the cursor (F8), with results streaming in
@@ -32,6 +33,7 @@ A terminal IDE for SQL Server and T-SQL, built on
 kiln [file.sql] [-S server] [-d database] [-U user | -E] [-C]
 kiln [file.sql] --connection-string "<connection string>"
 kiln [file.sql] --profile <name>        # from ~/.config/kiln/connections.json
+kiln [file.sql] --env prod              # tag the connection dev, test, prod or none (see Safety)
 kiln [file.sql] --vim                   # Vim keys in the editor for this run (--no-vim: off)
 kiln [file.sql] --no-restore            # start without the buffers of the last session
 ```
@@ -171,6 +173,38 @@ Since unsaved work is kept, Ctrl+Q does not ask about unsaved buffers while this
 `"restoreSession": false` in `settings.json`, "toggle session restore" in the palette or `:set norestore` turns it off
 (and deletes what was kept); `kiln --no-restore` skips reading it for one run, and the new session replaces the old one.
 Two Kilns open at once share one session file: the last to write wins.
+## Safety
+
+Three guards against the mistakes that hurt most. None has a key of its own (so none clashes with another); each is in the
+palette (Ctrl+P) and has a command in Vim's `:` line.
+
+**Environment tag.** A saved connection can be tagged `dev` (green), `test` (amber) or `prod` (red), on the connect form
+(the `Env` row, last in Tab order: Left/Right or Space cycle it), with `--env dev|test|prod|none` (for `--profile`,
+`--connection-string` and `KILN_CONNECTION` too; it overrides the saved tag, `none` clears it), or `:env <tag>` /
+"tag connection environment…" in the palette (the active buffer only, for this session). It is stored as `"environment":
+"prod"` in `connections.json`; an untagged connection omits the field, and files from before the tag still load. A tagged
+buffer shows it in the colour of the theme's error, warning or success: the editor border (thick when focused, rounded
+otherwise), a `PROD` chip with `server · db` in the editor's top-right title, the connection segment of the status bar,
+the buffer's tab and the Alt+C picker and saved list. In a narrow title the label outlasts the server and database.
+
+**Open transactions.** After each run (and after a cancel) Kiln reads `@@TRANCOUNT` on that buffer's session. While it is
+above zero the status bar shows `TRAN n` in the warning colour, and the buffer's tab does too. Closing the buffer
+(Ctrl+W, `:q`, `:bd`), pointing it at another connection (Alt+C) or quitting (Ctrl+Q, `:qa`) asks first: **c** commits,
+**r** rolls back (both on that buffer's session), **a** closes anyway (the transaction is rolled back when the session is
+closed), Esc cancels. After the unsaved-changes question, if there is one. The last buffer of the window is not asked
+about on close, since its session carries on. `:q!`, `:qa!` and `:bd!` skip the question. `:commit` and `:rollback` (and
+the palette entries) end the transaction without leaving.
+
+**Dangerous statements.** Before a run Kiln parses the script with Microsoft's T-SQL parser and lists what it would be
+sorry to run: `UPDATE` or `DELETE` with no `WHERE` (and no `TOP`; `WHERE 1=1` counts as a `WHERE`), `DROP` of a table,
+view, procedure, function, database, schema, index and the like, `TRUNCATE TABLE`, and `ALTER TABLE ... DROP`. Temp tables
+(`#t`) and table variables are left out. A dialog gives the line and first line of each; **r** runs anyway, Esc (or c, n)
+cancels. Enter does not answer it. F5, F8, a selection, `:run` and the actual plan are guarded; the estimated plan is not,
+since it runs nothing. Not looked into: `MERGE`, dynamic SQL (`EXEC('...')`), the bodies of procedures, functions and
+triggers being created, and a batch that does not parse.
+
+`confirmDangerous` in `settings.json` (or `:set confirmdangerous=prod|always|never`, or "cycle confirm dangerous
+statements" in the palette) chooses when: `prod` (the default) only on a connection tagged prod, `always`, or `never`.
 
 ## Query history
 
@@ -508,7 +542,7 @@ Ex commands:
 | Command | Does |
 |---|---|
 | `:w`, `:w <path>` | Save (to the path given, which then becomes the buffer's file); without a file, asks for one. `!` changes nothing |
-| `:q` | Close the buffer when more than one is open, else quit; asks first if there are unsaved changes. `:q!` discards them |
+| `:q` | Close the buffer when more than one is open, else quit; asks first if there are unsaved changes or a transaction is open. `:q!` discards them and skips the transaction question |
 | `:wq`, `:x` | Save, then close the buffer (or quit, with one) |
 | `:qa`, `:qa!` | Quit from every buffer: one question listing the unsaved ones; `!` discards them |
 | `:wa`, `:wqa`, `:xa` | Save every buffer with changes (a buffer with no file asks for a path); `:wqa` and `:xa` then quit |
@@ -519,6 +553,9 @@ Ex commands:
 | `:bd`, `:bd!`, `:bd <n>` | Close the buffer (`:bw` and `:bun` are the same); `!` discards changes and cancels a running query; with a number it closes that buffer if it is clean and idle |
 | `:ls`, `:buffers`, `:files` | The list of buffers |
 | `:connect`, `:connect <name>` | The list of connections to point the buffer at, or go straight to an open or saved one (a part of the name will do); see [Connections per buffer](#connections-per-buffer) |
+| `:commit`, `:rollback` | End the open transaction on the buffer's session; see [Safety](#safety) |
+| `:env`, `:env <dev\|test\|prod\|none>` | Tag the buffer's connection for this session (without a word: a picker) |
+| `:set confirmdangerous=prod`, `=always`, `=never` | When to ask before a destructive statement, remembered |
 | `:run` | Run the script, like F5 |
 | `:cn`, `:cp`, `:cc [N]`, `:copen` | Next / previous error of the last run, the current (or Nth) one, and show the Messages tab; see [Going to an error](#going-to-an-error) |
 | `:set restore`, `:set norestore` | Session restore on or off, remembered (`restoreSession` in `settings.json`, on when missing); see [Session restore](#session-restore) |

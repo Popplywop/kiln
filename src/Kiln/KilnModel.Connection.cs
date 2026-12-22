@@ -68,7 +68,7 @@ internal sealed partial record KilnModel
         if (Screen != Screen.Main) return this;
         if (Refusal() is { } why) return Say(why, error: true);
         var entries = ConnectionChoices()
-            .Select(c => new CommandPaletteEntry(c.Note, c.Name == c.Detail ? c.Name : $"{c.Name}  {c.Detail}", Cmd.Msg(new ConnectBufferMsg(c.Target))))
+            .Select(c => new CommandPaletteEntry(c.Note, (c.Name == c.Detail ? c.Name : $"{c.Name}  {c.Detail}") + (c.Target.Environment == ConnectionEnvironment.None ? "" : $"  [{c.Target.Environment.Label()}]"), Cmd.Msg(new ConnectBufferMsg(c.Target))))
             // The key column is never empty: a keyless palette row has its text cut short.
             .Append(new CommandPaletteEntry("new", "New connection…", Cmd.Msg(new NewConnectionMsg())))
             .ToList();
@@ -94,9 +94,12 @@ internal sealed partial record KilnModel
         : null;
 
     /// <summary>Asks for the password first when the target is a SQL login without one, then changes the connection.</summary>
-    private Step ConnectBuffer(ConnectionTarget target)
+    private Step ConnectBuffer(ConnectionTarget target, bool force = false)
     {
         if (Refusal() is { } why) return (this with { Overlay = null }).Say(why, error: true);
+        // The old session is closed once the new one is open, which rolls its transaction back: ask first.
+        if (!force && OpenTransactions > 0)
+            return this with { Overlay = new ConfirmTransactionOverlay(new SwitchConnectionAction(target), [ActiveId]) };
         if (!target.NeedsPassword) return (this with { Overlay = null }).ChangeConnection(target);
         return this with { Overlay = new ConnectPasswordOverlay(target, new TextInputState()), Notice = null };
     }
@@ -148,6 +151,8 @@ internal sealed partial record KilnModel
             Catalog = ok.Catalog,
             Switching = null,
             Deferred = null,
+            // A new session has no transaction; the old one's went with it (or was ended at the prompt).
+            OpenTransactions = 0,
             // A list made from the old server's schema.
             Completion = Completion is { } c && c.BufferId == ActiveId ? null : Completion,
         };

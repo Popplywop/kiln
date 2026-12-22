@@ -32,6 +32,12 @@ internal sealed record LaunchOptions
     /// <summary><c>--profile</c>.</summary>
     public string? Profile { get; init; }
 
+    /// <summary>
+    /// <c>--env</c>: what the connection is for, over the tag of the saved connection (<c>none</c> clears it); null leaves
+    /// the saved connection's own. A connection string has no tag of its own, so this is how one gets it.
+    /// </summary>
+    public ConnectionEnvironment? Environment { get; init; }
+
     /// <summary><c>--vim</c> (true) or <c>--no-vim</c> (false) for this run; null leaves it to the saved setting.</summary>
     public bool? Vim { get; init; }
 
@@ -51,6 +57,7 @@ internal sealed record LaunchOptions
     {
         SqlConnectionStringBuilder builder;
         string display;
+        var environment = ConnectionEnvironment.None;
         try
         {
             if (Profile is not null)
@@ -59,6 +66,7 @@ internal sealed record LaunchOptions
                     ?? throw new LaunchException($"No saved connection named '{Profile}'.");
                 builder = profile.ToBuilder();
                 display = profile.Name;
+                environment = profile.Environment;
             }
             else if (ConnectionString is not null)
             {
@@ -98,7 +106,7 @@ internal sealed record LaunchOptions
             // The message names the offending keyword, never its value.
             throw new LaunchException($"Invalid connection string: {e.Message}");
         }
-        return new ConnectionTarget(display, builder.ConnectionString);
+        return new ConnectionTarget(display, builder.ConnectionString, Environment ?? environment);
     }
 }
 

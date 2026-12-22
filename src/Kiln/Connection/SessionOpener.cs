@@ -15,13 +15,14 @@ internal sealed class SessionOpener
     private readonly string _connectionString;
 
     /// <summary>An opener for <paramref name="connectionString"/>; <paramref name="name"/> is what the UI calls it (the server when null).</summary>
-    public SessionOpener(string connectionString, string? name = null)
+    public SessionOpener(string connectionString, string? name = null, Data.Connections.ConnectionEnvironment environment = Data.Connections.ConnectionEnvironment.None)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         _connectionString = connectionString;
         Server = new SqlConnectionStringBuilder(connectionString).DataSource;
         Key = KeyOf(connectionString);
         Name = string.IsNullOrWhiteSpace(name) ? Server : name;
+        Environment = environment;
     }
 
     /// <summary>The server as the connection string names it.</summary>
@@ -33,8 +34,14 @@ internal sealed class SessionOpener
     /// <summary>Which server and sign-in this is; see <see cref="KeyOf"/>.</summary>
     public string Key { get; }
 
+    /// <summary>What the server is for. Not part of <see cref="Key"/>: two buffers on one server may be tagged differently.</summary>
+    public Data.Connections.ConnectionEnvironment Environment { get; }
+
     /// <summary>Where this opener goes, as a target that can connect again; its string is never printed.</summary>
-    public ConnectionTarget Target => new(Name, _connectionString);
+    public ConnectionTarget Target => new(Name, _connectionString, Environment);
+
+    /// <summary>The same connection tagged <paramref name="environment"/>.</summary>
+    public SessionOpener WithEnvironment(Data.Connections.ConnectionEnvironment environment) => new(_connectionString, Name, environment);
 
     /// <summary>
     /// What makes two connections the same server for the explorer, which shows one root for each: the
