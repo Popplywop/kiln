@@ -25,6 +25,12 @@ internal sealed partial record KilnModel
                 return CopyFromGrid(row.WithHeaders ? GridPart.RowWithHeaders : GridPart.Row);
             case CopyColumnMsg column:
                 return CopyFromGrid(column.WithHeader ? GridPart.ColumnWithHeader : GridPart.Column);
+            case RegionChangedMsg { FocusKey: Views.KilnView.EditorKey } region when Regions.Editor != region.Region:
+                return (this with { Regions = Regions with { Editor = region.Region } }).UpdateMain(msg);
+            case RegionChangedMsg { FocusKey: Views.ResultGrid.Key } region when Regions.Grid != region.Region:
+                return (this with { Regions = Regions with { Grid = region.Region } }).UpdateMain(msg);
+            case MouseMsg mouse:
+                return OnMouse(mouse);
             case DatabasesMsg:
                 return OpenDatabases();
             case DatabasesListedMsg listed:

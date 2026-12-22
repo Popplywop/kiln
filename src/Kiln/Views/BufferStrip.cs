@@ -15,12 +15,49 @@ internal static class BufferStrip
 
     private const string Separator = "│";
 
-    private readonly record struct Piece(string Text, Style Style, int Width);
+    private readonly record struct Piece(string Text, Style Style, int Width, int Tab = -1);
+
+    /// <summary>
+    /// Columns the strip may take in the editor box's top edge, and the database name shown at its right-hand end
+    /// (empty when there is no room for it): between the corners, a border cell each side; the database keeps a
+    /// cell of its own and gives way when tabs need the room.
+    /// </summary>
+    public static (int Budget, string Database) Budget(KilnModel m)
+    {
+        var database = m.Info?.Database is { Length: > 0 } db ? $" {db} " : "";
+        var paneWidth = m.Width - (m.ExplorerShown ? m.ExplorerWidth : 0);
+        var room = paneWidth - 4;
+        if (database.Length > 0 && room - database.Length - 1 < Math.Min(room, 24)) database = "";
+        return (room - (database.Length > 0 ? database.Length + 1 : 0), database);
+    }
 
     /// <summary>The strip for <paramref name="tabs"/> in at most <paramref name="width"/> columns.</summary>
     public static StyledText Build(IReadOnlyList<BufferTab> tabs, int width)
     {
-        if (tabs.Count == 0 || width <= 0) return new StyledText([]);
+        if (Layout(tabs, width) is not var (lo, hi, squeeze, counts)) return new StyledText([]);
+        return Compose(tabs, lo, hi, squeeze, counts);
+    }
+
+    /// <summary>
+    /// The index (0-based, in <paramref name="tabs"/>) of the tab drawn at column <paramref name="x"/> of the strip built
+    /// for <paramref name="width"/>, or -1 when that column is a separator, a count of hidden tabs or past the end.
+    /// </summary>
+    public static int TabAt(IReadOnlyList<BufferTab> tabs, int width, int x)
+    {
+        if (Layout(tabs, width) is not var (lo, hi, squeeze, counts)) return -1;
+        var col = 0;
+        foreach (var piece in Pieces(tabs, lo, hi, squeeze, counts))
+        {
+            if (x < col + piece.Width) return piece.Tab;
+            col += piece.Width;
+        }
+        return -1;
+    }
+
+    // Which tabs are shown, how far names are cut, and whether the counts of hidden tabs fit.
+    private static (int Lo, int Hi, int Squeeze, bool Counts)? Layout(IReadOnlyList<BufferTab> tabs, int width)
+    {
+        if (tabs.Count == 0 || width <= 0) return null;
         var active = Math.Max(0, tabs.ToList().FindIndex(t => t.Active));
 
         // As many tabs as fit, growing from the active one: right first, then left, so what comes next is in view.
@@ -37,8 +74,8 @@ internal static class BufferStrip
         // the hidden ones, which are only a courtesy.
         var squeeze = 0;
         while (Cost(tabs, lo, hi, squeeze) > width && squeeze < MaxName) squeeze++;
-        if (Cost(tabs, lo, hi, squeeze) > width) return Compose(tabs, active, active, squeeze, counts: false);
-        return Compose(tabs, lo, hi, squeeze);
+        if (Cost(tabs, lo, hi, squeeze) > width) return (active, active, squeeze, false);
+        return (lo, hi, squeeze, true);
     }
 
     /// <summary>The strip as plain text, for tests and for sizing.</summary>
@@ -60,15 +97,15 @@ internal static class BufferStrip
             if (i > lo && !tab.Active && !tabs[i - 1].Active) yield return Of(Separator, Theming.Muted);
 
             var chip = tab.Active ? Theming.Accent.Reverse(true) : Theming.Muted;
-            yield return Of($" {tab.Number} {Shorten(tab.Name, squeeze)}", chip);
-            if (tab.Dirty) yield return Of(" ●", tab.Active ? chip : Theming.Warning);
-            if (tab.Running) yield return Of(" ▶", tab.Active ? chip : Theming.Success);
-            yield return Of(" ", chip);
+            yield return Of($" {tab.Number} {Shorten(tab.Name, squeeze)}", chip, i);
+            if (tab.Dirty) yield return Of(" ●", tab.Active ? chip : Theming.Warning, i);
+            if (tab.Running) yield return Of(" ▶", tab.Active ? chip : Theming.Success, i);
+            yield return Of(" ", chip, i);
         }
         if (counts && hi < tabs.Count - 1) yield return Of($" {tabs.Count - 1 - hi}›", Theming.Muted);
     }
 
-    private static Piece Of(string text, Style style) => new(text, style, TextUtils.VisualWidth(text));
+    private static Piece Of(string text, Style style, int tab = -1) => new(text, style, TextUtils.VisualWidth(text), tab);
 
     private static string Shorten(string name, int squeeze)
     {
