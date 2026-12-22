@@ -50,6 +50,40 @@ public class SchemaLoadTests
     }
 
     [Fact]
+    public async Task Columns_say_whether_they_are_identity_computed_or_have_a_default()
+    {
+        var snapshot = await LoadAdventureWorksAsync();
+
+        var product = snapshot.FindObject("Production", "Product")!;
+        Assert.True(product.Columns.Single(c => c.Name == "ProductID").Identity);
+        Assert.False(product.Columns.Single(c => c.Name == "Name").Identity);
+        Assert.NotNull(product.Columns.Single(c => c.Name == "ModifiedDate").Default);
+        Assert.True(snapshot.FindObject("Sales", "SalesOrderHeader")!.Columns.Single(c => c.Name == "TotalDue").Computed);
+    }
+
+    [Fact]
+    public async Task Tables_carry_a_row_count_and_views_do_not()
+    {
+        var snapshot = await LoadAdventureWorksAsync();
+
+        Assert.Equal(504, snapshot.FindObject("Production", "Product")!.Rows);
+        Assert.Null(snapshot.FindObject("Sales", "vIndividualCustomer")!.Rows);
+    }
+
+    [Fact]
+    public async Task A_scalar_function_knows_what_it_returns_and_T_SQL_parameters_have_no_catalog_default()
+    {
+        var snapshot = await LoadAdventureWorksAsync();
+
+        var scalar = snapshot.FindRoutine("dbo", "ufnGetStock")!;
+        Assert.Equal("int", scalar.Returns);
+        Assert.DoesNotContain(scalar.Parameters, p => p.Name.Length == 0);
+        Assert.Null(snapshot.FindRoutine("dbo", "uspGetBillOfMaterials")!.Returns);
+        // The catalog keeps defaults for CLR routines only; for T-SQL ones they are read from the definition (see RoutineDefaults).
+        Assert.All(snapshot.FindRoutine("dbo", "uspGetBillOfMaterials")!.Parameters, p => Assert.False(p.HasDefault));
+    }
+
+    [Fact]
     public async Task System_catalog_views_are_there_and_other_shipped_objects_are_not()
     {
         var snapshot = await LoadAdventureWorksAsync();

@@ -16,14 +16,18 @@ public enum SchemaObjectKind
 /// <param name="Name">The column's name.</param>
 /// <param name="Type">The type as <c>CREATE TABLE</c> writes it, such as <c>nvarchar(50)</c>.</param>
 /// <param name="Nullable">Whether it allows NULL.</param>
-public sealed record SchemaColumn(string Name, string Type, bool Nullable);
+/// <param name="Identity">Whether it is an identity column.</param>
+/// <param name="Computed">Whether it is a computed column.</param>
+/// <param name="Default">The expression of its default constraint as the server stores it (<c>((0))</c>), or null.</param>
+public sealed record SchemaColumn(string Name, string Type, bool Nullable, bool Identity = false, bool Computed = false, string? Default = null);
 
 /// <summary>A table or view with its columns in order.</summary>
 /// <param name="Schema">The schema's name.</param>
 /// <param name="Name">The object's name.</param>
 /// <param name="Kind">Table or view.</param>
 /// <param name="Columns">The columns, in <c>column_id</c> order.</param>
-public sealed record SchemaObject(string Schema, string Name, SchemaObjectKind Kind, IReadOnlyList<SchemaColumn> Columns);
+/// <param name="Rows">The row count the server keeps in <c>sys.partitions</c> (an estimate), for tables; null when not read or not a table.</param>
+public sealed record SchemaObject(string Schema, string Name, SchemaObjectKind Kind, IReadOnlyList<SchemaColumn> Columns, long? Rows = null);
 
 /// <summary>What a routine is.</summary>
 public enum RoutineKind
@@ -42,14 +46,16 @@ public enum RoutineKind
 /// <param name="Name">The name with its <c>@</c>.</param>
 /// <param name="Type">The type as <c>CREATE PROCEDURE</c> writes it.</param>
 /// <param name="Output">Whether it is an OUTPUT parameter.</param>
-public sealed record SchemaParameter(string Name, string Type, bool Output);
+/// <param name="HasDefault">Whether it has a default, so a caller may leave it out.</param>
+public sealed record SchemaParameter(string Name, string Type, bool Output, bool HasDefault = false);
 
 /// <summary>A stored procedure or function.</summary>
 /// <param name="Schema">The schema's name.</param>
 /// <param name="Name">The routine's name.</param>
 /// <param name="Kind">Procedure, scalar function or table function.</param>
 /// <param name="Parameters">Its parameters in order.</param>
-public sealed record SchemaRoutine(string Schema, string Name, RoutineKind Kind, IReadOnlyList<SchemaParameter> Parameters);
+/// <param name="Returns">What a scalar function returns (<c>int</c>); null for anything else.</param>
+public sealed record SchemaRoutine(string Schema, string Name, RoutineKind Kind, IReadOnlyList<SchemaParameter> Parameters, string? Returns = null);
 
 /// <summary>
 /// What completion knows about one database: its tables, views, columns, routines and schemas, read once
