@@ -112,8 +112,22 @@ public sealed class QueryRunner
             var total = Stopwatch.StartNew();
             var connection = session.Connection;
             connection.InfoMessage += OnInfoMessage;
+            var planOn = false;
             try
             {
+                if (options.Plan != PlanMode.None)
+                {
+                    var errorsBefore = _errors;
+                    await RunHiddenAsync(PlanSwitch(options.Plan, on: true), ct).ConfigureAwait(false);
+                    planOn = true;
+                    // Typically no SHOWPLAN permission: say so and run nothing rather than the script for real.
+                    if (_errors > errorsBefore)
+                    {
+                        await FlushAsync().ConfigureAwait(false);
+                        await WriteAsync(new QueryCompleted(total.Elapsed, _errors)).ConfigureAwait(false);
+                        return;
+                    }
+                }
                 for (var i = 0; i < batches.Count; i++)
                 {
                     var batch = batches[i];
@@ -145,9 +159,30 @@ public sealed class QueryRunner
             }
             finally
             {
+                // The switch belongs to the session, which outlives this run: left on, the next query would
+                // return a plan instead of rows. So it is turned off whatever happened, cancel included,
+                // before the stream ends and the session is handed back.
+                if (planOn && session.IsOpen) await SwitchPlanOffAsync().ConfigureAwait(false);
                 connection.InfoMessage -= OnInfoMessage;
                 writer.TryComplete();
             }
+        }
+
+        private static string PlanSwitch(PlanMode mode, bool on) =>
+            (mode == PlanMode.Estimated ? "SET SHOWPLAN_XML " : "SET STATISTICS XML ") + (on ? "ON" : "OFF");
+
+        // Runs a statement of Kiln's own: not a batch of the script, so no batch events and no script lines.
+        private async Task RunHiddenAsync(string sql, CancellationToken ct)
+        {
+            _batchIndex = -1;
+            await ExecuteBatchAsync(new ScriptBatch(sql, 0, 1, 1), ct).ConfigureAwait(false);
+            await FlushAsync().ConfigureAwait(false);
+        }
+
+        private async Task SwitchPlanOffAsync()
+        {
+            try { await RunHiddenAsync(PlanSwitch(options.Plan, on: false), CancellationToken.None).ConfigureAwait(false); }
+            catch (OperationCanceledException) { /* the consumer is gone; the switch itself has been sent */ }
         }
 
         private async Task ExecuteBatchAsync(ScriptBatch batch, CancellationToken ct)
