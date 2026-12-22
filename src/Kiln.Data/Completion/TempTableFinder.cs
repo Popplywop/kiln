@@ -25,7 +25,7 @@ internal static class TempTableFinder
         }
 
         // SELECT ... INTO #t: the columns of the select list.
-        var builder = new ScopeBuilder(w, schema, null);
+        var builder = new ScopeBuilder(w, schema, null, new RemoteAccess(null, schema));
         var starts = builder.StatementStarts();
         for (var s = 0; s < starts.Count; s++)
         {

@@ -19,6 +19,15 @@ internal sealed class Source
 
     /// <summary>The columns it has, as far as they can be known; empty for what cannot be looked into.</summary>
     public IReadOnlyList<SchemaColumn> Columns { get; init; } = [];
+
+    /// <summary>Whether it was looked for in another database or on a linked server: its columns are then what that answered, and the connected database is not asked.</summary>
+    public bool Remote { get; init; }
+
+    /// <summary>Anything but <see cref="RemoteStatus.Ready"/> means the columns have not arrived (or could not be read).</summary>
+    public RemoteStatus Status { get; init; } = RemoteStatus.Ready;
+
+    /// <summary>Why the columns could not be read, when <see cref="Status"/> is <see cref="RemoteStatus.Failed"/>.</summary>
+    public string? Error { get; init; }
 }
 
 /// <summary>One <c>SELECT</c>'s worth of tokens, with what it reads from. Subqueries are child scopes.</summary>
@@ -62,13 +71,18 @@ internal sealed class ScopeBuilder
     private readonly SqlWindow _w;
     private readonly SchemaSnapshot _schema;
     private readonly Func<string, IReadOnlyList<SchemaColumn>?>? _temp;
+    private readonly RemoteAccess _remote;
 
-    /// <summary>A builder over <paramref name="window"/>; <paramref name="temp"/> finds the columns of a <c>#temp</c> table by name.</summary>
-    public ScopeBuilder(SqlWindow window, SchemaSnapshot schema, Func<string, IReadOnlyList<SchemaColumn>?>? temp)
+    /// <summary>
+    /// A builder over <paramref name="window"/>; <paramref name="temp"/> finds the columns of a <c>#temp</c> table by name,
+    /// <paramref name="remote"/> those of a table named with a database or a linked server in front.
+    /// </summary>
+    public ScopeBuilder(SqlWindow window, SchemaSnapshot schema, Func<string, IReadOnlyList<SchemaColumn>?>? temp, RemoteAccess remote)
     {
         _w = window;
         _schema = schema;
         _temp = temp;
+        _remote = remote;
     }
 
     // ── Statements ───────────────────────────────────────────────────────────
@@ -237,10 +251,18 @@ internal sealed class ScopeBuilder
         if (!_w.IsName(i) && _w.KindAt(i) != Tk.Var) return i;
         var parts = new List<string>();
         var k = i;
+        // db..table leaves the schema out: that part is kept, empty, so the others stay where they are.
+        var afterDot = false;
         while (true)
         {
-            if (_w.IsName(k) || _w.KindAt(k) == Tk.Var) parts.Add(_w.Name(k));
-            else if (_w.IsPunct(k, '.')) { k++; continue; }
+            if (_w.IsName(k) || _w.KindAt(k) == Tk.Var) { parts.Add(_w.Name(k)); afterDot = false; }
+            else if (_w.IsPunct(k, '.'))
+            {
+                if (afterDot) parts.Add("");
+                afterDot = true;
+                k++;
+                continue;
+            }
             else break;
             k++;
             if (!_w.IsPunct(k, '.')) break;
@@ -275,6 +297,9 @@ internal sealed class ScopeBuilder
             Schema = source.Schema,
             Table = pivoted ? null : source.Table,
             Columns = pivoted ? [] : source.Columns,
+            Remote = source.Remote,
+            Status = pivoted ? RemoteStatus.Ready : source.Status,
+            Error = source.Error,
         });
         return next;
     }
@@ -322,8 +347,10 @@ internal sealed class ScopeBuilder
         while (_w.IsName(k) || _w.KindAt(k) == Tk.Var)
         {
             parts.Add(_w.Name(k++));
-            if (_w.IsPunct(k, '.')) k++;
-            else break;
+            if (!_w.IsPunct(k, '.')) break;
+            k++;
+            // db..table
+            if (_w.IsPunct(k, '.')) { parts.Add(""); k++; }
         }
         if (parts.Count == 0) return Math.Max(i, k);
         scope.IntoTarget = parts;
@@ -338,25 +365,64 @@ internal sealed class ScopeBuilder
 
     // ── Names ────────────────────────────────────────────────────────────────
 
-    private (string Display, string? Schema, SchemaObject? Table, IReadOnlyList<SchemaColumn> Columns) Resolve(List<string> parts, Scope scope)
+    private readonly record struct Resolution(string Display, string? Schema, SchemaObject? Table, IReadOnlyList<SchemaColumn> Columns,
+        bool Remote = false, RemoteStatus Status = RemoteStatus.Ready, string? Error = null);
+
+    private Resolution Resolve(List<string> parts, Scope scope)
     {
+        if (parts.Count >= 3 && ResolveRemote(parts) is { } far) return far;
         var name = parts[^1];
         var schema = parts.Count >= 2 ? parts[^2] : null;
         if (schema is null)
         {
             for (var s = scope; s is not null; s = s.Parent)
             {
-                if (s.Ctes.TryGetValue(name, out var cte)) return ("CTE", null, null, cte.Columns);
+                if (s.Ctes.TryGetValue(name, out var cte)) return new Resolution("CTE", null, null, cte.Columns);
             }
             if (name.StartsWith('#'))
-                return ("temp table", null, null, _temp?.Invoke(name) ?? []);
-            if (name.StartsWith('@')) return ("table variable", null, null, []);
+                return new Resolution("temp table", null, null, _temp?.Invoke(name) ?? []);
+            if (name.StartsWith('@')) return new Resolution("table variable", null, null, []);
         }
         var table = _schema.FindObject(schema, name);
         return table is null
-            ? (string.Join('.', parts), schema, null, [])
-            : ($"{table.Schema}.{table.Name}", table.Schema, table, table.Columns);
+            ? new Resolution(string.Join('.', parts), schema, null, [])
+            : new Resolution($"{table.Schema}.{table.Name}", table.Schema, table, table.Columns);
     }
+
+    /// <summary>
+    /// A table written with three or four parts: <c>db.schema.table</c> (a database of this server) or
+    /// <c>linked.db.schema.table</c>. Null for a name this does not recognise as either, which is then read as it always was,
+    /// by its last two parts in the connected database. An empty schema (<c>db..table</c>) is looked for as written, without one.
+    /// </summary>
+    private Resolution? ResolveRemote(List<string> parts)
+    {
+        var display = string.Join('.', parts);
+        if (parts.Count == 3 && _remote.IsDatabase(parts[0]))
+        {
+            var schema = parts[1].Length == 0 ? null : parts[1];
+            if (_remote.IsCurrent(parts[0]))
+            {
+                var here = _schema.FindObject(schema, parts[2]);
+                return here is null ? new Resolution(display, schema, null, [], Remote: true) : new Resolution($"{here.Schema}.{here.Name}", here.Schema, here, here.Columns, Remote: true);
+            }
+            var answer = _remote.Database(parts[0]);
+            if (answer.Status != RemoteStatus.Ready) return new Resolution(display, schema, null, [], true, answer.Status, answer.Error);
+            var there = answer.Value!.FindObject(schema, parts[2]);
+            return there is null ? new Resolution(display, schema, null, [], Remote: true) : new Resolution(display, there.Schema, there, there.Columns, Remote: true);
+        }
+        if (parts.Count == 4 && _remote.IsLinked(parts[0]))
+        {
+            var answer = _remote.Columns(parts[0], parts[1], parts[2].Length == 0 ? SchemaSnapshot.DefaultSchema : parts[2], parts[3]);
+            return new Resolution(display, parts[2], null, answer.Status == RemoteStatus.Ready ? answer.Value! : [], true, answer.Status, answer.Error);
+        }
+        return null;
+    }
+
+    /// <summary>The columns of a table named with three or four parts, as <see cref="Resolve"/> finds them; null when the name is not one.</summary>
+    public Source? ResolveFar(List<string> parts) =>
+        ResolveRemote(parts) is { } r
+            ? new Source { Display = r.Display, Schema = r.Schema, Table = r.Table, Columns = r.Columns, Remote = true, Status = r.Status, Error = r.Error }
+            : null;
 
     /// <summary>
     /// The columns a query produces, from its select list: the name after <c>AS</c>, <c>name = expr</c>,
