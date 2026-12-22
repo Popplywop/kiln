@@ -11,7 +11,8 @@ namespace Kiln.Tests.History;
 
 public sealed class KilnModelHistoryTests : IDisposable
 {
-    private static readonly DateTimeOffset T0 = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+    // In this machine's zone, so the list (which shows local time) prints it as written here.
+    private static readonly DateTimeOffset T0 = new(2026, 1, 1, 12, 0, 0, TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 1, 1, 12, 0, 0)));
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "kiln-tests-" + Guid.NewGuid().ToString("N"));
 
     public void Dispose()
@@ -240,6 +241,15 @@ public sealed class KilnModelHistoryTests : IDisposable
         Assert.Empty(HistoryFilter.Apply(all, "orders master"));
     }
 
+    [Fact]
+    public void A_run_recorded_in_UTC_is_listed_at_the_local_time()
+    {
+        var at = new DateTimeOffset(2026, 12, 22, 12, 37, 0, TimeSpan.Zero);
+        var entry = new HistoryEntry(at, "srv", "Sales", "select 1", 4, 1, HistoryStatus.Success);
+        var local = TimeZoneInfo.ConvertTime(at, TimeZoneInfo.Local);
+        Assert.Equal(local.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture), HistoryFilter.Stamp(entry));
+    }
+
     [Theory]
     [InlineData(0, "0ms")]
     [InlineData(999, "999ms")]
@@ -260,7 +270,8 @@ public sealed class KilnModelHistoryTests : IDisposable
 
 public sealed class HistoryViewTests
 {
-    private static readonly DateTimeOffset T0 = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+    // In this machine's zone, so the list (which shows local time) prints it as written here.
+    private static readonly DateTimeOffset T0 = new(2026, 1, 1, 12, 0, 0, TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 1, 1, 12, 0, 0)));
 
     private static KilnModel Open(params HistoryEntry[] entries)
     {
