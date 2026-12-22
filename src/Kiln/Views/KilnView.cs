@@ -47,7 +47,9 @@ internal static class KilnView
             ? StatusBar.CommandLine(prompt, vim)
             : m.Overlay is null && m.ExplorerShown && m.Focus == Pane.Explorer && m.Explorer.Filtering
                 ? FilterLine(m.Explorer)
-                : new HelpBar(KilnKeys.Help(m.KeyContext)) { KeyStyle = Theming.Accent });
+                : m.Overlay is null && m.Focus == Pane.Results && m.Results is { Tab: ResultsTab.Results, CurrentSet.FilterInput: { } rowFilter }
+                    ? GridFilterLine(rowFilter)
+                    : new HelpBar(KilnKeys.Help(m.KeyContext)) { KeyStyle = Theming.Accent });
 
         IWidget main = new Container(Axis.Vertical, [.. panes]);
         // The completion list is the top layer; a dialog (which has the keys) takes it away, so they never meet.
@@ -160,6 +162,14 @@ internal static class KilnView
     ])
     { Height = SizeConstraint.Fixed(1) };
 
+    // The grid's filter line takes the help bar's row while it is open, as the explorer's does.
+    private static IWidget GridFilterLine(TextInputState input) => new Container(Axis.Horizontal,
+    [
+        new TextBlock("filter /", Theming.Accent) { Wrap = false, Width = SizeConstraint.Fixed(8) },
+        new TextInput(input, "text, column:text, column=value (enter keeps it, esc clears it)") { HasFocus = true },
+    ])
+    { Height = SizeConstraint.Fixed(1) };
+
     private static IWidget ResultsPane(KilnModel m, int rows)
     {
         var r = m.Results;
@@ -185,9 +195,14 @@ internal static class KilnView
 
     private static string Strip(ResultsState r, ResultSetState set, bool boxed)
     {
-        var rowsText = set.Rows.Count.ToString("N0", CultureInfo.InvariantCulture) + (set.Rows.Count == 1 ? " row" : " rows");
+        // With a filter: "12 of 121,317 rows"; the sort and the filter text say what the grid is looking through.
+        var filtered = set.View.Filter is not null;
+        var rowsText = (filtered ? set.ViewCount.ToString("N0", CultureInfo.InvariantCulture) + " of " : "")
+            + set.Rows.Count.ToString("N0", CultureInfo.InvariantCulture) + (set.Rows.Count == 1 ? " row" : " rows");
         var strip = $" Set {r.Current + 1} of {r.Sets.Count} · {rowsText}{(set.Completed ? "" : " …")} · {set.Columns.Count} columns"
-            + (set.Rows.Count > 0 ? $" · row {set.Grid.SelectedIndex + 1}, column {Math.Max(1, set.Grid.SelectedColumn)}" : "");
+            + (set.View.SortColumn >= 0 ? $" · by {set.Columns[set.View.SortColumn].DisplayName} {(set.View.Descending ? "▼" : "▲")}" : "")
+            + (filtered ? $" · /{set.View.FilterText}" : "")
+            + (set.ViewCount > 0 ? $" · row {set.Grid.SelectedIndex + 1}, column {Math.Max(1, set.Grid.SelectedColumn)}" : "");
         return boxed ? strip + " " : strip;
     }
 

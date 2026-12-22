@@ -96,6 +96,17 @@ internal sealed partial record KilnModel
                 return (this with { Results = Results.WithTab(ResultsTab.Messages), Focus = Pane.Results, Maximized = Maximized == Pane.Editor ? null : Maximized }).Relayout();
             case "connect" or "conn":
                 return ConnectCommand(ex.Args);
+            // The results grid's own commands, for a keyboard that has Vim in its fingers; the grid keys are s, / and Enter.
+            case "filter" or "filt":
+                return Route(new FilterGridMsg(ex.Args.Length > 0 ? ex.Args : null));
+            case "nofilter" or "nofilt":
+                return Route(new ClearFilterMsg());
+            case "sort":
+                return Route(new SortGridMsg());
+            case "nosort":
+                return Route(new ClearSortMsg());
+            case "cell" or "view":
+                return Route(new ViewCellMsg());
         }
         return Say($"Not an editor command: {ex.Name}", error: true);
     }

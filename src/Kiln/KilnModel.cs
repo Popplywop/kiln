@@ -149,7 +149,8 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         Completing: ActiveCompletion is not null,
         ExplorerAvailable: CanShowExplorer,
         Errors: Results.JumpableErrors > 0,
-        ErrorSelected: Focus == Pane.Results && Results.Tab == ResultsTab.Messages && Results.SelectedErrorLine is not null);
+        ErrorSelected: Focus == Pane.Results && Results.Tab == ResultsTab.Messages && Results.SelectedErrorLine is not null,
+        GridFiltered: Results is { Tab: ResultsTab.Results, CurrentSet.View.FilterText.Length: > 0 });
 
     /// <summary>
     /// The first model for a launch: connecting at once when the target is known (and needs no

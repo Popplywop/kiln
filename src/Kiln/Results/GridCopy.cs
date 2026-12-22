@@ -14,14 +14,14 @@ internal static class GridCopy
 {
     /// <summary>The cell at data column <paramref name="column"/> (0-based) of <paramref name="row"/>.</summary>
     public static string Cell(ResultSetState set, int row, int column) =>
-        Text(set.Rows[row], set, column);
+        Text(set.Visible[row], set, column);
 
     /// <summary>One row as a line; with <paramref name="headers"/>, the column names above it.</summary>
     public static string Row(ResultSetState set, int row, bool headers)
     {
         var sb = new StringBuilder();
         if (headers) Line(sb, set.Columns.Select(c => c.DisplayName));
-        Line(sb, Enumerable.Range(0, set.Columns.Count).Select(c => Text(set.Rows[row], set, c)));
+        Line(sb, Enumerable.Range(0, set.Columns.Count).Select(c => Text(set.Visible[row], set, c)));
         return sb.ToString().TrimEnd('\n');
     }
 
@@ -30,7 +30,7 @@ internal static class GridCopy
     {
         var sb = new StringBuilder();
         if (header) Line(sb, [set.Columns[column].DisplayName]);
-        foreach (var row in set.Rows) Line(sb, [Text(row, set, column)]);
+        foreach (var row in set.Visible) Line(sb, [Text(row, set, column)]);
         return sb.ToString().TrimEnd('\n');
     }
 

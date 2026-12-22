@@ -358,7 +358,7 @@ internal sealed partial record KilnModel
             var text = string.Join('\n', Plans.PlanDetails.Lines(node).Select(l => l.PlainText));
             return (this.Say("Copied details"), Cmd.SetClipboard(Plans.PlanDetails.Title(node) + "\n" + text));
         }
-        if (Results.CurrentSet is not { } set || set.Rows.Count == 0) return this;
+        if (Results.CurrentSet is not { } set || set.ViewCount == 0) return this;
         return CopyFromGrid(GridPart.Row);
     }
 
