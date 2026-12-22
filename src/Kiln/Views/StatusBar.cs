@@ -64,6 +64,7 @@ internal static class StatusBar
         if (m.OpenTransactions > 0) parts.Add(($"TRAN {m.OpenTransactions}", Theming.Warning.Bold()));
         parts.Add((m.Notice ?? State(m), m.Notice is null ? StateStyle(m) : Style.Default));
         if (m.IncludeActualPlan) parts.Add(("actual plan on", Theming.Accent));
+        if (m.IncludeStatistics) parts.Add(("stats on", Theming.Accent));
         // Queries running in buffers that are not in front, which the state above does not speak of.
         var elsewhere = m.AllBuffers.Where((b, i) => i != m.ActiveIndex && b.IsBusy).Count();
         if (elsewhere > 0) parts.Add(($"▶ {elsewhere} running in {(elsewhere == 1 ? "another buffer" : "other buffers")}", Theming.Success));

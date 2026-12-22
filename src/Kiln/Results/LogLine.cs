@@ -14,6 +14,9 @@ internal enum LogKind
 
     /// <summary>Run bookkeeping: completion time, cancellation.</summary>
     Meta,
+
+    /// <summary>A line of STATISTICS IO or TIME, which the Stats tab has as numbers; shown muted.</summary>
+    Stats,
 }
 
 /// <summary>One display line of the Messages tab.</summary>

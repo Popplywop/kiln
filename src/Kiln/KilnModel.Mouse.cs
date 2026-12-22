@@ -98,13 +98,7 @@ internal sealed partial record KilnModel
         if (click.Row == barRow)
         {
             var tab = ResultTabs.TabAt(ResultTabs.Labels(Results), click.Col - (pane.Col + (boxed ? 1 : 0)));
-            return tab switch
-            {
-                0 => model with { Results = Results.WithTab(ResultsTab.Results) },
-                1 => model with { Results = Results.WithTab(ResultsTab.Messages) },
-                2 when Results.Plan.HasPlan => model with { Results = Results.WithTab(ResultsTab.Plan) },
-                _ => model,
-            };
+            return ResultTabs.At(Results, tab) is { } clicked ? model with { Results = Results.WithTab(clicked) } : model;
         }
 
         // A click on a Messages line puts the cursor there, and goes to the line of the error it is part of.
@@ -186,6 +180,8 @@ internal sealed partial record KilnModel
                     for (var i = 0; i < WheelLines; i++) plan = plan.HandleKey(new KeyMsg(direction < 0 ? ConsoleKey.UpArrow : ConsoleKey.DownArrow, null));
                     return this with { Results = Results with { Plan = plan } };
                 }
+            case ResultsTab.Stats:
+                return this with { Results = Results with { Stats = Results.Stats.Scrolled(direction * WheelLines) } };
             case ResultsTab.Messages:
                 return this with { Results = Results with { LogScroll = direction < 0 ? Results.LogScroll.MoveUp(WheelLines) : Results.LogScroll.MoveDown(WheelLines) } };
         }

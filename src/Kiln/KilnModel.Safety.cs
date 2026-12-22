@@ -70,7 +70,7 @@ internal sealed partial record KilnModel
                 if (answer == "r")
                 {
                     var r = risky.Request;
-                    return (this with { Overlay = null }).StartRun(r.Script, r.StartLine, r.LastLine, r.Plan, confirmed: true);
+                    return (this with { Overlay = null }).StartRun(r.Script, r.StartLine, r.LastLine, r.Plan, r.Statistics, confirmed: true);
                 }
                 // Enter is not an answer: the question is about something that cannot be taken back.
                 return k.Key == ConsoleKey.Escape || answer is "c" or "n" ? (this with { Overlay = null }).Say("Not run.") : this;

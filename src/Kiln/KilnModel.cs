@@ -64,6 +64,12 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
     /// </summary>
     public bool IncludeActualPlan { get; init; }
 
+    /// <summary>
+    /// Whether runs include STATISTICS IO and TIME (the Stats tab). Like <see cref="IncludeActualPlan"/> one setting for
+    /// the window: a mode of working, which a buffer opened later should not silently lack.
+    /// </summary>
+    public bool IncludeStatistics { get; init; }
+
     /// <summary>The focused pane.</summary>
     public Pane Focus { get; init; } = Pane.Editor;
 
@@ -146,6 +152,8 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         OnPlan: Results.Tab == ResultsTab.Plan,
         MissingIndex: Results.Plan.MissingIndex is not null,
         ActualPlan: IncludeActualPlan,
+        Statistics: IncludeStatistics,
+        HasStats: Results.Stats.HasData,
         Completing: ActiveCompletion is not null,
         ExplorerAvailable: CanShowExplorer,
         Errors: Results.JumpableErrors > 0,
@@ -195,7 +203,7 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         foreach (var buffer in AllBuffers)
         {
             if (buffer.Run is { } run && buffer.Session is { } session)
-                subs.Add((RunSubscription.Key(run.Id), RunSubscription.Create(session, run.Script, run.StartLine, run.Id, run.Handle, new QueryRunOptions(Plan: run.Plan, CommandTimeoutSeconds: run.TimeoutSeconds, MaxRows: run.MaxRows))));
+                subs.Add((RunSubscription.Key(run.Id), RunSubscription.Create(session, run.Script, run.StartLine, run.Id, run.Handle, new QueryRunOptions(Plan: run.Plan, CommandTimeoutSeconds: run.TimeoutSeconds, MaxRows: run.MaxRows, Statistics: run.Statistics))));
         }
         if (subs.Count > 0) subs.Add(("kiln/clock", Sub.Interval(ClockInterval, now => new ClockMsg(now))));
         return subs;

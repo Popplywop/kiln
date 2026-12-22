@@ -106,6 +106,7 @@ public sealed class QueryRunner
         private int _resultSetIndex = -1;
         private int _errors;
         private int _batchErrors;
+        private volatile bool _muted;
 
         public async Task RunAsync(IReadOnlyList<ScriptBatch> batches, CancellationToken ct)
         {
@@ -113,8 +114,15 @@ public sealed class QueryRunner
             var connection = session.Connection;
             connection.InfoMessage += OnInfoMessage;
             var planOn = false;
+            var statisticsOn = false;
             try
             {
+                if (options.Statistics && options.Plan != PlanMode.Estimated)
+                {
+                    // Set first: a cancel that lands while the switch is in flight must still turn it off.
+                    statisticsOn = true;
+                    await RunHiddenAsync(StatisticsSwitch(on: true), ct).ConfigureAwait(false);
+                }
                 if (options.Plan != PlanMode.None)
                 {
                     var errorsBefore = _errors;
@@ -163,10 +171,14 @@ public sealed class QueryRunner
                 // return a plan instead of rows. So it is turned off whatever happened, cancel included,
                 // before the stream ends and the session is handed back.
                 if (planOn && session.IsOpen) await SwitchPlanOffAsync().ConfigureAwait(false);
+                // The same for STATISTICS IO and TIME: left on, every later query of the session would chatter.
+                if (statisticsOn && session.IsOpen) await SwitchStatisticsOffAsync().ConfigureAwait(false);
                 connection.InfoMessage -= OnInfoMessage;
                 writer.TryComplete();
             }
         }
+
+        private static string StatisticsSwitch(bool on) => "SET STATISTICS IO, TIME " + (on ? "ON" : "OFF");
 
         private static string PlanSwitch(PlanMode mode, bool on) =>
             (mode == PlanMode.Estimated ? "SET SHOWPLAN_XML " : "SET STATISTICS XML ") + (on ? "ON" : "OFF");
@@ -182,6 +194,16 @@ public sealed class QueryRunner
         private async Task SwitchPlanOffAsync()
         {
             try { await RunHiddenAsync(PlanSwitch(options.Plan, on: false), CancellationToken.None).ConfigureAwait(false); }
+            catch (OperationCanceledException) { /* the consumer is gone; the switch itself has been sent */ }
+        }
+
+        private async Task SwitchStatisticsOffAsync()
+        {
+            // OFF is itself a statement that reports its time, after the run's last event; nothing in the stream may follow QueryCompleted.
+            // The cancelled batch's last messages can still be on their way for the same reason, so what is queued goes too.
+            _muted = true;
+            lock (_gate) _pending = [];
+            try { await RunHiddenAsync(StatisticsSwitch(on: false), CancellationToken.None).ConfigureAwait(false); }
             catch (OperationCanceledException) { /* the consumer is gone; the switch itself has been sent */ }
         }
 
@@ -422,6 +444,7 @@ public sealed class QueryRunner
 
         private void Enqueue(QueryEvent e)
         {
+            if (_muted) return;
             lock (_gate)
             {
                 if (e is QueryError) { _errors++; _batchErrors++; }
