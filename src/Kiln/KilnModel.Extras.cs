@@ -19,6 +19,16 @@ internal sealed partial record KilnModel
                 return OnHistoryLoaded(loaded);
             case HistoryWriteFailedMsg failed:
                 return Say("Could not write history: " + failed.Error, error: true);
+            case ExportMsg:
+                return OpenExport();
+            case ExportChosenMsg chosen:
+                return OnExportChosen(chosen);
+            case ExportDoneMsg done:
+                return OnExportDone(done);
+            case ExportExistsMsg exists:
+                return OnExportExists(exists);
+            case ExportFailedMsg failed:
+                return OnExportFailed(failed);
         }
         return null;
     }
@@ -29,6 +39,10 @@ internal sealed partial record KilnModel
         {
             case HistoryOverlay h:
                 return UpdateHistory(h, msg);
+            case PickerOverlay p:
+                return UpdatePicker(p, msg);
+            case ExportPathOverlay e:
+                return UpdateExportPath(e, msg);
         }
         return null;
     }

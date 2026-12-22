@@ -32,6 +32,8 @@ internal static class OverlayView
         BuffersOverlay b => Buffers(m, b),
         OpenFileOverlay o => OpenFile(o, m),
         HistoryOverlay h => HistoryView.Render(m, h),
+        PickerOverlay p => Dialog(m, p.Title, new CommandPalette(p.State), 60, p.State.Selection.ViewportHeight + 3),
+        ExportPathOverlay e => ExportView.Render(m, e),
         SaveProfileOverlay p => Dialog(m,
             "Save connection",
             new Container(Axis.Vertical,

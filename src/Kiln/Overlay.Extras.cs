@@ -28,3 +28,19 @@ internal sealed record HistoryOverlay(
     /// <summary>The overlay with its highlight put back on the first match of the current filter.</summary>
     public HistoryOverlay Refitted() => this with { Selection = new ListState(Matches.Count, 0, 0, Rows) };
 }
+
+/// <summary>
+/// A filterable list that picks one thing and then runs its command, built on the palette's state: the
+/// export format, the database to switch to.
+/// </summary>
+/// <param name="Title">The dialog's title.</param>
+/// <param name="State">What is listed and how it is filtered.</param>
+internal sealed record PickerOverlay(string Title, CommandPaletteState State) : Overlay;
+
+/// <summary>The prompt for where an export goes: a path, then (when it exists) the question whether to replace it.</summary>
+/// <param name="Format">What is being written.</param>
+/// <param name="Path">The path typed so far.</param>
+/// <param name="ConfirmOverwrite">The file at <paramref name="Path"/> exists and the user is being asked.</param>
+/// <param name="Writing">The write is in flight.</param>
+/// <param name="Error">Why the last attempt failed.</param>
+internal sealed record ExportPathOverlay(Data.Export.ExportFormat Format, TextInputState Path, bool ConfirmOverwrite = false, bool Writing = false, string? Error = null) : Overlay;
