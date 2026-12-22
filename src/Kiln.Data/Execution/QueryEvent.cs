@@ -26,10 +26,20 @@ public sealed record ResultSetStarted(int BatchIndex, int ResultSetIndex, IReadO
 /// </summary>
 public sealed record RowsReceived(int BatchIndex, int ResultSetIndex, IReadOnlyList<object?[]> Rows) : QueryEvent;
 
+/// <summary>
+/// A result set reached <see cref="QueryRunOptions.MaxRows"/>: no more of its rows are delivered, and
+/// <see cref="ResultSetCompleted"/> follows at once. The server still sends the rest and the runner reads past it without
+/// keeping it, so a later statement of the batch is not lost to a cancel.
+/// </summary>
+/// <param name="BatchIndex">Batch it belongs to.</param>
+/// <param name="ResultSetIndex">As in <see cref="ResultSetStarted"/>.</param>
+/// <param name="Limit">The limit that was reached.</param>
+public sealed record ResultSetTruncated(int BatchIndex, int ResultSetIndex, long Limit) : QueryEvent;
+
 /// <summary>A result set has no more rows.</summary>
 /// <param name="BatchIndex">Batch it belongs to.</param>
 /// <param name="ResultSetIndex">As in <see cref="ResultSetStarted"/>.</param>
-/// <param name="RowCount">Total rows it returned.</param>
+/// <param name="RowCount">Rows delivered: all it returned, or <see cref="QueryRunOptions.MaxRows" /> after a <see cref="ResultSetTruncated"/>.</param>
 public sealed record ResultSetCompleted(int BatchIndex, int ResultSetIndex, long RowCount) : QueryEvent;
 
 /// <summary>

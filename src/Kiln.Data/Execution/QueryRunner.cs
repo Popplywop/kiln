@@ -216,6 +216,21 @@ public sealed class QueryRunner
             {
                 throw new OperationCanceledException(ct);
             }
+            catch (SqlException e) when (e.Number == TimeoutNumber && options.CommandTimeoutSeconds > 0)
+            {
+                // SqlClient's own text is "Execution Timeout Expired. The timeout period elapsed prior to completion of the
+                // operation or the server is not responding.": true, and nothing that says which setting to change.
+                await FlushAsync().ConfigureAwait(false);
+                await WriteAsync(new QueryError
+                {
+                    BatchIndex = _batchIndex,
+                    Message = $"Query timed out after {options.CommandTimeoutSeconds} s.",
+                    Number = e.Number,
+                    Severity = 11,
+                }).ConfigureAwait(false);
+                _errors++;
+                _batchErrors++;
+            }
             catch (SqlException e)
             {
                 await FlushAsync().ConfigureAwait(false);
@@ -238,6 +253,9 @@ public sealed class QueryRunner
                 await finished.CancelAsync().ConfigureAwait(false);
             }
         }
+
+        // SqlClient numbers a client-side timeout -2 (a SqlException that no server sent).
+        private const int TimeoutNumber = -2;
 
         // A batch older than this has certainly left the client; only a younger one can lose its cancel.
         private static readonly TimeSpan SentForSure = TimeSpan.FromSeconds(2);
@@ -317,6 +335,7 @@ public sealed class QueryRunner
 
             var rows = new List<object?[]>(Math.Min(options.RowBatchSize, 1024));
             long count = 0;
+            var truncated = false;
             var interval = options.EffectiveFlushInterval;
             var sinceFlush = Stopwatch.StartNew();
             while (true)
@@ -326,6 +345,15 @@ public sealed class QueryRunner
                 if (!read.IsCompleted && rows.Count > 0) await SendRowsAsync().ConfigureAwait(false);
                 if (!await read.ConfigureAwait(false)) break;
 
+                // The cap: stop keeping rows but do not cancel. A cancel would also end the rest of the batch, and
+                // "SELECT ...; UPDATE ..." must not lose its UPDATE to a limit on what is shown. NextResultAsync
+                // skips what is left without building it into rows.
+                if (options.MaxRows > 0 && count >= options.MaxRows)
+                {
+                    truncated = true;
+                    break;
+                }
+
                 var row = new object?[columns.Length];
                 for (var i = 0; i < row.Length; i++) row[i] = ReadValue(reader, i, wideDecimal[i]);
                 rows.Add(row);
@@ -333,6 +361,7 @@ public sealed class QueryRunner
                 if (rows.Count >= options.RowBatchSize || sinceFlush.Elapsed >= interval) await SendRowsAsync().ConfigureAwait(false);
             }
             await SendRowsAsync().ConfigureAwait(false);
+            if (truncated) await WriteAsync(new ResultSetTruncated(_batchIndex, resultSet, options.MaxRows)).ConfigureAwait(false);
             await WriteAsync(new ResultSetCompleted(_batchIndex, resultSet, count)).ConfigureAwait(false);
             await FlushAsync().ConfigureAwait(false);
 

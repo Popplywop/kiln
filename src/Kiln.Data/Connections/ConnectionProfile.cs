@@ -78,6 +78,8 @@ public static class ConnectionEnvironments
 /// <param name="Encrypt">Encryption requirement.</param>
 /// <param name="ApplicationName">Shown in <c>sys.dm_exec_sessions.program_name</c>.</param>
 /// <param name="Environment">What the server is for; Kiln colours and labels a buffer on it, and asks before a dangerous statement on <see cref="ConnectionEnvironment.Prod"/>.</param>
+/// <param name="QueryTimeoutSeconds">How long a batch may run on this connection before it is stopped; 0 for no limit, null to use the setting in <c>settings.json</c>.</param>
+/// <param name="MaxRows">Most rows kept of each result set on this connection; 0 for no limit, null to use the setting in <c>settings.json</c>.</param>
 public sealed record ConnectionProfile(
     string Name,
     string Server,
@@ -87,7 +89,9 @@ public sealed record ConnectionProfile(
     bool TrustServerCertificate = false,
     EncryptMode Encrypt = EncryptMode.Mandatory,
     string ApplicationName = "Kiln",
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ConnectionEnvironment Environment = ConnectionEnvironment.None)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ConnectionEnvironment Environment = ConnectionEnvironment.None,
+    int? QueryTimeoutSeconds = null,
+    int? MaxRows = null)
 {
     /// <summary>True when connecting needs a password from the user.</summary>
     [JsonIgnore]

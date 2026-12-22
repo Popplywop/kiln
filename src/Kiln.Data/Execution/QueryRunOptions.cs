@@ -5,11 +5,16 @@ namespace Kiln.Data.Execution;
 /// <param name="RowFlushInterval">Longest rows are held back before being sent on, so a slow trickle still shows up.</param>
 /// <param name="CommandTimeoutSeconds">Per-batch timeout; 0 means none, as in SSMS.</param>
 /// <param name="Plan">Whether to collect execution plans, and which kind.</param>
+/// <param name="MaxRows">
+/// Most rows kept of each result set; 0 means no limit. Rows past it are read off the connection and dropped rather than
+/// the command cancelled, so the rest of the batch still runs (see <see cref="ResultSetTruncated"/>).
+/// </param>
 public sealed record QueryRunOptions(
     int RowBatchSize = 1000,
     TimeSpan? RowFlushInterval = null,
     int CommandTimeoutSeconds = 0,
-    PlanMode Plan = PlanMode.None)
+    PlanMode Plan = PlanMode.None,
+    long MaxRows = 0)
 {
     /// <summary>The flush interval in effect: 50 ms unless set.</summary>
     public TimeSpan EffectiveFlushInterval => RowFlushInterval ?? TimeSpan.FromMilliseconds(50);
