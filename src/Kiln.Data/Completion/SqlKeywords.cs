@@ -110,7 +110,7 @@ internal static class SqlKeywords
         StatementStart(c).Concat(ExpressionWords(c)).Concat(AfterTableWords(c)).Concat(TypeWords(c)).DistinctBy(i => i.Label, StringComparer.Ordinal);
 
     private static IEnumerable<CompletionItem> Words(string[] words, KeywordCase c, int rank, string? detail = null) =>
-        words.Select(w => new CompletionItem(Cased(w, c), CompletionKind.Keyword, Cased(w, c), detail) { Rank = rank });
+        words.Select((w, i) => new CompletionItem(Cased(w, c), CompletionKind.Keyword, Cased(w, c), detail) { Rank = rank, Order = i });
 
     /// <summary>A keyword (written in capitals here) in the case the user chose.</summary>
     public static string Cased(string word, KeywordCase c, bool pascal = false) => c switch

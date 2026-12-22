@@ -133,6 +133,7 @@ public static class SqlCompleter
             return [.. scored
                 .OrderBy(s => s.Score)
                 .ThenBy(s => s.Item.Rank)
+                .ThenBy(s => s.Item.Order)
                 .ThenBy(s => s.Item.Label, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(s => s.Item.Detail, StringComparer.OrdinalIgnoreCase)
                 .Take(_options.MaxItems)

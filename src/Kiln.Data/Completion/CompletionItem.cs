@@ -45,6 +45,9 @@ public sealed record CompletionItem(string Label, CompletionKind Kind, string In
 
     /// <summary>Lower comes first among equal matches; set by the context the item was found for.</summary>
     internal int Rank { get; init; }
+
+    /// <summary>Position among equals of the same rank: the order keywords are listed in (SELECT before ALTER), where names go by spelling.</summary>
+    internal int Order { get; init; }
 }
 
 /// <summary>What completion found at a position.</summary>

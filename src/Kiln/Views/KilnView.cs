@@ -50,6 +50,8 @@ internal static class KilnView
                 : new HelpBar(KilnKeys.Help(m.KeyContext)) { KeyStyle = Theming.Accent });
 
         IWidget main = new Container(Axis.Vertical, [.. panes]);
+        // The completion list is the top layer; a dialog (which has the keys) takes it away, so they never meet.
+        main = CompletionView.Over(m, main);
         return m.Overlay is null ? main : new ZStack([main, OverlayView.Render(m)]);
     }
 

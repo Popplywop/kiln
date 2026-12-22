@@ -12,8 +12,9 @@ internal sealed class TextScreen : IRenderContext
     private readonly char[][] _cells;
     private readonly Style[][] _styles;
 
-    public TextScreen(int width, int height, Theme? theme = null)
+    public TextScreen(int width, int height, Theme? theme = null, ResolvedLayout? layout = null)
     {
+        Layout = layout ?? new ResolvedLayout();
         Theme = theme ?? Theme.Default;
         Region = new Region(0, 0, width, height);
         _cells = [.. Enumerable.Range(0, height).Select(_ => Enumerable.Repeat(' ', width).ToArray())];
@@ -23,7 +24,7 @@ internal sealed class TextScreen : IRenderContext
     public Region Region { get; }
     public Theme Theme { get; }
     public ColorProfile ColorProfile => ColorProfile.TrueColor;
-    public ResolvedLayout Layout { get; } = new();
+    public ResolvedLayout Layout { get; }
     public CursorDescriptor? Cursor { get; private set; }
 
     public void Write(int col, int row, string text, Style style)
@@ -70,4 +71,18 @@ internal sealed class TextScreen : IRenderContext
         widget.Render(screen);
         return screen.Lines;
     }
+
+    /// <summary>
+    /// Like <see cref="Paint"/> but with the layout resolved first, which a widget anchored to another
+    /// by key (a Popup) needs to know where to go.
+    /// </summary>
+    public static TextScreen PaintLaidOut(IWidget widget, int width, int height, Theme? theme = null)
+    {
+        var screen = new TextScreen(width, height, theme, LayoutEngine.Resolve(widget, width, height));
+        widget.Render(screen);
+        return screen;
+    }
+
+    /// <summary>The rows of <see cref="PaintLaidOut"/>.</summary>
+    public static string[] DrawLaidOut(IWidget widget, int width, int height) => PaintLaidOut(widget, width, height).Lines;
 }
