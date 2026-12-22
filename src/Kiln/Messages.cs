@@ -65,6 +65,21 @@ internal sealed record SavedMsg(string Path, int Version) : IMsg;
 /// <summary>Writing failed.</summary>
 internal sealed record SaveFailedMsg(string Error) : IMsg;
 
+/// <summary>Open the open-file prompt.</summary>
+internal sealed record OpenFileMsg : IMsg;
+
+/// <summary>Start an empty buffer.</summary>
+internal sealed record NewFileMsg : IMsg;
+
+/// <summary>What a directory holds, read for the open-file prompt; <paramref name="Error"/> says why it could not be listed.</summary>
+internal sealed record DirectoryListedMsg(string Directory, IReadOnlyList<Files.DirEntry> Entries, string? Error) : IMsg;
+
+/// <summary>The file asked for is read; <paramref name="Path"/> is absolute.</summary>
+internal sealed record FileReadMsg(string Path, string Text) : IMsg;
+
+/// <summary>The file asked for cannot be opened.</summary>
+internal sealed record FileReadFailedMsg(string Path, string Error) : IMsg;
+
 // ── Interface ────────────────────────────────────────────────────────────────
 
 /// <summary>Move focus between the editor and the results.</summary>

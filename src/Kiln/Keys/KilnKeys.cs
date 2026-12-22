@@ -41,6 +41,12 @@ internal static class KilnKeys
     /// <summary>Save the buffer.</summary>
     public static readonly KeyBinding Save = new("ctrl+s", "save", KeyPattern.WithCtrl(ConsoleKey.S));
 
+    /// <summary>Open a file.</summary>
+    public static readonly KeyBinding OpenFile = new("ctrl+o", "open file", KeyPattern.WithCtrl(ConsoleKey.O));
+
+    /// <summary>Start an empty buffer.</summary>
+    public static readonly KeyBinding NewFile = new("ctrl+n", "new file", KeyPattern.WithCtrl(ConsoleKey.N));
+
     /// <summary>Move focus between editor and results.</summary>
     public static readonly KeyBinding SwitchFocus = new("F6", "switch pane", KeyPattern.Of(ConsoleKey.F6));
 
@@ -92,6 +98,8 @@ internal static class KilnKeys
             .On(Run, () => new RunScriptMsg())
             .On(RunStatement, () => new RunStatementMsg())
             .On(Save, () => new SaveMsg())
+            .On(OpenFile, () => new OpenFileMsg())
+            .On(NewFile, () => new NewFileMsg())
             .On(SwitchFocus, () => new SwitchFocusMsg())
             .On(Maximize, () => new ToggleMaximizeMsg())
             .On(ToggleTab, () => new ToggleResultsTabMsg())

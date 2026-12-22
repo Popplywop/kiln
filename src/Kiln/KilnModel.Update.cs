@@ -79,7 +79,7 @@ internal sealed partial record KilnModel
             case SavedMsg saved:
                 return OnSaved(saved);
             case SaveFailedMsg failed:
-                return (this with { QuitAfterSave = false }).Say("Save failed: " + failed.Error, error: true);
+                return (this with { AfterSave = null }).Say("Save failed: " + failed.Error, error: true);
 
             case SwitchFocusMsg:
                 // Focusing a pane that is hidden by the other's maximizing would show nothing, so it restores the split.
@@ -93,7 +93,17 @@ internal sealed partial record KilnModel
             case OpenPaletteMsg:
                 return this with { Overlay = new PaletteOverlay(CommandPaletteState.From(KilnKeys.For(KeyContext))) };
             case QuitRequestedMsg:
-                return Editor.IsDirty ? this with { Overlay = new ConfirmQuitOverlay() } : (this, Commands.Shutdown(Session, Run?.Handle));
+                return Editor.IsDirty ? this with { Overlay = new ConfirmUnsavedOverlay(new QuitAction()) } : Perform(new QuitAction());
+            case OpenFileMsg:
+                return OpenPrompt();
+            case NewFileMsg:
+                return Editor.IsDirty ? this with { Overlay = new ConfirmUnsavedOverlay(new NewFileAction()) } : Perform(new NewFileAction());
+            case DirectoryListedMsg listed:
+                return OnDirectoryListed(listed);
+            case FileReadMsg read:
+                return OnFileRead(read);
+            case FileReadFailedMsg failed:
+                return OnFileReadFailed(failed);
             case CopyMsg:
                 return Copy();
             case CutMsg:
@@ -236,14 +246,41 @@ internal sealed partial record KilnModel
 
     private Step Save()
     {
-        if (Editor.Path is null) return this with { Overlay = new SaveAsOverlay(new TextInputState(), false) };
+        if (Editor.Path is null) return this with { Overlay = new SaveAsOverlay(new TextInputState()) };
         return (this, Commands.Save(Editor.Path, Editor.FileText, Editor.Version));
     }
 
     private Step OnSaved(SavedMsg saved)
     {
-        var next = (this with { Editor = Editor.MarkSaved(saved.Path, saved.Version) }).Say("Saved " + Path.GetFileName(saved.Path));
-        return QuitAfterSave ? (next, Commands.Shutdown(Session, Run?.Handle)) : next;
+        var next = (this with { Editor = Editor.MarkSaved(saved.Path, saved.Version), AfterSave = null }).Say("Saved " + Path.GetFileName(saved.Path));
+        return AfterSave is { } then ? next.Perform(then) : next;
+    }
+
+    /// <summary>Carries out what was waiting for the buffer to be saved or given up.</summary>
+    private Step Perform(PendingAction action)
+    {
+        var next = this with { Overlay = null, AfterSave = null };
+        switch (action)
+        {
+            case QuitAction:
+                return (next, Commands.Shutdown(Session, Run?.Handle));
+            case NewFileAction:
+                return next.Replaced(null, "", "New file");
+            case OpenFileAction open:
+                return next.Replaced(open.Path, open.Text, "Opened " + Path.GetFileName(open.Path));
+        }
+        return next;
+    }
+
+    /// <summary>
+    /// The model with another file's text in the editor: no undo history, saved state, highlighting
+    /// or parse errors of the old one. Results, the connection and the pane layout stay.
+    /// </summary>
+    private Step Replaced(string? path, string text, string notice)
+    {
+        var editor = Editor.Replaced(path, text);
+        var next = (this with { Editor = editor.WithViewport(Layout.EditorRows), Focus = Pane.Editor }).Say(notice);
+        return (next, text.Length > 0 ? Cmd.Msg(new HighlightDueMsg(editor.Version)) : null);
     }
 
     // ── Overlays ─────────────────────────────────────────────────────────────
@@ -256,14 +293,14 @@ internal sealed partial record KilnModel
                 var (state, cmd) = p.State.Handle(k);
                 return (this with { Overlay = state is null ? null : p with { State = state } }, cmd);
 
-            case ConfirmQuitOverlay when msg is KeyMsg k:
+            case ConfirmUnsavedOverlay confirm when msg is KeyMsg k:
                 switch (k.Character?.ToString().ToLowerInvariant())
                 {
                     case "s" or "y":
-                        if (Editor.Path is null) return this with { Overlay = new SaveAsOverlay(new TextInputState(), true) };
-                        return (this with { Overlay = null, QuitAfterSave = true }, Commands.Save(Editor.Path, Editor.FileText, Editor.Version));
+                        if (Editor.Path is null) return this with { Overlay = new SaveAsOverlay(new TextInputState(), confirm.Then) };
+                        return (this with { Overlay = null, AfterSave = confirm.Then }, Commands.Save(Editor.Path, Editor.FileText, Editor.Version));
                     case "d" or "n":
-                        return (this with { Overlay = null }, Commands.Shutdown(Session, Run?.Handle));
+                        return Perform(confirm.Then);
                     case "c":
                         return this with { Overlay = null };
                 }
@@ -277,13 +314,16 @@ internal sealed partial record KilnModel
                     case KeyMsg { Key: ConsoleKey.Enter }:
                         var path = a.Path.Value.Trim();
                         if (path.Length == 0) return this;
-                        return (this with { Overlay = null, QuitAfterSave = a.ThenQuit }, Commands.Save(path, Editor.FileText, Editor.Version));
+                        return (this with { Overlay = null, AfterSave = a.Then }, Commands.Save(path, Editor.FileText, Editor.Version));
                     case KeyMsg k:
                         return this with { Overlay = a with { Path = a.Path.HandleKey(k) } };
                     case PasteMsg p:
                         return this with { Overlay = a with { Path = a.Path.Insert(p.Text.ReplaceLineEndings("")) } };
                 }
                 break;
+
+            case OpenFileOverlay open:
+                return UpdateOpenPrompt(open, msg);
         }
         return this;
     }

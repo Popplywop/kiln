@@ -171,4 +171,29 @@ public class KilnViewTests
         var m = (KilnModel)Model().Update(new OpenPaletteMsg()).Model;
         Assert.Contains(Draw(m), l => l.Contains("Commands"));
     }
+
+    [Fact]
+    public void Open_prompt_shows_the_typed_path_the_directory_and_the_matches()
+    {
+        var m = (KilnModel)Model().Update(new OpenFileMsg()).Model;
+        m = (KilnModel)m.Update(new DirectoryListedMsg(m.BaseDirectory,
+            [new Kiln.Files.DirEntry("sub", true), new Kiln.Files.DirEntry("a.sql", false), new Kiln.Files.DirEntry("b.sql", false)], null)).Model;
+        m = (KilnModel)m.Update(new KeyMsg(ConsoleKey.A, 'a')).Model;
+        var screen = Draw(m);
+        Assert.Contains(screen, l => l.Contains("Open file"));
+        Assert.Contains(screen, l => l.Contains("│a "));
+        Assert.Contains(screen, l => l.Contains(" in " + m.BaseDirectory));
+        Assert.Contains(screen, l => l.Contains("a.sql"));
+        Assert.DoesNotContain(screen, l => l.Contains("b.sql"));
+
+    }
+
+    [Fact]
+    public void Open_prompt_with_nothing_matching_says_so()
+    {
+        var m = (KilnModel)Model().Update(new OpenFileMsg()).Model;
+        m = (KilnModel)m.Update(new DirectoryListedMsg(m.BaseDirectory, [new Kiln.Files.DirEntry("a.sql", false)], null)).Model;
+        m = (KilnModel)m.Update(new KeyMsg(ConsoleKey.Z, 'z')).Model;
+        Assert.Contains(Draw(m), l => l.Contains("no matches"));
+    }
 }

@@ -8,7 +8,7 @@ A terminal IDE for SQL Server and T-SQL, built on
 ## What works
 
 - Connect from the command line, a saved connection or `KILN_CONNECTION`; a SQL login's password is asked for
-- A T-SQL editor with syntax highlighting and parse errors marked in the gutter, open and save files
+- A T-SQL editor with syntax highlighting and parse errors marked in the gutter, open (with path completion), new and save files
 - Run the whole script or selection (F5), or the statement under the cursor (F8), with results streaming in
   while you keep working, and cancel with Esc
 - Results as a scrollable grid (several result sets, sideways scrolling) and a Messages tab with `PRINT`
@@ -31,6 +31,8 @@ is used when no option names a server.
 | F8, Ctrl+Enter | Run the statement under the cursor (Ctrl+Enter needs a terminal with the Kitty keyboard protocol) |
 | Esc, Ctrl+C | Cancel the running query (Ctrl+C copies when idle) |
 | Ctrl+S | Save (asks for a path if the buffer has none) |
+| Ctrl+O | Open a file: type a path, Tab completes, Up/Down pick an entry, Enter opens (asks first if the buffer has unsaved changes; relative paths start at the current file's directory, else where Kiln was started; files over 10 MB and binary files are refused) |
+| Ctrl+N | New empty buffer (asks first if there are unsaved changes) |
 | Ctrl+Z | Undo in the editor (a run of typing is one step, up to 100 steps; undoing back to the saved text clears the `[+]` marker) |
 | Ctrl+Y, Ctrl+Shift+Z | Redo (Ctrl+Shift+Z needs a terminal with the Kitty keyboard protocol) |
 | F6 | Switch between editor and results (Tab also leaves the results; in the editor Tab indents) |

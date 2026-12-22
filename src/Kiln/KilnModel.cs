@@ -79,8 +79,14 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
     /// <summary>Id for the next run.</summary>
     public int NextRunId { get; init; } = 1;
 
-    /// <summary>Quit as soon as the save in flight succeeds.</summary>
-    public bool QuitAfterSave { get; init; }
+    /// <summary>What to do as soon as the save in flight succeeds: quit, or replace the buffer.</summary>
+    public PendingAction? AfterSave { get; init; }
+
+    /// <summary>The directory Kiln was started in; where a relative path starts when the buffer has no file.</summary>
+    public string WorkingDirectory { get; init; } = Environment.CurrentDirectory;
+
+    /// <summary>The user's home directory, for <c>~</c> in a typed path.</summary>
+    public string HomeDirectory { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
     /// <summary>Row and pane sizes for the current window.</summary>
     public PaneLayout Layout => PaneLayout.Compute(Height, Maximized);

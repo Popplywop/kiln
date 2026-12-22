@@ -47,6 +47,22 @@ internal static class Commands
         }
     });
 
+    /// <summary>Lists <paramref name="directory"/>; replies with <see cref="DirectoryListedMsg"/>.</summary>
+    public static ICmd ListDirectory(string directory) => Cmd.Run(ct =>
+        Task.Run(() =>
+        {
+            var (entries, error) = Files.FileLoader.List(directory);
+            return (IMsg)new DirectoryListedMsg(directory, entries, error);
+        }, ct));
+
+    /// <summary>Reads <paramref name="path"/>; replies with <see cref="FileReadMsg"/> or <see cref="FileReadFailedMsg"/>.</summary>
+    public static ICmd ReadFile(string path) => Cmd.Run(ct =>
+        Task.Run(() => Files.FileLoader.Read(path) switch
+        {
+            ({ } text, _) => (IMsg)new FileReadMsg(path, text),
+            (_, var error) => new FileReadFailedMsg(path, error ?? "Cannot read " + path),
+        }, ct));
+
     /// <summary>Asks a running query to stop; the run's own event stream reports that it did.</summary>
     public static ICmd CancelRun(Running.RunHandle handle) => Cmd.Run(_ =>
     {

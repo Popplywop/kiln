@@ -115,14 +115,14 @@ public class KilnModelTests
         Assert.NotNull(quit);
 
         var (dirty, none) = Step(Type(InMain("", "a.sql"), "x"), Key(ConsoleKey.Q, 'q', ctrl: true));
-        Assert.IsType<ConfirmQuitOverlay>(dirty.Overlay);
+        Assert.IsType<ConfirmUnsavedOverlay>(dirty.Overlay);
         Assert.Null(none);
 
         Assert.Null(Send(dirty, Key(ConsoleKey.C, 'c')).Overlay);
         var (_, discard) = Step(dirty, Key(ConsoleKey.D, 'd'));
         Assert.NotNull(discard);
         var (saving, save) = Step(dirty, Key(ConsoleKey.S, 's'));
-        Assert.True(saving.QuitAfterSave);
+        Assert.IsType<QuitAction>(saving.AfterSave);
         Assert.NotNull(save);
     }
 
