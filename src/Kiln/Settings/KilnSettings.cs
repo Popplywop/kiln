@@ -21,6 +21,12 @@ internal sealed record KilnSettings
     /// </summary>
     public bool VimClipboard { get; init; } = true;
 
+    /// <summary>
+    /// Whether the completion list opens by itself while typing (after a <c>.</c> and after two letters of a
+    /// word). Ctrl+Space opens it either way. On when the file does not say.
+    /// </summary>
+    public bool Autocomplete { get; init; } = true;
+
     /// <summary>The object explorer's visibility and width.</summary>
     public ExplorerSettings Explorer { get; init; } = new();
 

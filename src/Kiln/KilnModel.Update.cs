@@ -15,7 +15,7 @@ internal sealed partial record KilnModel
     {
         // A notice lives until the next key, so it is read once and does not need its own timer.
         var model = msg is KeyMsg && Notice is not null ? this with { Notice = null, NoticeIsError = false } : this;
-        return model.Route(msg);
+        return model.WithSchemaLoad(model.Route(msg), model.SchemaTouchedBy(msg));
     }
 
     private Step Route(IMsg msg)
@@ -58,6 +58,10 @@ internal sealed partial record KilnModel
 
         if (Focus == Pane.Explorer && Explorer.Filtering && msg is KeyMsg or PasteMsg && ExplorerFilterInput(msg) is { } filtered)
             return filtered;
+
+        // An open completion list takes the keys that move, take or close it before the keymap sees them: Esc
+        // would cancel a query, Enter and Tab would type.
+        if (msg is KeyMsg listKey && CompletionInput(listKey) is { } completing) return completing;
 
         switch (msg)
         {
@@ -266,6 +270,18 @@ internal sealed partial record KilnModel
                 return CloseFind();
             case GoToLineMsg g:
                 return this with { Editor = Editor.GoToLine(g.Line), Focus = Pane.Editor };
+
+            case CompleteMsg:
+                return Complete();
+            case RefreshSchemaMsg:
+                return RefreshSchema();
+            case ToggleAutocompleteMsg:
+                return ToggleAutocomplete();
+            // The cache is the window's, not a buffer's: a reply is kept whichever buffer is in front, see SchemaLoadedMsg.
+            case SchemaLoadedMsg loaded:
+                return OnSchemaLoaded(loaded);
+            case SchemaLoadFailedMsg failed:
+                return OnSchemaLoadFailed(failed);
         }
         return this;
     }
@@ -275,7 +291,10 @@ internal sealed partial record KilnModel
 
     // ── Editing ──────────────────────────────────────────────────────────────
 
-    private Step EditorKey(KeyMsg key)
+    private Step EditorKey(KeyMsg key) =>
+        TypedKey(key, Editor.Version, ActiveCompletion is not null, ActiveCompletion?.StartCol ?? -1, Editor.Vim?.Mode, EditorKeyEdited(key));
+
+    private Step EditorKeyEdited(KeyMsg key)
     {
         if (Editor.Vim is not null) return VimKey(key);
         var next = Editor.HandleKey(key, out var changed);

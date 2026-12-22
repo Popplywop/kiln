@@ -129,7 +129,9 @@ public class KilnModelExplorerTests
     [Fact]
     public void ANeverShownExplorerDoesNotTouchTheServer()
     {
-        var (m, cmd) = Step(Model(80), new WindowResizeMsg(90, 30));
+        // Autocomplete reads the catalog too, for itself; this is about the explorer's own reads.
+        var model = Model(80) with { StoredSettings = new Kiln.Settings.KilnSettings { Autocomplete = false } };
+        var (m, cmd) = Step(model, new WindowResizeMsg(90, 30));
 
         Assert.False(m.Explorer.Started);
         Assert.Null(cmd);
