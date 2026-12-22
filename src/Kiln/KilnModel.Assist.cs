@@ -115,7 +115,7 @@ internal sealed partial record KilnModel
             name = target.Name;
         }
         if (name.Length == 0) return Say("No name to look up here.");
-        return RequestDefinition(target.Database ?? CurrentDatabase, schema, name, ServerKey, ActiveId, mode, target.Text);
+        return RequestDefinition(target.Database ?? CurrentDatabase, schema, name, ServerKey, ActiveId, mode, target.Kind == TargetKind.Column ? (schema is { Length: > 0 } ? schema + "." + name : name) : target.Text);
     }
 
     private Step RequestDefinition(string? database, string? schema, string name, string? serverKey, int bufferId, DefinitionMode mode, string title)
@@ -221,8 +221,8 @@ internal sealed partial record KilnModel
                 {
                     var (startRow, startCol) = PositionOf(result.Start);
                     var (endRow, endCol) = PositionOf(result.End);
-                    // One Insert over a selection, so Ctrl+Z gives the * back.
-                    var area = Editor.Text with { SelectionAnchor = (startRow, startCol), CursorRow = endRow, CursorCol = endCol };
+                    // One Insert over a selection, so Ctrl+Z gives the * back. The cursor goes first: an anchor equal to the cursor is no selection.
+                    var area = Editor.Text with { CursorRow = endRow, CursorCol = endCol, SelectionAnchor = (startRow, startCol) };
                     var (edited, cmd) = EditedWith(Editor.With(area.Insert(result.Text), out var changed), changed);
                     var count = result.Columns;
                     return ((edited with { Completion = null }).Say($"Expanded to {count} {(count == 1 ? "column" : "columns")}"), cmd);

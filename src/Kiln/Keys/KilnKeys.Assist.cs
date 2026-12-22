@@ -10,7 +10,7 @@ internal static partial class KilnKeys
     /// Open the definition of the name under the cursor in a new buffer. F12 is the usual key (it is ConsoleForge's inspector only when
     /// <c>CONSOLEFORGE_INSPECT=1</c> is set); Alt+G is the same for a terminal or multiplexer that keeps F12.
     /// </summary>
-    public static readonly KeyBinding GoToDefinition = new("F12/alt+g", "go to definition", KeyPattern.Of(ConsoleKey.F12), KeyPattern.WithAlt(ConsoleKey.G));
+    public static readonly KeyBinding GoToDefinition = new("F12/alt+g", "go to definition", KeyPattern.Plain(ConsoleKey.F12), KeyPattern.WithAlt(ConsoleKey.G));
 
     /// <summary>Show the definition of the name under the cursor in a read-only box. Alt+P where a terminal does not pass Alt+F12.</summary>
     public static readonly KeyBinding PeekDefinition = new("alt+F12/alt+p", "peek definition", KeyPattern.WithAlt(ConsoleKey.F12), KeyPattern.WithAlt(ConsoleKey.P));
