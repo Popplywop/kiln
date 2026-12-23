@@ -79,9 +79,9 @@ is used when no option names a server.
 | Tab, Shift+Tab | In the editor: expand a snippet name typed in full (`sel` Tab); inside a snippet, next / previous tab stop (see [Snippets](#snippets)). Otherwise Tab indents. "insert snippet…", "set query timeout…" and "set max rows…" are in the palette |
 | F6 | Cycle explorer (when shown), editor, results (Tab also leaves the results and the explorer for the editor; in the editor Tab indents) |
 | F2, Ctrl+B | Show or hide the object explorer; the help bar at the bottom lists it as `F2 explorer` (or `F2 hide explorer`) whenever the window is wide enough for it, and the palette lists it as "toggle object explorer". With Vim keys on, Ctrl+B is Vim's page-up in Normal and Visual mode: use F2 there; see [Object explorer](#object-explorer) |
-| Ctrl+F9, F9 | Maximize the focused pane, or restore the split. In the editor plain F9 is the debugger's breakpoint, so it is Ctrl+F9 there; in the results and the explorer F9 still works |
+| Ctrl+F9, Alt+Z | Maximize the focused pane, or restore the split |
 | Alt+F5, Alt+D | Debug the selection, or the whole script; see [Debugger](#debugger) |
-| F9 | In the editor: set or clear a breakpoint on the cursor's line |
+| F9 | Set or clear a breakpoint on the editor cursor's line, from any pane |
 | F10, Alt+N / F11, Alt+I | Debugger: step over / step into a procedure or function the statement calls; outside a session they start one |
 | Shift+F11, Alt+O | Debugger: step out, to the statement after the call in the caller; in the script, run to the end |
 | F5 / Shift+F5 | While debugging: continue to the next breakpoint / stop (asks whether to commit or roll back) |
@@ -728,7 +728,7 @@ behaves as it does in a normal run. The session stops on the first statement.
 
 | Key | Does |
 |---|---|
-| F9 | Breakpoint on the cursor's line (the gutter shows `●`; Ctrl+F9 maximizes in the editor), in the script or in a procedure being stepped through |
+| F9 | Breakpoint on the cursor's line (the gutter shows `●`), in the script or in a procedure being stepped through |
 | F10, Alt+N | Step over: run the statement, stop at the next one (a procedure it calls runs whole, unless it has a breakpoint) |
 | F11, Alt+I | Step into: go into the procedure or scalar function the statement calls (see below); otherwise the same as F10 |
 | Shift+F11, Alt+O | Step out: run the rest of the procedure or function and stop in the caller after the call; in the script, run to the end |

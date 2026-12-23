@@ -238,13 +238,28 @@ public class DebuggerModelTests
         Assert.Empty(Send(m, Key(ConsoleKey.F9)).Debugger.Breakpoints);
     }
 
-    [Fact]
-    public void Ctrl_F9_still_maximizes_and_F9_outside_the_editor_too()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void F9_is_the_breakpoint_whichever_pane_has_the_keys_and_never_maximizes(int pane)
     {
-        Assert.Equal(Pane.Editor, Send(On(), Key(ConsoleKey.F9, null, ctrl: true)).Maximized);
-        var results = Send(On() with { Focus = Pane.Results }, Key(ConsoleKey.F9));
-        Assert.Equal(Pane.Results, results.Maximized);
-        Assert.Empty(results.Debugger.Breakpoints);
+        var m = Send(On() with { Focus = new[] { Pane.Editor, Pane.Results, Pane.Explorer }[pane] }, Key(ConsoleKey.F9));
+        Assert.Equal([1], m.Debugger.Breakpoints);
+        Assert.Null(m.Maximized);
+    }
+
+    [Fact]
+    public void Ctrl_F9_and_alt_Z_maximize_the_focused_pane_and_leave_breakpoints_alone()
+    {
+        foreach (var pane in new[] { Pane.Editor, Pane.Results })
+            foreach (var key in new[] { Key(ConsoleKey.F9, null, ctrl: true), Key(ConsoleKey.Z, 'z', alt: true) })
+            {
+                var m = Send(On() with { Focus = pane }, key);
+                Assert.Equal(pane, m.Maximized);
+                Assert.Empty(m.Debugger.Breakpoints);
+                Assert.Null(Send(m, key).Maximized);
+            }
     }
 
     [Fact]

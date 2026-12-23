@@ -237,9 +237,9 @@ public class KilnModelExplorerTests
     }
 
     [Fact]
-    public void F9DoesNotMaximizeTheExplorer()
+    public void CtrlF9DoesNotMaximizeTheExplorer()
     {
-        var m = Send(Model(140) with { Focus = Pane.Explorer }, Press(ConsoleKey.F9));
+        var m = Send(Model(140) with { Focus = Pane.Explorer }, Press(ConsoleKey.F9, ctrl: true));
 
         Assert.Null(m.Maximized);
     }
