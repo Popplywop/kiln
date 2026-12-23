@@ -55,6 +55,9 @@ public enum DebugRequestKind
 
     /// <summary>Run Kiln's own T-SQL as it is (the end of a batch), outside the script.</summary>
     Raw,
+
+    /// <summary>Find the procedure or function a call names (<see cref="DebugRequest.Call"/>), to step into it.</summary>
+    Resolve,
 }
 
 /// <summary>One trip to the server the interpreter needs before it can go on. Plain data; see <see cref="DebugBatch"/> for what is sent.</summary>
@@ -68,7 +71,11 @@ public enum DebugRequestKind
 /// <param name="Handling">The error the enclosing CATCH block is handling, for <c>ERROR_MESSAGE()</c> and its kin; null outside one.</param>
 public sealed record DebugRequest(
     DebugRequestKind Kind, string Sql, int StartLine, ImmutableArray<DebugVariable> Inputs, ImmutableArray<DeclaredVariable> Declares,
-    bool InTry, SystemValues System, CaughtError? Handling);
+    bool InTry, SystemValues System, CaughtError? Handling)
+{
+    /// <summary>For <see cref="DebugRequestKind.Resolve"/>: the call whose target is looked up.</summary>
+    public CallInfo? Call { get; init; }
+}
 
 /// <summary>How a <see cref="DebugRequest"/> went.</summary>
 /// <param name="Completed">The statement ran to its end, error or not, and the values after it were read; false when an error aborted the batch or the run was cancelled.</param>
@@ -83,6 +90,9 @@ public sealed record DebugOutcome(
     bool Completed, ImmutableDictionary<string, object?> Values, SystemValues? System = null, CaughtError? Caught = null, CaughtError? Error = null,
     bool Cancelled = false, bool Condition = false, int? TranCount = null)
 {
+    /// <summary>For <see cref="DebugRequestKind.Resolve"/>: what the name is, or null when there is no such object.</summary>
+    public ModuleLookup? Lookup { get; init; }
+
     /// <summary>A statement that ran without trouble and changed nothing Kiln tracks.</summary>
     public static DebugOutcome Ok(SystemValues? system = null) => new(true, ImmutableDictionary<string, object?>.Empty, system);
 }

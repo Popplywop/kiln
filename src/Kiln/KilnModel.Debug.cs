@@ -37,7 +37,9 @@ internal sealed partial record KilnModel
             case ToggleBreakpointMsg t:
                 return ToggleBreakpoint(t.Line ?? Editor.Text.CursorRow + 1);
             case ClearBreakpointsMsg:
-                return (this with { Debugger = Debugger with { Breakpoints = [] } }).Say("Breakpoints cleared.");
+                return (this with { Debugger = Debugger with { Breakpoints = [] }, ModuleBreakpoints = ModuleBreakpoints.Clear() }).Say("Breakpoints cleared, in procedures and functions too.");
+            case ShowCallStackMsg:
+                return ShowCallStack();
             case AddWatchMsg { Expression: { } expression }:
                 return AddWatch(expression);
             case AddWatchMsg:
@@ -130,8 +132,9 @@ internal sealed partial record KilnModel
             return this with { Overlay = new ConfirmDangerousOverlay(request, risky) };
         if (Session is null) return ConnectThenRun(request);
 
-        var advance = DebugState.Start(program);
-        var session = new DebugSession { State = advance.State, Tag = $"{ActiveId}_{NextRunId}", Lines = (request.StartLine, request.LastLine) };
+        var tag = $"{ActiveId}_{NextRunId}";
+        var advance = DebugState.Start(program, tag);
+        var session = new DebugSession { State = advance.State, Tag = tag, Lines = (request.StartLine, request.LastLine) };
         var started = Results.ForNewRun() with { Debugging = true };
         started = started.Apply(new InfoMessage
         {
@@ -141,7 +144,7 @@ internal sealed partial record KilnModel
         });
         var model = this with
         {
-            Debugger = Debugger with { Session = session, Locals = new ListState(), WatchList = new ListState() },
+            Debugger = Debugger with { Session = session, Locals = new ListState(), WatchList = new ListState(), CallStack = new ListState() },
             Results = started.WithTab(ResultsTab.Locals),
             Editor = Editor with { RunErrorLines = [] },
             Last = null,
@@ -157,7 +160,7 @@ internal sealed partial record KilnModel
         if (s.Ending) return Say("Ending the debug session…");
         if (Run is not null) return Say("The statement is still running; Esc cancels it.");
         if (s.State.Status == DebugStatus.Finished) return OpenEnd(finished: true);
-        return AfterAdvance(s.State.Go(mode, Debugger.Breakpoints));
+        return AfterAdvance(s.State.Go(mode, DebugBreakpointSet));
     }
 
     private Step StopDebug()
@@ -180,7 +183,6 @@ internal sealed partial record KilnModel
         if (Debugger.Session is not { } session) return this;
         var state = advance.State;
         var results = Results;
-        var editor = Editor;
         foreach (var note in state.Notes) results = results.Apply(new InfoMessage { BatchIndex = 0, Message = note });
         if (state is { Status: DebugStatus.Paused, Error: { } kilns, ErrorFromKiln: true })
         {
@@ -189,18 +191,21 @@ internal sealed partial record KilnModel
                 BatchIndex = 0, Message = kilns.Message, Number = kilns.Number, Severity = kilns.Severity, State = kilns.State,
                 ScriptLine = kilns.ScriptLine, LineNumber = kilns.Line ?? 0,
             });
-            if (kilns.ScriptLine is { } line) editor = editor with { RunErrorLines = editor.RunErrorLines.Add(line) };
             state = state with { ErrorFromKiln = false };
         }
         if (state is { Status: DebugStatus.Paused, Error: not null }) results = results.WithTab(ResultsTab.Messages);
-        session = session with { State = state.WithoutNotes() };
-        var model = this with
+        // Any move puts the view back on the frame where execution is.
+        session = session with { State = state.WithoutNotes(), ShownFrame = null };
+        var model = (this with
         {
             Results = results,
-            Editor = editor,
-            Debugger = Debugger with { Session = session },
+            Debugger = Debugger with { Session = session, CallStack = Debugger.CallStack.WithCount(state.Frames.Count).MoveTo(0) },
             OpenTransactions = state.System.TranCount,
-        };
+        }).WithFrameShown();
+        session = model.Debugger.Session!;
+        // Marked once the editor shows the frame the error is in: its line is that frame's.
+        if (advance.State is { Status: DebugStatus.Paused, Error: { ScriptLine: { } errorLine }, ErrorFromKiln: true })
+            model = model with { Editor = model.Editor with { RunErrorLines = model.Editor.RunErrorLines.Add(errorLine) } };
 
         if (advance.Request is { } request)
             return session.StopRequested ? model.OpenEnd(finished: false) : model.StartDebugRun(new DebugStepWork(request, Results.Sets.Count + Results.PlanSets.Count), request.StartLine);
@@ -231,7 +236,7 @@ internal sealed partial record KilnModel
     {
         var model = this with { Run = null, Editor = Editor with { RunLines = null } };
         if (Debugger.Session is not { } session) return model;
-        return model.AfterAdvance(session.State.Apply(outcome, Debugger.Breakpoints));
+        return model.AfterAdvance(session.State.Apply(outcome, model.DebugBreakpointSet));
     }
 
     private Step OnWatchesEvaluated(IReadOnlyList<WatchValue> values)
@@ -268,7 +273,7 @@ internal sealed partial record KilnModel
         if (Run is not null) return Say("Still running; wait for it, or Esc to cancel.");
         var model = (this with { Overlay = null, Debugger = Debugger with { Session = s with { Ending = true, StopRequested = false } } })
             .Say(commit ? "Committing…" : "Rolling back…");
-        return (model, DebugCommands.End(Session, commit, s.State.Frames[0].Program.CleanupSql, ActiveId));
+        return (model, DebugCommands.End(Session, commit, s.State.EndCleanupSql, ActiveId));
     }
 
     private Step OnDebugEnded(DebugEndedMsg ended)
@@ -281,13 +286,13 @@ internal sealed partial record KilnModel
         }
         var verb = ended.Commit ? "committed" : "rolled back";
         var results = Results.Apply(new InfoMessage { BatchIndex = 0, Message = $"Debugging ended; the transaction was {verb}." }) with { Debugging = false };
-        if (results.Tab is ResultsTab.Locals or ResultsTab.Watch) results = results.WithTab(ResultsTab.Messages);
+        if (results.Tab is ResultsTab.Locals or ResultsTab.Watch or ResultsTab.CallStack) results = results.WithTab(ResultsTab.Messages);
         return (this with
         {
             Debugger = Debugger with { Session = null },
             Results = results,
             OpenTransactions = ended.Remaining ?? OpenTransactions,
-            Editor = Editor with { RunLines = null },
+            Editor = ScriptEditorBack(s) with { RunLines = null },
         }).Say("Debugging ended; " + verb + ".");
     }
 
@@ -295,6 +300,7 @@ internal sealed partial record KilnModel
 
     private Step ToggleBreakpoint(int line)
     {
+        if (Debugger.Session?.ShownModule is { } module) return ToggleModuleBreakpoint(module, line);
         if (line < 1 || line > Editor.Text.Lines.Count) return Say($"No line {line}.", error: true);
         var next = Debugger.Toggled(line);
         return (this with { Debugger = next }).Say(next.Breakpoints.Contains(line) ? $"Breakpoint on line {line}." : $"Breakpoint on line {line} removed.");
@@ -330,16 +336,17 @@ internal sealed partial record KilnModel
         return cleared.WatchWork() is { } work ? cleared.StartDebugRun(work, null) : cleared;
     }
 
-    /// <summary>The Locals and Watch tabs' keys: the arrows move, and in Watch <c>a</c> adds and <c>d</c> removes.</summary>
+    /// <summary>The Locals, Watch and Call stack tabs' keys: the arrows move, in Watch <c>a</c> adds and <c>d</c> removes, in Call stack Enter shows the frame.</summary>
     private Step DebugTabKey(KeyMsg key)
     {
+        if (Results.Tab == ResultsTab.CallStack) return CallStackKey(key);
         if (Results.Tab == ResultsTab.Watch)
         {
             if (key is { Character: 'a' or 'i', Ctrl: false, Alt: false } or { Key: ConsoleKey.Insert }) return Route(new AddWatchMsg());
             if (key is { Character: 'd' or 'x', Ctrl: false, Alt: false } or { Key: ConsoleKey.Delete }) return RemoveWatch(Debugger.WatchList.SelectedIndex);
             return this with { Debugger = Debugger with { WatchList = Debugger.WatchList.WithCount(Debugger.Watches.Count).HandleKey(key) } };
         }
-        var count = Debugger.Session?.State.Frame.Variables.Count ?? 0;
+        var count = ShownDebugFrame?.Visible.Count() ?? 0;
         return this with { Debugger = Debugger with { Locals = Debugger.Locals.WithCount(count).HandleKey(key) } };
     }
 
@@ -365,6 +372,10 @@ internal sealed partial record KilnModel
                 return DebugGo(DebugMode.Continue);
             case "stop":
                 return StopDebug();
+            case "callstack" or "stack" or "bt":
+                return ShowCallStack();
+            case "frame" when int.TryParse(args, out var frame):
+                return ShowFrame(frame);
             case "watch":
                 return args.Length == 0 ? Route(new AddWatchMsg()) : AddWatch(args);
             case "unwatch":

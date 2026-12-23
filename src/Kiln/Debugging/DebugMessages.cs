@@ -16,8 +16,11 @@ internal sealed record StopDebugMsg : IMsg;
 /// <summary>Set or clear the breakpoint on a line; the cursor's when <paramref name="Line"/> is null (F9).</summary>
 internal sealed record ToggleBreakpointMsg(int? Line = null) : IMsg;
 
-/// <summary>Clear every breakpoint of the buffer.</summary>
+/// <summary>Clear every breakpoint of the buffer, and those in procedures and functions.</summary>
 internal sealed record ClearBreakpointsMsg : IMsg;
+
+/// <summary>Bring up the debugger's Call stack tab.</summary>
+internal sealed record ShowCallStackMsg : IMsg;
 
 /// <summary>Add a watch expression; the prompt opens when <paramref name="Expression"/> is null.</summary>
 internal sealed record AddWatchMsg(string? Expression = null) : IMsg;

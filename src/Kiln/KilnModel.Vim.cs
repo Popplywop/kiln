@@ -146,7 +146,7 @@ internal sealed partial record KilnModel
         return Say($"Not an editor command: {ex.Name}", error: true);
     }
 
-    private Step SaveAs(string path) =>
+    private Step SaveAs(string path) => ShowingModule ? Say(ModuleNotSaved, error: true) :
         (this, Commands.Save(PathPrompt.Resolve(path, BaseDirectory, HomeDirectory), Editor.FileText, Editor.Version, ActiveId));
 
     // The same two ways out as the "Save changes?" prompt's S: straight to disk when the buffer has a

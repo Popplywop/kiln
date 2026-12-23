@@ -24,13 +24,30 @@ internal sealed partial class FakeDebugServer : IDebugExecutor
 
     public long RowsAffected { get; set; } = 1;
 
+    /// <summary>Procedures and functions the fake knows, by lower-case <c>schema.name</c>, as their definitions.</summary>
+    public Dictionary<string, string> Modules { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The sys.objects type to report for a module, when it is not P or FN (a CLR procedure is PC).</summary>
+    public Dictionary<string, string> ModuleTypes { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The fake's own database, which every module is in unless its name says otherwise.</summary>
+    public string Database { get; set; } = "db";
+
+    /// <summary>Temp tables dropped and databases switched to, in order.</summary>
+    public List<string> Housekeeping { get; } = [];
+
     public DebugOutcome Answer(DebugRequest r)
     {
         Requests.Add(r);
         var vars = r.Inputs.ToDictionary(v => v.Name.ToLowerInvariant(), v => v.Value, StringComparer.OrdinalIgnoreCase);
         foreach (var d in r.Declares) vars[d.Name.ToLowerInvariant()] = null;
 
-        if (r.Kind == DebugRequestKind.Raw) return DebugOutcome.Ok() with { TranCount = TranCount };
+        if (r.Kind == DebugRequestKind.Resolve) return Resolve(r.Call!);
+        if (r.Kind == DebugRequestKind.Raw)
+        {
+            foreach (var line in r.Sql.Split('\n')) Housekeep(line.Trim());
+            return DebugOutcome.Ok() with { TranCount = TranCount };
+        }
 
         try
         {
@@ -42,7 +59,12 @@ internal sealed partial class FakeDebugServer : IDebugExecutor
             }
             else
             {
-                rowCount = Execute(r.Sql.Trim().TrimEnd(';').Trim(), vars, r);
+                foreach (var line in r.Sql.Split('\n'))
+                {
+                    var statement = line.Trim().TrimEnd(';').Trim();
+                    if (statement.Length == 0 || Housekeep(statement)) continue;
+                    rowCount = Execute(statement, vars, r);
+                }
             }
             return Done(r, vars, condition, rowCount);
         }
@@ -53,6 +75,33 @@ internal sealed partial class FakeDebugServer : IDebugExecutor
             if (r.InTry && !a.Aborts) return Done(r, vars, false, 0) with { Caught = error, System = new SystemValues(Error: a.Number, TranCount: TranCount) };
             return new DebugOutcome(!a.Aborts && !XactAbort, ImmutableDictionary<string, object?>.Empty, Error: error, TranCount: TranCount);
         }
+    }
+
+    private DebugOutcome Resolve(CallInfo call)
+    {
+        var key = $"{call.Schema ?? "dbo"}.{call.Name}";
+        if (!Modules.TryGetValue(key, out var definition)) return DebugOutcome.Ok() with { TranCount = TranCount };
+        var type = ModuleTypes.GetValueOrDefault(key) ?? (definition.Contains("FUNCTION", StringComparison.OrdinalIgnoreCase) ? "FN" : "P");
+        var lookup = new ModuleLookup(Math.Abs(key.GetHashCode(StringComparison.OrdinalIgnoreCase)) % 100_000, type, call.Database ?? Database,
+            call.Schema ?? "dbo", call.Name, definition, false, false, Database, 0);
+        return DebugOutcome.Ok() with { TranCount = TranCount, Lookup = lookup };
+    }
+
+    // Kiln's own cleanup: dropping a frame's temp tables, switching database, putting options back.
+    private bool Housekeep(string line)
+    {
+        if (line.StartsWith("IF OBJECT_ID", StringComparison.OrdinalIgnoreCase))
+        {
+            Housekeeping.Add(line[(line.IndexOf("DROP TABLE", StringComparison.Ordinal))..].TrimEnd(';'));
+            return true;
+        }
+        if (line.StartsWith("USE ", StringComparison.OrdinalIgnoreCase))
+        {
+            Housekeeping.Add(line.TrimEnd(';'));
+            return true;
+        }
+        return line.StartsWith("IF CURSOR_STATUS", StringComparison.OrdinalIgnoreCase) || line.StartsWith("SET NOCOUNT", StringComparison.OrdinalIgnoreCase)
+            || line.StartsWith("SET IMPLICIT_TRANSACTIONS", StringComparison.OrdinalIgnoreCase);
     }
 
     private DebugOutcome Done(DebugRequest r, Dictionary<string, object?> vars, bool condition, long rowCount)
@@ -115,6 +164,7 @@ internal sealed partial class FakeDebugServer : IDebugExecutor
     private static object? Eval(string expr, Dictionary<string, object?> vars, DebugRequest r)
     {
         expr = expr.Trim();
+        if (Cast().Match(expr) is { Success: true } cast) expr = cast.Groups[1].Value.Trim();
         if (expr.Contains("1/0", StringComparison.Ordinal)) throw new AbortException(8134, "Divide by zero error encountered.", aborts: false);
         if (expr.StartsWith("N'", StringComparison.Ordinal) || expr.StartsWith('\'')) return expr.TrimStart('N').Trim('\'');
         if (expr.Equals("NULL", StringComparison.OrdinalIgnoreCase)) return null;
@@ -122,6 +172,8 @@ internal sealed partial class FakeDebugServer : IDebugExecutor
         if (expr.Equals("@__kiln_error", StringComparison.OrdinalIgnoreCase)) return (long)r.System.Error;
         if (expr.Equals("@__kiln_error_message", StringComparison.OrdinalIgnoreCase)) return r.Handling?.Message;
         if (expr.Equals("@__kiln_error_number", StringComparison.OrdinalIgnoreCase)) return (long?)r.Handling?.Number;
+        if (expr.Equals("@__kiln_error_procedure", StringComparison.OrdinalIgnoreCase)) return r.Handling?.Procedure;
+        if (expr.Equals("@__kiln_error_line", StringComparison.OrdinalIgnoreCase)) return (long?)r.Handling?.Line;
         if (expr.Equals("(@@TRANCOUNT - 1)", StringComparison.Ordinal)) return (long)(r.System.TranCount - 1);
         long total = 0;
         var sign = 1;
@@ -159,6 +211,9 @@ internal sealed partial class FakeDebugServer : IDebugExecutor
 
         public bool Aborts { get; } = aborts;
     }
+
+    [GeneratedRegex(@"^CAST\((.*) AS [\w()]+\)$", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex Cast();
 
     [GeneratedRegex(@"^DECLARE\s+(.*)$", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex Declare();
@@ -202,6 +257,26 @@ internal static class DebugDriver
 
     public static DebugState Go(this DebugState state, DebugMode mode, FakeDebugServer server, params int[] breakpoints) =>
         Settle(state.Go(mode, breakpoints.ToImmutableHashSet()), server, breakpoints.ToImmutableHashSet());
+
+    /// <summary>Sends requests until the session pauses or finishes, with breakpoints in modules too.</summary>
+    public static DebugState Settle(DebugAdvance advance, FakeDebugServer server, DebugBreakpoints breakpoints)
+    {
+        var (state, request) = advance;
+        var guard = 0;
+        while (request is not null)
+        {
+            if (++guard > 10_000) throw new InvalidOperationException("The session never settled.");
+            (state, request) = state.Apply(server.Answer(request), breakpoints);
+        }
+        return state;
+    }
+
+    public static DebugState Go(this DebugState state, DebugMode mode, FakeDebugServer server, DebugBreakpoints breakpoints) =>
+        Settle(state.Go(mode, breakpoints), server, breakpoints);
+
+    public static DebugState Into(this DebugState state, FakeDebugServer server) => state.Go(DebugMode.StepInto, server);
+
+    public static DebugState Out(this DebugState state, FakeDebugServer server) => state.Go(DebugMode.StepOut, server);
 
     public static DebugState Step(this DebugState state, FakeDebugServer server) => state.Go(DebugMode.StepOver, server);
 

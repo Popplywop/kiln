@@ -30,6 +30,9 @@ internal enum ResultsTab
 
     /// <summary>The debugger's watch expressions and their values, while debugging.</summary>
     Watch,
+
+    /// <summary>The debugger's call stack: the script and each procedure or function stepped into, while debugging.</summary>
+    CallStack,
 }
 
 /// <summary>
@@ -161,7 +164,7 @@ internal sealed record ResultsState
     public ResultsState ForNewRun() => new()
     {
         // The plan goes with the run it came from; the tab it was on has nothing to show until the next one.
-        Tab = Tab is ResultsTab.Plan or ResultsTab.Stats or ResultsTab.Locals or ResultsTab.Watch ? ResultsTab.Results : Tab,
+        Tab = Tab is ResultsTab.Plan or ResultsTab.Stats or ResultsTab.Locals or ResultsTab.Watch or ResultsTab.CallStack ? ResultsTab.Results : Tab,
         Plan = new PlanState { Viewport = Plan.Viewport },
         Stats = new StatsState { Viewport = Stats.Viewport },
         Viewport = Viewport,

@@ -22,8 +22,8 @@ A terminal IDE for SQL Server and T-SQL, built on
 - A T-SQL editor with syntax highlighting and parse errors marked in the gutter, open (with path completion), new and save files
 - Run the whole script or selection (F5), or the statement under the cursor (F8), with results streaming in
   while you keep working, and cancel with Esc
-- Step through a script in a debugger (Alt+F5): breakpoints (F9), step (F10), continue (F5), the variables in a Locals tab
-  and T-SQL watch expressions, all inside a transaction you commit or roll back at the end; see [Debugger](#debugger)
+- Step through a script in a debugger (Alt+F5): breakpoints (F9), step (F10), step into procedures and functions (F11)
+  and out (Shift+F11) with a call stack, continue (F5), the variables in a Locals tab and T-SQL watch expressions, all inside a transaction you commit or roll back at the end; see [Debugger](#debugger)
 - An object explorer on the left (Ctrl+B or F2; the help bar says "F2 explorer" while it is hidden): a root for each server in use, with databases, tables, views, procedures and functions with their columns, indexes and parameters, loaded as you open them; see [Object explorer](#object-explorer)
 - Panes in rounded boxes: the focused one has the accent border; windows under 60 columns or 16 rows drop the boxes to keep room for text
 - Execution plans, estimated (Ctrl+L) or actual (Alt+M), as a tree in a Plan tab with the costly operators, bad estimates, warnings and missing indexes marked; see [Execution plans](#execution-plans)
@@ -82,8 +82,8 @@ is used when no option names a server.
 | Ctrl+F9, F9 | Maximize the focused pane, or restore the split. In the editor plain F9 is the debugger's breakpoint, so it is Ctrl+F9 there; in the results and the explorer F9 still works |
 | Alt+F5, Alt+D | Debug the selection, or the whole script; see [Debugger](#debugger) |
 | F9 | In the editor: set or clear a breakpoint on the cursor's line |
-| F10, Alt+N / F11, Alt+I | Debugger: step over / step into (the same until procedures can be stepped into); outside a session they start one |
-| Shift+F11, Alt+O | Debugger: run to the end |
+| F10, Alt+N / F11, Alt+I | Debugger: step over / step into a procedure or function the statement calls; outside a session they start one |
+| Shift+F11, Alt+O | Debugger: step out, to the statement after the call in the caller; in the script, run to the end |
 | F5 / Shift+F5 | While debugging: continue to the next breakpoint / stop (asks whether to commit or roll back) |
 | Shift+F9 | Debugger: add a watch expression |
 | Ctrl+Down / Ctrl+Up, Alt+Down / Alt+Up | Give the editor / the results two more rows (each pane keeps at least 3; kept for the session; "reset pane sizes" in the palette). Some terminals swallow one of the two families (Ctrl+Arrow in macOS Mission Control, Alt+Arrow in some multiplexers), so both are bound |
@@ -728,10 +728,10 @@ behaves as it does in a normal run. The session stops on the first statement.
 
 | Key | Does |
 |---|---|
-| F9 | Breakpoint on the cursor's line (the gutter shows `●`; Ctrl+F9 maximizes in the editor) |
-| F10, Alt+N | Step over: run the statement, stop at the next one |
-| F11, Alt+I | Step into: the same as step over for now (procedures, functions and triggers run as one step) |
-| Shift+F11, Alt+O | Run to the end |
+| F9 | Breakpoint on the cursor's line (the gutter shows `●`; Ctrl+F9 maximizes in the editor), in the script or in a procedure being stepped through |
+| F10, Alt+N | Step over: run the statement, stop at the next one (a procedure it calls runs whole, unless it has a breakpoint) |
+| F11, Alt+I | Step into: go into the procedure or scalar function the statement calls (see below); otherwise the same as F10 |
+| Shift+F11, Alt+O | Step out: run the rest of the procedure or function and stop in the caller after the call; in the script, run to the end |
 | F5 | Continue to the next breakpoint, or the end |
 | Shift+F5 | Stop; asks whether to commit or roll back |
 | Shift+F9 | Add a watch: any T-SQL expression, `@total * 2`, `(SELECT COUNT(*) FROM #t)`, `(SELECT TOP 1 id FROM @t)` |
@@ -740,8 +740,9 @@ behaves as it does in a normal run. The session stops on the first statement.
 While a session is open the statement it stopped on has a coloured background and `▶` in the gutter (red when
 there is a breakpoint on it too), the status bar says `DEBUG line n`, and the results pane has two more tabs:
 **Locals** (every variable declared so far with its type and value, then `@@ROWCOUNT`, `@@ERROR`, `SCOPE_IDENTITY()`,
-`@@TRANCOUNT`, `XACT_STATE()`, `@@FETCH_STATUS`, and the error being handled in a `CATCH`) and **Watch** (each watch
-with its value after the last step; `a` adds one, `d` removes the selected one, `:watch` and `:unwatch` too). Result
+`@@TRANCOUNT`, `XACT_STATE()`, `@@FETCH_STATUS`, and the error being handled in a `CATCH`), **Watch** (each watch
+with its value after the last step; `a` adds one, `d` removes the selected one, `:watch` and `:unwatch` too) and **Call
+stack** (below). Result
 sets, `PRINT`, `RAISERROR` and errors go to Results and Messages as in a normal run. The editor is read-only until the
 session ends; breakpoints and watches belong to the buffer and stay for the next session, and breakpoints move with
 lines added or removed above them.
@@ -759,6 +760,46 @@ line in the script's batch) and the rest work, and a bare `THROW` rethrows to th
 `TRY` stops the session on the statement, with the error in Messages and the line marked; F10 goes on after it as SQL
 Server would (the next statement after a statement-level error, the next batch after one that aborts the batch).
 
+**Stepping into procedures and functions.** F11 on a statement that calls a T-SQL procedure goes into it:
+`EXEC dbo.p @a = 1, @b = @x OUTPUT`, `EXEC dbo.p 1, @x OUTPUT` (positional), `@a = DEFAULT`, parameters left out
+that have defaults, and `EXEC @rc = dbo.p`. Kiln reads the procedure's text from `sys.sql_modules` on the buffer's own
+session (so a procedure the script has just created or altered, in its uncommitted transaction, is the one stepped
+into), finds its parameters and their defaults in it, evaluates the arguments in the caller as the parameters' types,
+and runs the body statement by statement in a frame of its own: its variables are its own, `RETURN n` sets the return
+code, and when it ends `OUTPUT` parameters go back to the caller's variables and the return code to `@rc`. A procedure
+it calls can be stepped into in turn, up to 32 levels, as SQL Server allows (error 217 past that). A scalar function is
+stepped into the same way when it is the whole right side of `SET @x = dbo.f(…)` or `SELECT @x = dbo.f(…)` (no `FROM`),
+and its `RETURN` value goes to `@x`. A procedure in another database (`EXEC Other.dbo.p`) is stepped into too: the
+session switches to that database for the frame (`USE`) and back when it returns.
+
+While a procedure is stepped through, the editor shows its text, read-only, titled `dbo.p (debug)` in the buffer's tab,
+and the status bar says `DEBUG dbo.p line n`; the script comes back when its frame is on top again. F9 there sets
+breakpoints in the procedure, which are kept by server and procedure for as long as Kiln runs, so a later session stops
+at them too, and F5 and F10 go into a procedure that has breakpoints rather than running it whole. Locals shows the
+frame's own variables and its `RETURN` code (or a function's value so far). The **Call stack** tab lists the frames,
+the innermost first, each with the line it is at and the arguments it was called with; Enter on one shows its text in
+the editor at that line and its variables in Locals (`:frame n` too), without moving execution, which carries on in
+the innermost frame at the next step.
+
+An error inside a procedure goes to the `CATCH` of the caller whose call was inside a `TRY`, leaving the frames in
+between, and `ERROR_PROCEDURE()` and `ERROR_LINE()` there name the procedure and the line in its text. Without a `TRY`
+the session stops on the error inside the procedure; F10 goes on as SQL Server would (the next statement after a
+statement-level error; out of every frame to the end of the script's batch after one that aborts it). When a frame
+returns, or an error leaves it, the temp tables it created, its table variables' stand-ins and its `LOCAL` cursors are
+dropped, as a real procedure's are, and the `SET` options it changed (`NOCOUNT`, `XACT_ABORT`, `ANSI_WARNINGS`,
+`ARITHABORT` and the like) are put back.
+
+These are one step, with a note in Messages that says why when F11 is pressed on them: CLR procedures and functions,
+system procedures (`sys.*` and those shipped in master), encrypted modules, natively compiled modules, table-valued
+functions, procedures with table-valued or cursor parameters, numbered procedures, procedures on a linked server
+(`EXEC srv.db.dbo.p`, `EXEC … AT srv`), `EXEC` of a variable's procedure name, `EXEC … WITH RESULT SETS`, dynamic SQL
+(`EXEC('…')`, `sp_executesql`), and a call SQL Server would refuse (a parameter missing, too many arguments: run as one
+statement, the server gives its own error). A function anywhere but the whole right side of an assignment
+(`SELECT dbo.f(a) FROM t`, `SET @x = dbo.f(1) + 1`, `DECLARE @x int = dbo.f(1)`) runs inside its statement, as do
+triggers: Kiln sends each statement as it is written and the server runs the function or trigger there, out of Kiln's
+reach. Stepping into either would mean rewriting the statement around it, which would change what it does; they are
+one step.
+
 Where it differs from running the script:
 
 - Each statement is its own batch. Temp tables, cursors, `SET` options and transactions carry over (it is one
@@ -775,10 +816,25 @@ Where it differs from running the script:
   `XACT_ABORT`, rolls back Kiln's too; Kiln says so in Messages and opens a new one for the rest. A procedure that
   commits a transaction it did not begin could commit Kiln's.
 - Committing at the end commits everything, including a transaction the script left open.
-- `EXEC` of a procedure, a function call, a trigger and dynamic SQL (`EXEC('…')`, `sp_executesql`) are one step.
+- Stepped over, a procedure, function, trigger or dynamic SQL is one statement on the server, so a breakpoint in a
+  procedure that one of them calls is not hit; only a call Kiln steps into (F11, or one to a procedure with breakpoints)
+  is.
+- Inside a stepped-into procedure each statement still runs as a batch of its own, outside any procedure on the server:
+  Kiln adds the frame's depth to `@@NESTLEVEL` (the script is 0, a procedure it calls 1, as in a real run) and gives
+  `@@PROCID` the procedure's id. A procedure called without being stepped into runs on the server from level 1 again,
+  so `@@NESTLEVEL` inside it, and the 32-level limit, count from there rather than from the frame's depth.
+- The body runs with the session's settings and permissions, not the procedure's: `EXECUTE AS` is not taken on, and
+  `ANSI_NULLS` and `QUOTED_IDENTIFIER` are the session's, where a real procedure keeps the ones it was created with.
+- A temp table a procedure creates has the session's scope, not the procedure's: if the caller already has one of the
+  same name, the procedure's `CREATE TABLE` fails where a real one would make its own.
+- `@@ROWCOUNT` after a stepped-into `EXEC` is what the procedure's last statement left (a `RETURN n` leaves 1), as in a
+  real run; `SCOPE_IDENTITY()` is the caller's again. A procedure's parameters are bound once, at the call, and a
+  function's arguments are evaluated before its body, as SQL Server does.
+- Breakpoints in procedures are by line of the procedure's text: an `ALTER` that moves its lines leaves them where they
+  were.
 - `CREATE PROCEDURE`, `VIEW`, `FUNCTION`, `TRIGGER` and `SCHEMA` are sent alone, as they must be.
-- Not supported: cursor variables, `BEGIN ATOMIC`, stepping into procedures and dynamic SQL. A script with one of
-  these, or that does not parse, says why in Messages and does not start.
+- Not supported: cursor variables, `BEGIN ATOMIC`, stepping into triggers, table-valued functions and dynamic SQL. A
+  script with cursor variables or `BEGIN ATOMIC`, or that does not parse, says why in Messages and does not start.
 
 ## Vim mode
 
@@ -837,7 +893,8 @@ Ex commands:
 | `:set timeout=N`, `:set maxrows=N` | This buffer's query timeout (seconds) and row cap; `?` shows the value and whose it is, `&` goes back to the default; see [Query timeout and row limit](#query-timeout-and-row-limit) |
 | `:debug` | Debug the script or selection, like Alt+F5; see [Debugger](#debugger) |
 | `:break [line]`, `:breakpoint [line]`, `:break clear` | Set or clear a breakpoint on the cursor's line (or the line given), or clear them all. (`:bp` is `:bprevious`, as in Vim) |
-| `:step`, `:stepin`, `:stepout` (`:finish`), `:continue` (`:cont`), `:stop` | Debugger: step over, step into, run to the end, continue, stop |
+| `:step`, `:stepin`, `:stepout` (`:finish`), `:continue` (`:cont`), `:stop` | Debugger: step over, step into, step out, continue, stop |
+| `:callstack` (`:stack`, `:bt`), `:frame n` | Debugger: the Call stack tab; show frame *n* (0 is the top) in the editor and Locals |
 | `:watch [expr]`, `:unwatch [n \| *]` | Add a watch (without an expression: the prompt), remove watch *n* or all of them |
 | `:<n>`, `:$` | Go to a line |
 
