@@ -259,7 +259,7 @@ public static class SqlInspector
                 if (InSnapshot(_schema, null, parts.Length > 1 ? parts[^2] : null, parts[^1], Intent.Routine, src.Display) is { Target: { } fn } found && fn.Routine is not null) return found;
                 return Unknown(null, parts.Length > 1 ? parts[^2] : null, parts[^1], src.Display);
             }
-            return Found(new NameTarget(TargetKind.Alias, text) { Name = src.Qualifier ?? text, Owner = src.Display, Columns = src.Columns, Alias = src.Qualifier });
+            return Found(new NameTarget(TargetKind.Alias, text) { Name = src.Qualifier ?? text, Owner = src.Display, MadeAs = src.MadeAs, Columns = src.Columns, Alias = src.Qualifier });
         }
     }
 
@@ -315,11 +315,13 @@ public static class SqlInspector
                 }
             case TargetKind.Alias:
                 {
-                    lines.Add("a " + target.Owner);
+                    // RuleStatus is the CTE; in FROM RuleStatus RS, RS is an alias of it. A subquery has no name but its alias.
+                    var itself = target.MadeAs is null || string.Equals(target.MadeAs, target.Name, StringComparison.OrdinalIgnoreCase);
+                    if (!itself) lines.Add($"of {target.Owner} {target.MadeAs}");
                     var names = target.Columns.Select(c => c.Name).ToList();
                     lines.Add($"{names.Count.ToString("N0", inv)} column{(names.Count == 1 ? "" : "s")}");
-                    if (names.Count > 0) lines.Add(string.Join(", ", names.Take(8)) + (names.Count > 8 ? ", …" : ""));
-                    return new HoverInfo(target.Name, "alias", lines);
+                    if (names.Count > 0) lines.Add(string.Join(", ", names));
+                    return new HoverInfo(target.Name, itself ? target.Owner ?? "" : "alias", lines);
                 }
             case TargetKind.Linked:
                 {

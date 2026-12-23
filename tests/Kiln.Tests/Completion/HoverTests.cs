@@ -81,9 +81,20 @@ public class HoverTests
     {
         var h = Hover("WITH c AS (SELECT Name AS n, ListPrice AS p FROM Production.Product) SELECT * FROM c|", Rich);
 
-        Assert.Equal("alias", h.Kind);
-        Assert.Contains("a CTE", h.Lines);
-        Assert.Contains("n, p", h.Lines);
+        Assert.Equal(("c", "CTE"), (h.Title, h.Kind));
+        Assert.Equal(["2 columns", "n, p"], h.Lines);
+    }
+
+    [Theory]
+    [InlineData("WITH RuleStatus AS (SELECT 1 AS a) SELECT * FROM Rule|Status RS", "RuleStatus", "CTE", "1 column")]
+    [InlineData("WITH RuleStatus AS (SELECT 1 AS a) SELECT * FROM RuleStatus R|S", "RS", "alias", "of CTE RuleStatus")]
+    [InlineData("WITH RuleStatus AS (SELECT 1 AS a) SELECT R|S.a FROM RuleStatus RS", "RS", "alias", "of CTE RuleStatus")]
+    [InlineData("CREATE TABLE #t (id int); SELECT x|.id FROM #t x", "x", "alias", "of temp table #t")]
+    [InlineData("SELECT d|.a FROM (SELECT 1 AS a) d", "d", "subquery", "1 column")]
+    public void A_table_the_script_makes_is_what_it_is_and_an_alias_says_of_what(string script, string title, string kind, string first)
+    {
+        var h = Hover(script, Rich);
+        Assert.Equal((title, kind, first), (h.Title, h.Kind, h.Lines[0]));
     }
 
     [Fact]

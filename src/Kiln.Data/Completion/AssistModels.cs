@@ -69,6 +69,9 @@ public sealed record NameTarget(TargetKind Kind, string Text)
     /// <summary>The columns of an alias or a linked table, as far as they are known.</summary>
     public IReadOnlyList<SchemaColumn> Columns { get; init; } = [];
 
+    /// <summary>For an alias of something the script made (a CTE, a temp table), the name it was made with.</summary>
+    public string? MadeAs { get; init; }
+
     /// <summary>The linked server, for <see cref="TargetKind.Linked"/>.</summary>
     public string? Linked { get; init; }
 
