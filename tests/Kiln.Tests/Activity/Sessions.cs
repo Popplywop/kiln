@@ -44,6 +44,8 @@ internal static class Sessions
             var waiter = await OpenAsync(app: "Kiln activity test waiter");
             // Asked before the transaction: the last batch the blocker runs must be the one that took the lock.
             var blockerSpid = await SpidOf(blocker);
+            // Asked of the connection itself, before it is busy waiting: test classes run at once, and another's waiter has the same name.
+            var waiterSpid = await SpidOf(waiter);
             await Exec(blocker, $"create table {table} (id int primary key, v int); insert {table} values (1, 10); begin transaction; update {table} set v = 11 where id = 1;");
             // Two statements, so what the monitor shows is the second one, cut from the batch by the request's offsets.
             var command = new SqlCommand($"set lock_timeout 30000; select 1 as first_statement; select v from {table} with (readcommittedlock) where id = 1;", waiter);
@@ -51,23 +53,8 @@ internal static class Sessions
             // (ExecuteScalar returns the first column of the first result set; the lock wait is in the second, which the batch runs through.)
             return new BlockedPair
             {
-                Blocker = blocker, Waiter = waiter, BlockerSpid = blockerSpid, WaiterSpid = await SpidOf2(waiter, waiting), Waiting = waiting,
+                Blocker = blocker, Waiter = waiter, BlockerSpid = blockerSpid, WaiterSpid = waiterSpid, Waiting = waiting,
             };
-        }
-
-        // The waiter's connection is busy; its spid is read from the server by its application name instead.
-        private static async Task<int> SpidOf2(SqlConnection waiter, Task waiting)
-        {
-            _ = waiting;
-            await using var look = await OpenAsync(app: "Kiln activity test look");
-            await using var command = new SqlCommand("select session_id from sys.dm_exec_sessions where program_name = 'Kiln activity test waiter' and login_name = SUSER_SNAME() and session_id <> @@spid order by login_time desc", look);
-            var until = DateTime.UtcNow.AddSeconds(10);
-            while (DateTime.UtcNow < until)
-            {
-                if (await command.ExecuteScalarAsync() is { } spid) return Convert.ToInt32(spid);
-                await Task.Delay(50);
-            }
-            throw new TimeoutException("The waiting session never showed up.");
         }
 
         public async ValueTask DisposeAsync()
