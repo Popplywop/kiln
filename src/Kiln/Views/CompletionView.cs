@@ -69,8 +69,8 @@ internal static class CompletionView
             StyledItems = items,
             ScrollOffset = open.Pick.ScrollOffset,
             Style = Style.Default,
-            // With nothing to pick (only "loading…") no row is highlighted; List has no way to select none, so it is the style that is left off.
-            SelectedItemStyle = open.Choices == 0 ? Style.Default : Style.Default.Reverse(true),
+            // With nothing to pick (only "loading…") no row is highlighted. Otherwise the theme's selected-row background.
+            SelectedIndex = open.Choices == 0 ? -1 : Math.Clamp(open.Pick.SelectedIndex, 0, Math.Max(0, open.Items.Count - 1)),
         };
         return new Popup(new BorderBox("", list, Theming.Border(true)), anchorKey: Views.KilnView.EditorKey)
         {

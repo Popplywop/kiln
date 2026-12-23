@@ -219,6 +219,7 @@ internal sealed partial record KilnModel
         var option = args.Trim();
         if (SetSafety(option) is { } safety) return safety;
         if (SetLimitOption(option) is { } limit) return limit;
+        if (SetHighlightOption(option) is { } highlight) return highlight;
         switch (option)
         {
             case "vim": return SetVim(true);

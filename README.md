@@ -12,6 +12,8 @@ A terminal IDE for SQL Server and T-SQL, built on
 - Connect from the command line, a saved connection or `KILN_CONNECTION`; a SQL login's password is asked for
 - Optional Vim editing in the editor (`--vim`, or "toggle Vim mode" in the palette), see [Vim mode](#vim-mode)
 - Find and replace in the editor, with whole-word and case options
+- Highlights as in Vim: the selection, find matches, the cursor line and the selected row of the grid and lists are
+  backgrounds that keep the text's own colours, not reverse video; see [Highlights](#highlights)
 - Autocomplete from the connected database: tables, views, columns (aliases resolved), procedures, functions and keywords, and `db.schema.table` and linked-server `server.db.schema.table` names; see [Autocomplete](#autocomplete)
 - Go to a definition (F12), peek at it (Alt+F12), expand `*` to the columns (Alt+X), hover for what a name is (Alt+K) and see a routine's parameters while typing its call: see [Definitions, hover and signature help](#definitions-hover-and-signature-help)
 - Format the document or the selection through Microsoft's T-SQL parser, comments kept, in one undo step: see [Formatting](#formatting)
@@ -120,7 +122,7 @@ then) on the **same server and sign-in as the buffer it was made from**, in the 
 login's password is kept in memory for that, never on disk, so it is not asked for again), and closes it with the buffer.
 
 - **Tabs** are drawn in the editor's top edge when more than one buffer is open: `1 a.sql ● │ 2 [No Name] ▶`,
-  the one in front as a reversed chip, `●` for unsaved changes, `▶` for a running query, the server and database of the
+  the one in front as a chip in the accent colour, `●` for unsaved changes, `▶` for a running query, the server and database of the
   buffer in front at the right-hand end (the database alone when the window is too narrow for both). When the buffers
   are not all on one server, those on another server than the one in front carry `@server` (`2 q.sql @127.0.0.1`). With more tabs than room the strip scrolls around the active one and
   shows how many are hidden at each end (`‹3 … 5›`). Windows too small for boxes show `buffer 2/3` in the
@@ -244,7 +246,7 @@ the line within the batch: Kiln adds the line the batch starts on (after `GO` sp
 line the selection or statement starts on. Errors raised inside a stored procedure, function or trigger carry the object's
 own line numbers and have no line to go to.
 
-With the Messages tab focused, the cursor line is drawn reversed. Enter on an error, or on any line of its text (or a
+The Messages tab's cursor line has the selected-row background (dimmer while another pane has the keys). Enter on an error, or on any line of its text (or a
 click on it), puts the editor's cursor on the first non-blank character of that line, scrolls it into view and gives the
 editor the keys (closing the find bar, and un-maximizing the results if it filled the screen). Alt+. and Alt+, step to
 the next and previous error from the editor, wrapping round, and the Messages cursor follows; in Vim `:cn`, `:cp`
@@ -324,6 +326,32 @@ server's order is one `s` away.
 Ctrl+U (or "switch database..." in the palette, or `:use <db>` in Vim's command line; `[Name]` works) lists the
 databases on the server, the current one first and marked, with system, offline and no-access databases noted.
 Type to filter, Enter switches the buffer's connection (as `USE` does, for that buffer only); a failure is shown.
+
+## Highlights
+
+Highlights are backgrounds, as in Vim, so the syntax colours stay readable under them; nothing is drawn in reverse video.
+They come from the theme (ConsoleForge's `Adaptive`, which follows a light or dark terminal):
+
+| What | Looks like | Vim's group |
+|---|---|---|
+| The editor's selection, and a snippet's placeholder being filled in | a blue-grey background | `Visual` |
+| Find matches, and the one the editor is on | a yellow background, the current one orange and bold | `Search`, `CurSearch` |
+| The cursor's line and its line number, while the editor has the keys | a faint grey background across the pane | `CursorLine` |
+| The selected row of the grid, the explorer, the plan tree, Locals, Watch, Messages, the palette and the pickers | a blue-grey background | `CursorLine` |
+| The same in a pane that does not have the keys | a dimmer grey, so the row is kept but the focused pane stands out | an inactive window |
+| The grid's cell cursor | a step brighter than its row | `Visual` |
+| The statement the debugger is paused on | a blue background of its own, so it does not read as a find match; a find shows over it | `debugPC` |
+
+The status bar's mode and environment tags and the tab of the buffer in front are chips: their colour as a background
+with light or dark text on it.
+
+In a terminal with only 16 colours, ConsoleForge's widgets (the editor's selection, the grid, lists and trees) fall back
+to reverse video, since a faint background cannot be told from the page there; the rows Kiln draws itself (Locals,
+Watch, Messages) keep their background.
+
+| Setting in `settings.json` | Default | Also |
+|---|---|---|
+| `"cursorLine"` | `true` | `:set cursorline` / `:set nocursorline` (`cul`, `nocul`, `cul!`, `cursorline?`), "toggle cursor line" in the palette |
 
 ## Mouse
 
@@ -803,6 +831,7 @@ Ex commands:
 | `:cell` (`:view`) | Open the grid's cell in the cell viewer |
 | `:fmt`, `:format`, `:Format` | Format the script, like "format document" (no range: select and press Shift+Alt+F to format part) |
 | `:set vim`, `:set novim` | Vim keys on or off, remembered |
+| `:set cursorline`, `:set nocursorline` (`:set cul`, `:set nocul`, `!` flips, `?` shows) | Tint the cursor's line, remembered (`cursorLine` in `settings.json`, on when missing); see [Highlights](#highlights) |
 | `:set clipboard=unnamedplus`, `:set clipboard=` (or `:set noclipboard`) | Yanks and deletes mirrored to the system clipboard or not, remembered (`vimClipboard` in `settings.json`, on when missing) |
 | `:snippet <name>`, `:snip`, `:snippet` | Insert a snippet by name, or pick one from a list; see [Snippets](#snippets) |
 | `:set timeout=N`, `:set maxrows=N` | This buffer's query timeout (seconds) and row cap; `?` shows the value and whose it is, `&` goes back to the default; see [Query timeout and row limit](#query-timeout-and-row-limit) |

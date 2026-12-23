@@ -77,14 +77,13 @@ internal static class DebugView
         {
             var v = variables[i];
             var value = v.IsTable ? "(table: SELECT * FROM " + v.Name + " in a watch)" : Value(v.Value, v.Type);
-            var selected = focused && i == m.Debugger.Locals.SelectedIndex;
             var line = new StyledText(
             [
                 new StyledSpan(" " + Fit(v.Name, nameWidth) + "  ", Theming.Accent),
                 new StyledSpan(Fit(v.Type, typeWidth) + "  ", Theming.Muted),
                 new StyledSpan(value, v.Value is null && !v.IsTable ? Theming.Muted : Style.Default),
             ]);
-            rows.Add(selected ? Reversed(line) : line);
+            rows.Add(i == m.Debugger.Locals.SelectedIndex ? Theming.OnSelectedRow(line, focused) : line);
         }
         if (variables.Count == 0) rows.Add(new StyledText([new StyledSpan(" No variables declared yet.", Theming.Muted)]));
 
@@ -122,7 +121,7 @@ internal static class DebugView
                 shown,
                 new StyledSpan(value is { Error: null, Type.Length: > 0 } ? value.Type : "", Theming.Muted),
             ]);
-            rows.Add(focused && i == m.Debugger.WatchList.SelectedIndex ? Reversed(line) : line);
+            rows.Add(i == m.Debugger.WatchList.SelectedIndex ? Theming.OnSelectedRow(line, focused) : line);
         }
         if (watches.Count == 0) rows.Add(new StyledText([new StyledSpan(" No watches. Shift+F9 (or a here) adds a T-SQL expression, such as @total * 2 or (SELECT COUNT(*) FROM #t).", Theming.Muted)]));
         else rows.Add(new StyledText([new StyledSpan(" a adds · d removes · evaluated on the server after each step", Theming.Muted)]));
@@ -139,8 +138,6 @@ internal static class DebugView
         }
         return new TextBlock(new StyledText(spans)) { Wrap = false };
     }
-
-    private static StyledText Reversed(StyledText line) => new([.. line.Spans.Select(s => new StyledSpan(s.Text, s.Style.Reverse(true)))]);
 
     private static string Fit(string text, int width) => text.Length > width ? text[..(width - 1)] + "…" : text.PadRight(width);
 

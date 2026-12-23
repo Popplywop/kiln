@@ -30,4 +30,7 @@ internal static class Frame
         }
         return m;
     }
+
+    /// <summary>The focusable widgets of type <typeparamref name="T"/> in <paramref name="view"/>, as the framework finds them.</summary>
+    public static IEnumerable<T> Focusable<T>(IWidget view) => FocusManager.CollectFocusable(view).OfType<T>();
 }

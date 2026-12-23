@@ -391,4 +391,59 @@ public class DebuggerModelTests
         Assert.Contains("debug: add watch…", bindings);
         Assert.Contains("debug: clear all breakpoints", bindings);
     }
+
+    // ── How the paused statement and the debugger's rows look ────────────────
+
+    [Fact]
+    public void The_paused_statement_has_the_debuggers_background_under_its_syntax_colours_and_no_reverse_video()
+    {
+        var m = Answer(Send(Send(On(), AltF5), Key(ConsoleKey.F10)), ("@i", 1));
+        Assert.Equal(2, PausedLine(m));
+        var screen = TextScreen.Paint(m.View(), m.Width, m.Height, Kiln.Views.Theming.Theme);
+        var row = Array.FindIndex(screen.Lines, l => l.Contains("SET @i = @i + 1;"));
+        var col = screen.Lines[row].IndexOf("SET", StringComparison.Ordinal);
+
+        Assert.Equal(Kiln.Views.DebugView.Current.Bg, screen.StyleAt(col, row).Bg);
+        Assert.Equal(Kiln.Views.DebugView.Current.Bg, screen.StyleAt(col + "SET @i = @i + 1".Length, row).Bg);
+        // Not a search match: its own colour, and the lines around it have none.
+        Assert.NotEqual(Kiln.Views.Theming.Theme.SearchMatchStyle.Bg, Kiln.Views.DebugView.Current.Bg);
+        Assert.NotEqual(Kiln.Views.Theming.Theme.CurrentSearchMatchStyle.Bg, Kiln.Views.DebugView.Current.Bg);
+        Assert.Null(screen.StyleAt(col, row - 1).Bg);
+        Assert.False(screen.AnyReverse);
+        // It is drawn in the lines, not passed as search highlights.
+        Assert.Null(Frame.Focusable<ConsoleForge.Widgets.TextArea>(m.View()).Single().Highlights);
+    }
+
+    [Fact]
+    public void A_find_while_paused_shows_its_matches_over_the_paused_statement()
+    {
+        var m = Answer(Send(Send(On(), AltF5), Key(ConsoleKey.F10)), ("@i", 1));
+        m = Send(m, Key(ConsoleKey.F, 'f', ctrl: true));
+        m = Type(m, "@i");
+        Assert.NotNull(m.Find);
+        var area = Frame.Focusable<ConsoleForge.Widgets.TextArea>(m.View()).Single();
+        Assert.NotNull(area.Highlights);
+        var screen = TextScreen.Paint(m.View(), m.Width, m.Height, Kiln.Views.Theming.Theme);
+        var row = Array.FindIndex(screen.Lines, l => l.Contains("SET @i = @i + 1;"));
+        var line = screen.Lines[row];
+        var set = line.IndexOf("SET", StringComparison.Ordinal);
+        var at = line.IndexOf("@i", set, StringComparison.Ordinal);
+        Assert.Equal(Kiln.Views.DebugView.Current.Bg, screen.StyleAt(set, row).Bg);
+        Assert.Contains(screen.StyleAt(at, row).Bg, new[] { Kiln.Views.Theming.Theme.SearchMatchStyle.Bg, Kiln.Views.Theming.Theme.CurrentSearchMatchStyle.Bg });
+    }
+
+    [Fact]
+    public void The_locals_cursor_row_is_the_themes_row_background_and_dims_when_the_editor_has_the_keys()
+    {
+        var m = Answer(Send(Send(On(), AltF5), Key(ConsoleKey.F10)), ("@i", 1));
+        var focused = TextScreen.Paint((m with { Focus = Pane.Results }).View(), m.Width, m.Height, Kiln.Views.Theming.Theme);
+        var idle = TextScreen.Paint((m with { Focus = Pane.Editor }).View(), m.Width, m.Height, Kiln.Views.Theming.Theme);
+        var row = Array.FindLastIndex(focused.Lines, l => l.Contains(" @i ") && l.Contains("int"));
+        var col = focused.Lines[row].IndexOf("@i", StringComparison.Ordinal);
+
+        Assert.Equal(Kiln.Views.Theming.Theme.SelectedRowStyle.Bg, focused.StyleAt(col, row).Bg);
+        Assert.Equal(Kiln.Views.Theming.Theme.SelectedRowInactiveStyle.Bg, idle.StyleAt(col, row).Bg);
+        Assert.Equal(Kiln.Views.Theming.Accent.Fg, focused.StyleAt(col, row).Fg); // the name keeps its colour
+        Assert.False(focused.AnyReverse);
+    }
 }

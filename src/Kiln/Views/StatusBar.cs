@@ -40,7 +40,7 @@ internal static class StatusBar
     /// <summary>Right side of the bar as text.</summary>
     public static string Right(KilnModel m) => string.Concat(RightSegments(m).Select(s => s.Text));
 
-    // The mode is a reversed chip in the colour of what the keys do, the connection is plain, and
+    // The mode is a chip in the colour of what the keys do, the connection is plain, and
     // the run state and errors take the colours they have in the results. The text is the same as
     // it was in one colour, so Left and Right stay the source of what the bar says.
     private static IEnumerable<(string Text, Style Style)> LeftSegments(KilnModel m)
@@ -61,7 +61,7 @@ internal static class StatusBar
                 env == Data.Connections.ConnectionEnvironment.None ? Theming.Accent : Theming.Env(env).Bold()));
         }
         // A transaction left open holds locks and is rolled back by closing: never to be forgotten.
-        if (DebugView.Status(m) is { } debugging) parts.Add((debugging, Theming.Warning.Bold().Reverse(true)));
+        if (DebugView.Status(m) is { } debugging) parts.Add((debugging, Theming.Chip(Theming.Warning.Bold())));
         if (m.OpenTransactions > 0) parts.Add(($"TRAN {m.OpenTransactions}", Theming.Warning.Bold()));
         parts.Add((m.Notice ?? State(m), m.Notice is null ? StateStyle(m) : Style.Default));
         if (m.IncludeActualPlan) parts.Add(("actual plan on", Theming.Accent));

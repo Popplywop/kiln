@@ -107,14 +107,21 @@ public class KilnExplorerViewTests
     }
 
     [Fact]
-    public void TheCursorRowIsMarkedInTheTree()
+    public void TheCursorRowIsMarkedInTheThemesRowBackgroundAndDimsWhenTheEditorHasTheKeys()
     {
-        var m = Started() with { Focus = Pane.Explorer };
+        var m = Started();
+        var focused = TextScreen.Paint((m with { Focus = Pane.Explorer }).View(), m.Width, m.Height, Theming.Theme);
+        var idle = TextScreen.Paint((m with { Focus = Pane.Editor }).View(), m.Width, m.Height, Theming.Theme);
 
-        var screen = TextScreen.Paint(m.View(), m.Width, m.Height, Theme.Dark);
-
-        // The server row is selected; it is drawn differently from the row under it.
-        Assert.NotEqual(screen.StyleAt(3, 1), screen.StyleAt(3, 3));
+        // The server row (row 1) is selected; the row under it is not.
+        Assert.Equal(Theming.Theme.SelectedRowStyle.Bg, focused.StyleAt(3, 1).Bg);
+        Assert.Equal(Theming.Theme.SelectedRowInactiveStyle.Bg, idle.StyleAt(3, 1).Bg);
+        Assert.Null(focused.StyleAt(3, 3).Bg);
+        // The node keeps its own colour on the row.
+        Assert.NotNull(focused.StyleAt(3, 1).Fg);
+        Assert.False(focused.AnyReverse);
+        Assert.False(idle.AnyReverse);
+        Assert.Equal(KilnView.ExplorerKey, Frame.Focusable<ConsoleForge.Widgets.Tree>((m with { Focus = Pane.Editor }).View()).Single().FocusKey);
     }
 
     [Fact]

@@ -5,8 +5,9 @@ using ConsoleForge.Styling;
 namespace Kiln.Editor;
 
 /// <summary>
-/// The syntax-highlighted lines with find matches laid over them, as <c>TextArea.StyledLines</c>
-/// wants them. Lazy: a line is only built when the text area asks for it, and the text area only
+/// The syntax-highlighted lines with ranges laid over them, as <c>TextArea.StyledLines</c>
+/// wants them: the statement the debugger is paused on. (Find matches are <c>TextArea.Highlights</c>, which only
+/// offers the theme's search styles.) Lazy: a line is only built when the text area asks for it, and the text area only
 /// asks for the lines in view, so a 3000-line script with 50 000 matches costs what the screen shows.
 /// A match style sets what it needs (a background) and leaves the rest to the syntax colour under it.
 /// </summary>

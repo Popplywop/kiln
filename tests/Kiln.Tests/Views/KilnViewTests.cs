@@ -30,24 +30,51 @@ public class KilnViewTests
 
     private static string[] Draw(KilnModel m) => TextScreen.Draw(m.View(), m.Width, m.Height);
 
-    [Fact]
-    public void The_focused_grid_draws_its_selected_row_in_the_focused_style_and_an_unfocused_one_does_not()
+    private static KilnModel WithGrid()
     {
         var m = Model();
         m = m with { Run = new RunState { Id = 1, Handle = new RunHandle(), Script = "x", Started = default, Now = default } };
         m = (KilnModel)m.Update(new QueryEventMsg(1, new ResultSetStarted(0, 0, Columns))).Model;
-        m = (KilnModel)m.Update(new QueryEventMsg(1, new RowsReceived(0, 0, [new object?[] { 1, "ada" }, new object?[] { 2, "bob" }]))).Model;
+        return (KilnModel)m.Update(new QueryEventMsg(1, new RowsReceived(0, 0, [new object?[] { 1, "ada" }, new object?[] { 2, "bob" }]))).Model;
+    }
 
-        // Theme.Default's focused style is empty, so a themed screen is needed to see the difference.
-        TextScreen Paint(KilnModel model) => TextScreen.Paint(model.View(), model.Width, model.Height, Theme.Dark);
+    [Fact]
+    public void The_focused_grid_draws_its_selected_row_in_the_themes_row_background_and_an_unfocused_one_dimmer()
+    {
+        var m = WithGrid();
+        TextScreen Paint(KilnModel model) => TextScreen.Paint(model.View(), model.Width, model.Height, Theming.Theme);
         static int RowOf(TextScreen s, string text) => Array.FindIndex(s.Lines, l => l.Contains(text));
+        static int ColOf(TextScreen s, string text) => s.Lines[RowOf(s, text)].IndexOf(text, StringComparison.Ordinal);
 
         var unfocused = Paint(m with { Focus = Pane.Editor });
         var focused = Paint(m with { Focus = Pane.Results });
 
-        Assert.True(RowOf(focused, "ada") >= 0);
-        Assert.NotEqual(focused.StyleAt(10, RowOf(focused, "ada")), focused.StyleAt(10, RowOf(focused, "bob")));
-        Assert.Equal(unfocused.StyleAt(10, RowOf(unfocused, "ada")), unfocused.StyleAt(10, RowOf(unfocused, "bob")));
+        // "ada" is in the name column; the cell cursor is on the id column of the same row.
+        var (row, col) = (RowOf(focused, "ada"), ColOf(focused, "ada"));
+        Assert.True(row >= 0);
+        Assert.Equal(Theming.Theme.SelectedRowStyle.Bg, focused.StyleAt(col, row).Bg);
+        Assert.Equal(Theming.Theme.SelectedRowInactiveStyle.Bg, unfocused.StyleAt(col, row).Bg);
+        Assert.NotEqual(Theming.Theme.SelectedRowStyle.Bg, Theming.Theme.SelectedRowInactiveStyle.Bg);
+        // The cell cursor is a step brighter than its row, in either.
+        var idCol = Enumerable.Range(0, m.Width).First(c => Equals(focused.StyleAt(c, row).Bg, Theming.Theme.SelectedCellStyle.Bg));
+        Assert.Equal('1', focused.Lines[row][idCol..].TrimStart()[0]);
+        Assert.True(idCol > focused.Lines[row].IndexOf('1')); // past the row number, in the id column
+        Assert.Equal(Theming.Theme.SelectedCellStyle.Bg, focused.StyleAt(idCol, row).Bg);
+        Assert.NotEqual(unfocused.StyleAt(col, row).Bg, unfocused.StyleAt(idCol, row).Bg);
+        // Other rows have no background; nothing is reverse video.
+        Assert.Null(focused.StyleAt(ColOf(focused, "bob"), RowOf(focused, "bob")).Bg);
+        Assert.False(focused.AnyReverse);
+        Assert.False(unfocused.AnyReverse);
+    }
+
+    [Fact]
+    public void The_grid_keeps_its_cursor_and_key_when_the_editor_has_the_keys()
+    {
+        var m = WithGrid() with { Focus = Pane.Editor };
+        var table = Frame.Focusable<ConsoleForge.Widgets.Table>(m.View()).Single();
+        Assert.Equal(ResultGrid.Key, table.FocusKey);
+        Assert.False(table.HasFocus);
+        Assert.Equal(0, table.SelectedIndex);
     }
 
     [Fact]
@@ -302,17 +329,40 @@ public class KilnViewTests
     public void Matches_are_highlighted_in_the_visible_lines_and_the_current_one_stands_out()
     {
         var m = Finding("foo bar foo\nbaz", "foo");
-        var screen = TextScreen.Paint(m.View(), m.Width, m.Height);
+        var screen = TextScreen.Paint(m.View(), m.Width, m.Height, Theming.Theme);
         // Text starts after the border and the gutter (marker column, one digit, one space), on row 1.
         Style Cell(int col) => screen.StyleAt(4 + col, 1);
-        Assert.NotNull(Cell(0).Bg);
-        Assert.NotNull(Cell(2).Bg);
+        // The current match (the first) is CurSearch, the other Search: the theme's backgrounds, never reverse video.
+        Assert.Equal(Theming.Theme.CurrentSearchMatchStyle.Bg, Cell(0).Bg);
+        Assert.Equal(Theming.Theme.CurrentSearchMatchStyle.Bg, Cell(2).Bg);
         Assert.Null(Cell(3).Bg); // the space after the first foo
         Assert.Null(Cell(5).Bg);
-        Assert.NotNull(Cell(8).Bg);
+        Assert.Equal(Theming.Theme.SearchMatchStyle.Bg, Cell(8).Bg);
         Assert.Null(screen.StyleAt(4, 2).Bg);
-        // The current match (the first) differs from the other.
-        Assert.NotEqual(Cell(0), Cell(8));
+        Assert.NotEqual(Cell(0).Bg, Cell(8).Bg);
+        Assert.All([Cell(0), Cell(8)], s => Assert.False(TextScreen.IsReverse(s)));
+    }
+
+    [Fact]
+    public void The_find_matches_are_passed_to_the_text_area_with_the_current_one()
+    {
+        var m = Finding("foo bar foo\nbaz foo", "foo");
+        var area = Frame.Focusable<ConsoleForge.Widgets.TextArea>(m.View()).Single();
+        Assert.Equal(
+            [new ConsoleForge.Widgets.TextHighlight(0, 0, 3), new(0, 8, 11), new(1, 4, 7)],
+            area.Highlights!);
+        Assert.Equal(m.Find!.CurrentIn(m.Editor.Text), area.CurrentHighlight);
+        Assert.Equal(0, area.CurrentHighlight);
+    }
+
+    [Fact]
+    public void Matches_for_an_older_text_are_not_passed_to_the_text_area()
+    {
+        var m = Finding("foo", "foo");
+        m = m with { Find = m.Find! with { MatchedVersion = m.Editor.Version - 1 } };
+        var area = Frame.Focusable<ConsoleForge.Widgets.TextArea>(m.View()).Single();
+        Assert.Null(area.Highlights);
+        Assert.Equal(-1, area.CurrentHighlight);
     }
 
     [Fact]
@@ -320,13 +370,13 @@ public class KilnViewTests
     {
         var m = Finding("select 1", "sel");
         m = m with { Editor = m.Editor.WithHighlight(m.Editor.Version, Highlighting.Compute(m.Editor.FullText)) };
-        var screen = TextScreen.Paint(m.View(), m.Width, m.Height);
+        var screen = TextScreen.Paint(m.View(), m.Width, m.Height, Theming.Theme);
         var inside = screen.StyleAt(4, 1);      // "s" of select: a keyword and a match
         var outside = screen.StyleAt(7, 1);     // "e" of select: a keyword, not a match
-        Assert.NotNull(inside.Bg);
+        Assert.Equal(Theming.Theme.CurrentSearchMatchStyle.Bg, inside.Bg);
         Assert.Null(outside.Bg);
-        Assert.NotNull(inside.Fg);               // the keyword colour survives under the match
-        Assert.Equal(outside.Fg, inside.Fg);
+        Assert.False(TextScreen.IsReverse(inside));
+        Assert.NotNull(outside.Fg);              // the keyword colour is still there beside the match
     }
 
     [Fact]
@@ -334,10 +384,12 @@ public class KilnViewTests
     {
         var m = Finding("foo", "foo");
         m = (KilnModel)m.Update(new KeyMsg(ConsoleKey.Escape, null)).Model;
-        var screen = TextScreen.Paint(m.View(), m.Width, m.Height);
+        var screen = TextScreen.Paint(m.View(), m.Width, m.Height, Theming.Theme);
         Assert.Null(m.Find);
         Assert.DoesNotContain("Find", Draw(m)[m.Layout.EditorRows - 1]);
-        Assert.Null(screen.StyleAt(3, 0).Bg);
+        Assert.Null(Frame.Focusable<ConsoleForge.Widgets.TextArea>(m.View()).Single().Highlights);
+        Assert.NotEqual(Theming.Theme.SearchMatchStyle.Bg, screen.StyleAt(4, 1).Bg);
+        Assert.NotEqual(Theming.Theme.CurrentSearchMatchStyle.Bg, screen.StyleAt(4, 1).Bg);
     }
 
     // ── Saved connections ────────────────────────────────────────────────────

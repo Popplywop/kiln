@@ -83,7 +83,7 @@ internal static class ActivityView
             yield return new List
             {
                 StyledItems = items, SelectedIndex = list.SelectedIndex, ScrollOffset = list.ScrollOffset,
-                SelectedItemStyle = Style.Default.Reverse(true), Height = SizeConstraint.Fixed(g.ListRows), PaddingLeft = 0,
+                Height = SizeConstraint.Fixed(g.ListRows), PaddingLeft = 0,
             };
         }
         yield return Preview(a.Selected);

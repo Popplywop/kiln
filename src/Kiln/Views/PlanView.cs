@@ -64,7 +64,6 @@ internal static class PlanView
         {
             FocusKey = TreeKey,
             HasFocus = focused,
-            SelectedItemStyle = focused ? Style.Default.Reverse(true) : Style.Default.Underline(),
             PaddingLeft = 0,
             PaddingRight = 0,
         };
