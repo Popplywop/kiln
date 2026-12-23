@@ -212,7 +212,7 @@ public static class SqlCompleter
                         return Ctx.Table;
                     case "INTO":
                         // A SELECT ... INTO makes a table: its name is the user's to invent.
-                        if (_w.IsWord(_stmtFrom, "SELECT")) return Ctx.None;
+                        if (_w.IsWord(_root.Body, "SELECT") || _w.IsWord(_scope.Body, "SELECT")) return Ctx.None;
                         _tableKinds = TableKinds.TablesAndViews;
                         return Ctx.Table;
                     case "UPDATE" when before is not ("FOR" or "ON"):
@@ -364,6 +364,8 @@ public static class SqlCompleter
                     {
                         var q = parts[0];
                         if (!tableLike && around != Ctx.Procedure && ColumnsOfSource(q) is { } viaSource) return viaSource;
+                        // OUTPUT inserted.x, deleted.x
+                        if (IsChangedRows(q) && TargetColumns(dot) is { } target) return Columns(target, null);
                         if (_schema.HasSchema(q)) return InSchema(_schema, q, around);
                         // A name that is no schema here may be a database (its schemas) or a linked server (its databases).
                         if (objects && _remote.IsDatabase(q)) return InDatabase(q, s => SchemaItems(SchemasWith(s, around)));
@@ -604,6 +606,12 @@ public static class SqlCompleter
                     yield return new CompletionItem(c.Name, CompletionKind.Column, text, detail) { Rank = 0 };
                 }
             }
+            foreach (var made in NamesToOrderBy().Where(c => !seen.ContainsKey(c.Name)))
+                yield return new CompletionItem(made.Name, CompletionKind.Column, Quote(made.Name), "in the select list") { Rank = 0 };
+            if (InOutput())
+            {
+                foreach (var rows in new[] { "inserted", "deleted" }) yield return new CompletionItem(rows, CompletionKind.Alias, rows, "rows of the statement") { Rank = 0 };
+            }
             foreach (var source in chain.Where(s => s.Qualifier is not null))
                 yield return new CompletionItem(source.Qualifier!, CompletionKind.Alias, Quote(source.Qualifier!), source.Display) { Rank = 1 };
 
@@ -615,6 +623,76 @@ public static class SqlCompleter
             foreach (var r in Routines(_schema.Routines.Where(r => r.Kind == RoutineKind.ScalarFunction), qualify: true)) yield return r;
             foreach (var s in SchemaItems(_schema.Schemas.Where(s => _schema.Routines.Any(r => r.Kind == RoutineKind.ScalarFunction && string.Equals(r.Schema, s, StringComparison.OrdinalIgnoreCase))))) yield return s with { Rank = 4 };
             foreach (var k in SqlKeywords.ExpressionWords(_case)) yield return k;
+        }
+
+        // The nearest word that begins a clause of the query the cursor is in, not looking into or out of parentheses; -1 for none.
+        private int ClauseBefore(params ReadOnlySpan<string> words)
+        {
+            var depth = 0;
+            for (var j = _w.LastEndingBy(_wordStart); j >= _stmtFrom; j--)
+            {
+                if (_w.IsPunct(j, ')')) depth++;
+                else if (_w.IsPunct(j, '(') && --depth < 0) return -1;
+                if (depth > 0 || _w.KindAt(j) != Tk.Word) continue;
+                foreach (var word in words) if (_w.IsWord(j, word)) return j;
+            }
+            return -1;
+        }
+
+        // ORDER BY can use the names the select list makes up; of a UNION, those of its first query.
+        private IReadOnlyList<SchemaColumn> NamesToOrderBy()
+        {
+            var by = ClauseBefore("BY", "SELECT", "FROM", "WHERE", "HAVING", "OUTPUT");
+            if (by < 0 || !_w.IsWord(by, "BY") || !_w.IsWord(by - 1, "ORDER")) return [];
+            // OVER (ORDER BY …) and WITHIN GROUP (ORDER BY …) are worked out before the select list has names.
+            if (ClauseEnclosed(by)) return [];
+            return _builder.OutputColumns(_scope.Parent?.First ?? _scope);
+        }
+
+        // Whether token <at> is in parentheses that opened inside its own query: OVER (PARTITION BY a ORDER BY b).
+        private bool ClauseEnclosed(int at)
+        {
+            var depth = 0;
+            for (var j = at; j >= _scope.Body; j--)
+            {
+                if (_w.IsPunct(j, ')')) depth++;
+                else if (_w.IsPunct(j, '(') && --depth < 0) return true;
+            }
+            return false;
+        }
+
+        private bool InOutput()
+        {
+            var at = ClauseBefore("OUTPUT", "SELECT", "FROM", "WHERE", "SET", "VALUES", "INTO", "ON", "EXEC", "EXECUTE");
+            return at >= 0 && _w.IsWord(at, "OUTPUT");
+        }
+
+        private static bool IsChangedRows(string name) =>
+            name.Equals("inserted", StringComparison.OrdinalIgnoreCase) || name.Equals("deleted", StringComparison.OrdinalIgnoreCase);
+
+        // The columns of the table the INSERT, UPDATE, DELETE or MERGE around token <at> writes to, or null when it is none.
+        private IReadOnlyList<SchemaColumn>? TargetColumns(int at)
+        {
+            for (var j = at; j >= _stmtFrom; j--)
+            {
+                // WHEN MATCHED THEN UPDATE is MERGE's.
+                if (_w.Upper(j) is not ("INSERT" or "UPDATE" or "DELETE" or "MERGE") || _w.IsWord(j - 1, "THEN")) continue;
+                var k = j + 1;
+                if (_w.IsWord(k, "TOP")) k = _w.IsPunct(k + 1, '(') ? _w.MatchClose(k + 1, _w.Count) + 1 : k + 2;
+                if (_w.IsWord(k, "INTO") || _w.IsWord(k, "FROM")) k++;
+                var parts = new List<string>();
+                while (_w.IsName(k) || _w.KindAt(k) == Tk.Var)
+                {
+                    parts.Add(_w.Name(k++));
+                    if (!_w.IsPunct(k, '.')) break;
+                    k++;
+                }
+                if (parts.Count == 0) return null;
+                // UPDATE o … FROM dbo.Orders o
+                if (parts.Count == 1 && SourceNamed(parts[0]) is { Columns.Count: > 0 } aliased) return aliased.Columns;
+                return _builder.ColumnsOf(parts, _scope);
+            }
+            return null;
         }
 
         // EXEC proc @a = 1, @|: what the procedure takes, less what has been given.

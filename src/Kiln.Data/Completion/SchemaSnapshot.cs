@@ -55,7 +55,11 @@ public sealed record SchemaParameter(string Name, string Type, bool Output, bool
 /// <param name="Kind">Procedure, scalar function or table function.</param>
 /// <param name="Parameters">Its parameters in order.</param>
 /// <param name="Returns">What a scalar function returns (<c>int</c>); null for anything else.</param>
-public sealed record SchemaRoutine(string Schema, string Name, RoutineKind Kind, IReadOnlyList<SchemaParameter> Parameters, string? Returns = null);
+public sealed record SchemaRoutine(string Schema, string Name, RoutineKind Kind, IReadOnlyList<SchemaParameter> Parameters, string? Returns = null)
+{
+    /// <summary>The columns of the table a table function returns; empty for any other.</summary>
+    public IReadOnlyList<SchemaColumn> Columns { get; init; } = [];
+}
 
 /// <summary>
 /// What completion knows about one database: its tables, views, columns, routines and schemas, read once
