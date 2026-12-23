@@ -38,7 +38,7 @@ public static class DebugBatch
     public static Built Build(DebugRequest r)
     {
         ArgumentNullException.ThrowIfNull(r);
-        if (r.Kind == DebugRequestKind.Raw) return new Built(r.Sql, r.StartLine);
+        if (r.Kind is DebugRequestKind.Raw or DebugRequestKind.Resolve) return new Built(r.Sql, r.StartLine);
 
         var sql = new StringBuilder();
         sql.Append("IF @@TRANCOUNT = 0 BEGIN TRANSACTION; ");

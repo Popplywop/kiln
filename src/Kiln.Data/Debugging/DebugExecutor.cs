@@ -100,6 +100,11 @@ public sealed class DebugExecutor(SqlSession session, QueryRunOptions? options =
         DebugOutcome outcome;
         if (cancelled)
             outcome = new DebugOutcome(false, ImmutableDictionary<string, object?>.Empty, Cancelled: true, TranCount: await TranCountAsync().ConfigureAwait(false));
+        else if (request.Kind == DebugRequestKind.Resolve)
+            outcome = new DebugOutcome(error is null, ImmutableDictionary<string, object?>.Empty, Error: error, TranCount: await TranCountAsync().ConfigureAwait(false))
+            {
+                Lookup = row is null ? null : DebugCalls.ReadLookup(row),
+            };
         else if (request.Kind == DebugRequestKind.Raw)
             outcome = new DebugOutcome(true, ImmutableDictionary<string, object?>.Empty, Error: error, TranCount: await TranCountAsync().ConfigureAwait(false));
         else if (row is not null)

@@ -32,7 +32,102 @@ public static class DebugCompiler
         return new DebugCompilation(builder.Build(), []);
     }
 
-    private sealed class Builder(int runStartLine, int runStartColumn, string tag)
+    /// <summary>
+    /// Compiles the body of the procedure or scalar function <paramref name="lookup"/> describes, to run in a frame of its own;
+    /// null with <paramref name="reason"/> when it cannot be stepped into (a CLR or natively compiled module, an encrypted one,
+    /// a table-valued function), and is then run as one step.
+    /// </summary>
+    /// <param name="lookup">The module, as the server described it.</param>
+    /// <param name="nestLevel">The frame's depth, 1 for a module the script calls: <c>@@NESTLEVEL</c> inside it.</param>
+    /// <param name="tag">Makes the temp tables standing in for its table variables unique to this frame.</param>
+    /// <param name="reason">Why it cannot be stepped into.</param>
+    public static DebugProgram? CompileModule(ModuleLookup lookup, int nestLevel, string tag, out string? reason)
+    {
+        ArgumentNullException.ThrowIfNull(lookup);
+        reason = lookup switch
+        {
+            { IsSystem: true } => "it is a system procedure",
+            { Type: "PC" or "FS" or "FT" or "TA" } => "it is a CLR module",
+            { Type: "IF" or "TF" } => "it is a table-valued function",
+            { Type: not ("P" or "FN") } => "it is not a procedure or scalar function",
+            { NativelyCompiled: true } => "it is natively compiled",
+            { Definition: null } => "its definition is not available (encrypted, or no permission to see it)",
+            _ => null,
+        };
+        if (reason is not null) return null;
+
+        var definition = lookup.Definition!;
+        var fragment = ScriptParsers.Create().Parse(new StringReader(definition), out var errors);
+        if (errors.Count > 0)
+        {
+            reason = $"its definition does not parse (line {errors[0].Line}: {errors[0].Message})";
+            return null;
+        }
+        var statement = ((TSqlScript)fragment).Batches.SelectMany(b => b.Statements).OfType<ProcedureStatementBodyBase>().FirstOrDefault();
+        string returnType;
+        bool isFunction;
+        switch (statement)
+        {
+            case ProcedureStatementBody { MethodSpecifier: null, ProcedureReference.Number: null, StatementList: not null } proc:
+                if (proc.Options.Any(o => o.OptionKind == ProcedureOptionKind.NativeCompilation)) { reason = "it is natively compiled"; return null; }
+                returnType = "int";
+                isFunction = false;
+                break;
+            case FunctionStatementBody { MethodSpecifier: null, ReturnType: ScalarFunctionReturnType scalar, StatementList: not null }:
+                returnType = definition.Substring(scalar.DataType.StartOffset, scalar.DataType.FragmentLength);
+                isFunction = true;
+                break;
+            default:
+                reason = "its body is not one the debugger can run";
+                return null;
+        }
+
+        var defaults = ParameterDefaults.Parse(definition);
+        var parameters = statement.Parameters.Select(p => new ModuleParameter(
+            p.VariableName.Value, definition.Substring(p.DataType.StartOffset, p.DataType.FragmentLength),
+            defaults.TryGetValue(p.VariableName.Value, out var d) ? d : null,
+            p.Modifier == ParameterModifier.Output, p.Modifier == ParameterModifier.ReadOnly)).ToImmutableArray();
+
+        var body = statement.StatementList.Statements;
+        var scan = new ModuleScan();
+        foreach (var b in body) b.Accept(scan);
+
+        var builder = new Builder(1, 0, tag, new SqlRewriter.ModuleScope(nestLevel, lookup.ObjectId));
+        var cleanup = builder.ModuleBody(definition, fragment.ScriptTokenStream, body, scan.CreatedTemps.Distinct(StringComparer.OrdinalIgnoreCase));
+        if (builder.Errors.Count > 0)
+        {
+            reason = builder.Errors[0];
+            return null;
+        }
+        var module = new DebugModule(DebugModule.KeyOf(lookup.Database, lookup.Schema, lookup.Name), lookup.Database, lookup.Schema, lookup.Name,
+            lookup.ObjectId, isFunction, definition, parameters, returnType, cleanup, scan.SetsOptions);
+        return builder.Build() with { Name = module.DisplayName, Module = module };
+    }
+
+    // What a module's body does that its return has to undo: temp tables it creates, session options it sets.
+    private sealed class ModuleScan : TSqlFragmentVisitor
+    {
+        public List<string> CreatedTemps { get; } = [];
+
+        public bool SetsOptions { get; private set; }
+
+        public override void Visit(CreateTableStatement node) => Add(node.SchemaObjectName);
+
+        public override void Visit(SelectStatement node)
+        {
+            if (node.Into is { } into) Add(into);
+        }
+
+        public override void Visit(SetOnOffStatement node) => SetsOptions = true;
+
+        private void Add(SchemaObjectName name)
+        {
+            var table = name.BaseIdentifier.Value;
+            if (table.StartsWith('#') && !table.StartsWith("##", StringComparison.Ordinal)) CreatedTemps.Add(table);
+        }
+    }
+
+    private sealed class Builder(int runStartLine, int runStartColumn, string tag, SqlRewriter.ModuleScope? scope = null)
     {
         private readonly List<Instruction> _code = [];
         private readonly List<string> _cursors = [];
@@ -62,17 +157,7 @@ public static class DebugCompiler
 
         public void Batch(int index, ScriptBatch batch)
         {
-            _batch = index;
-            _text = batch.Text;
-            _batchLine = ScriptLines.BatchStart(runStartLine, batch.StartLine);
-            _lineStarts = LineStarts(_text);
-            _batchFirstPc = _code.Count;
-            _labels.Clear();
-            _gotos.Clear();
-            _returns.Clear();
-            _localCursors.Clear();
-            _batchTables.Clear();
-
+            Begin(index, batch.Text, ScriptLines.BatchStart(runStartLine, batch.StartLine));
             var parser = ScriptParsers.Create();
             var fragment = parser.Parse(new StringReader(_text), out var errors);
             if (errors.Count > 0)
@@ -83,9 +168,39 @@ public static class DebugCompiler
             _tokens = fragment.ScriptTokenStream;
             var statements = ((TSqlScript)fragment).Batches.SelectMany(b => b.Statements).ToList();
             _tables = TableVariables(statements);
-
             foreach (var s in statements) Emit(s);
+            Finish(batch.Repeat, Cleanup.Sql(_localCursors, _batchTables));
+        }
 
+        /// <summary>A module's body as the one batch of the program; returns what its return must remove.</summary>
+        public string? ModuleBody(string definition, IList<TSqlParserToken> tokens, IList<TSqlStatement> body, IEnumerable<string> createdTemps)
+        {
+            Begin(0, definition, 1);
+            _tokens = tokens;
+            _tables = TableVariables(body);
+            foreach (var s in body) Emit(s);
+            // A module's local cursors and table variables go when its frame returns, however it returns: the return does it.
+            var cleanup = Cleanup.Sql(_localCursors, [.. _batchTables, .. createdTemps]);
+            Finish(1, null);
+            return cleanup;
+        }
+
+        private void Begin(int index, string text, int batchLine)
+        {
+            _batch = index;
+            _text = text;
+            _batchLine = batchLine;
+            _lineStarts = LineStarts(_text);
+            _batchFirstPc = _code.Count;
+            _labels.Clear();
+            _gotos.Clear();
+            _returns.Clear();
+            _localCursors.Clear();
+            _batchTables.Clear();
+        }
+
+        private void Finish(int repeat, string? cleanup)
+        {
             var end = _code.Count;
             foreach (var (pc, label, line) in _gotos)
             {
@@ -93,8 +208,7 @@ public static class DebugCompiler
                 else Errors.Add($"Line {line}: GOTO {label}, but there is no label {label} in its batch.");
             }
             foreach (var pc in _returns) _code[pc] = ((JumpInstruction)_code[pc]) with { Target = end };
-            var cleanup = Cleanup.Sql(_localCursors, _batchTables);
-            _code.Add(new EndBatchInstruction(_batchFirstPc, batch.Repeat, cleanup) { Batch = index, BatchStartLine = _batchLine });
+            _code.Add(new EndBatchInstruction(_batchFirstPc, repeat, cleanup) { Batch = _batch, BatchStartLine = _batchLine });
             for (var pc = _batchFirstPc; pc < _code.Count; pc++) _code[pc] = _code[pc] with { BatchEnd = end };
         }
 
@@ -133,6 +247,14 @@ public static class DebugCompiler
                 case TryCatchStatement t:
                     EmitTry(t);
                     return;
+                case ReturnStatement { Expression: { } value } when scope is not null:
+                    {
+                        // A module's RETURN n: the value is evaluated by the server into the frame's return variable, then the jump.
+                        var r = Rewrite(value.FirstTokenIndex, value.LastTokenIndex);
+                        Add(new ExecuteInstruction($"SET {CallBinding.ReturnValue} = ({r.Sql})", [.. r.Variables, CallBinding.ReturnValue], []) { Span = SpanOf(s) });
+                        _returns.Add(Add(new JumpInstruction(-1)));
+                        return;
+                    }
                 case ReturnStatement:
                     _returns.Add(Add(new JumpInstruction(-1) { Span = SpanOf(s) }));
                     return;
@@ -173,13 +295,85 @@ public static class DebugCompiler
 
         private void EmitStatement(TSqlStatement s, StatementKind kind)
         {
-            var r = SqlRewriter.Rewrite(_tokens, s.FirstTokenIndex, s.LastTokenIndex, _tables);
-            Add(new ExecuteInstruction(r.Sql, [.. r.Variables], [], kind) { Span = SpanOf(s) });
+            var r = Rewrite(s.FirstTokenIndex, s.LastTokenIndex);
+            var (call, why) = kind == StatementKind.Other ? CallIn(s) : (null, null);
+            Add(new ExecuteInstruction(r.Sql, [.. r.Variables], [], kind) { Span = SpanOf(s), Call = call, NoStepReason = why });
+        }
+
+        private SqlRewriter.Result Rewrite(int first, int last, Func<int, string?>? replace = null) =>
+            SqlRewriter.Rewrite(_tokens, first, last, _tables, replace, scope);
+
+        // ── Calls ────────────────────────────────────────────────────────────
+
+        // The procedure or function the statement calls in a way the debugger can step into, or why it cannot.
+        private (CallInfo? Call, string? Why) CallIn(TSqlStatement s)
+        {
+            switch (s)
+            {
+                case ExecuteStatement e:
+                    return ExecCall(e);
+                case SetVariableStatement { AssignmentKind: AssignmentKind.Equals, Variable: { } v, Expression: { } x } when Unwrap(x) is FunctionCall f:
+                    return (FunctionCall(f, v.Name), null);
+                case SelectStatement { Into: null, QueryExpression: QuerySpecification { FromClause: null, WhereClause: null, TopRowFilter: null, GroupByClause: null, HavingClause: null } q }
+                    when q.SelectElements is [SelectSetVariable { AssignmentKind: AssignmentKind.Equals } set] && Unwrap(set.Expression) is FunctionCall f:
+                    return (FunctionCall(f, set.Variable.Name), null);
+            }
+            return (null, null);
+        }
+
+        private (CallInfo?, string?) ExecCall(ExecuteStatement e)
+        {
+            var spec = e.ExecuteSpecification;
+            if (spec.LinkedServer is not null) return (null, "EXEC … AT runs on a linked server");
+            if (spec.ExecutableEntity is ExecutableStringList) return (null, "dynamic SQL (EXEC of a string) runs as one step");
+            if (spec.ExecutableEntity is not ExecutableProcedureReference p) return (null, null);
+            if (p.AdHocDataSource is not null) return (null, "OPENDATASOURCE runs on another server");
+            if (p.ProcedureReference?.ProcedureReference is not { } reference) return (null, "the procedure's name is in a variable");
+            var name = reference.Name;
+            if (name.ServerIdentifier is not null) return (null, $"{name.ServerIdentifier.Value} is a linked server");
+            if (reference.Number is not null) return (null, "numbered procedures cannot be stepped into");
+            if (name.BaseIdentifier.Value.Equals("sp_executesql", StringComparison.OrdinalIgnoreCase)) return (null, "dynamic SQL (sp_executesql) runs as one step");
+            if (e.Options.Count > 0) return (null, "EXEC … WITH options runs as one step");
+            var args = ImmutableArray.CreateBuilder<CallArgument>();
+            foreach (var a in p.Parameters)
+            {
+                var parameter = a.Variable?.Name;
+                if (a.ParameterValue is DefaultLiteral)
+                {
+                    args.Add(new CallArgument(parameter, "", [], IsDefault: true));
+                    continue;
+                }
+                var r = Rewrite(a.ParameterValue.FirstTokenIndex, a.ParameterValue.LastTokenIndex);
+                var output = a.IsOutput && a.ParameterValue is VariableReference v ? v.Name : null;
+                args.Add(new CallArgument(parameter, r.Sql, [.. r.Variables], OutputVariable: output));
+            }
+            return (new CallInfo(name.DatabaseIdentifier?.Value, name.SchemaIdentifier?.Value, name.BaseIdentifier.Value, args.ToImmutable(), false, spec.Variable?.Name), null);
+        }
+
+        // A user scalar function is always called with its schema: dbo.f(…), or db.dbo.f(…).
+        private CallInfo? FunctionCall(FunctionCall f, string target)
+        {
+            if (f.CallTarget is not MultiPartIdentifierCallTarget { MultiPartIdentifier.Identifiers: { Count: 1 or 2 } ids } || f.OverClause is not null) return null;
+            var args = ImmutableArray.CreateBuilder<CallArgument>();
+            foreach (var a in f.Parameters)
+            {
+                if (a is DefaultLiteral) { args.Add(new CallArgument(null, "", [], IsDefault: true)); continue; }
+                var r = Rewrite(a.FirstTokenIndex, a.LastTokenIndex);
+                args.Add(new CallArgument(null, r.Sql, [.. r.Variables]));
+            }
+            var database = ids.Count == 2 ? ids[0].Value : null;
+            return new CallInfo(database, ids[^1].Value, f.FunctionName.Value, args.ToImmutable(), true, target);
+        }
+
+        private static ScalarExpression Unwrap(ScalarExpression x)
+        {
+            while (x is ParenthesisExpression p) x = p.Expression;
+            return x;
         }
 
         private void EmitIf(IfStatement i)
         {
-            var pred = SqlRewriter.Rewrite(_tokens, i.Predicate.FirstTokenIndex, i.Predicate.LastTokenIndex, _tables);
+            var pred = Rewrite(i.Predicate.FirstTokenIndex, i.Predicate.LastTokenIndex);
             var test = Add(new ConditionInstruction(pred.Sql, [.. pred.Variables], -1, -1) { Span = SpanOf(i, i.Predicate) });
             Emit(i.ThenStatement);
             int falseTarget;
@@ -199,7 +393,7 @@ public static class DebugCompiler
 
         private void EmitWhile(WhileStatement w)
         {
-            var pred = SqlRewriter.Rewrite(_tokens, w.Predicate.FirstTokenIndex, w.Predicate.LastTokenIndex, _tables);
+            var pred = Rewrite(w.Predicate.FirstTokenIndex, w.Predicate.LastTokenIndex);
             var test = Add(new ConditionInstruction(pred.Sql, [.. pred.Variables], -1, -1) { Span = SpanOf(w, w.Predicate) });
             var breaks = new List<int>();
             _loops.Push((breaks, test));
@@ -246,7 +440,7 @@ public static class DebugCompiler
                 Add(new ExecuteInstruction("", [], [.. declares], StatementKind.LocalDeclare) { Span = SpanOf(d) });
                 return;
             }
-            var r = SqlRewriter.Rewrite(_tokens, d.FirstTokenIndex, d.LastTokenIndex, _tables);
+            var r = Rewrite(d.FirstTokenIndex, d.LastTokenIndex);
             var own = declares.Select(v => v.Name.ToLowerInvariant()).ToHashSet();
             Add(new ExecuteInstruction(r.Sql, [.. r.Variables.Where(v => !own.Contains(v))], [.. declares]) { Span = SpanOf(d) });
         }
@@ -257,7 +451,7 @@ public static class DebugCompiler
             var name = t.Body.VariableName.Value;
             var temp = _tables[name.ToLowerInvariant()];
             var table = Find(t.FirstTokenIndex, t.LastTokenIndex, TSqlTokenType.Table);
-            var r = SqlRewriter.Rewrite(_tokens, t.FirstTokenIndex, t.LastTokenIndex, _tables,
+            var r = Rewrite(t.FirstTokenIndex, t.LastTokenIndex,
                 i => i == t.FirstTokenIndex ? "CREATE TABLE " + temp : i <= table ? "" : null);
             Add(new ExecuteInstruction(r.Sql, [.. r.Variables], [new DeclaredVariable(name, "TABLE", false)], StatementKind.TableDeclare, (name.ToLowerInvariant(), temp)) { Span = SpanOf(t) });
             _batchTables.Add(temp);
@@ -286,7 +480,7 @@ public static class DebugCompiler
             {
                 replace = i => i == cursorToken ? _tokens[i].Text + " GLOBAL" : null;
             }
-            var r = SqlRewriter.Rewrite(_tokens, c.FirstTokenIndex, c.LastTokenIndex, _tables, replace);
+            var r = Rewrite(c.FirstTokenIndex, c.LastTokenIndex, replace);
             Add(new ExecuteInstruction(r.Sql, [.. r.Variables], []) { Span = SpanOf(c) });
         }
 

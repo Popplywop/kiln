@@ -5,15 +5,18 @@ namespace Kiln.Data.Debugging;
 /// <summary>
 /// A script compiled for the debugger: a flat list of instructions with jumps, so control flow (IF, WHILE, TRY,
 /// GOTO, RETURN, GO) is Kiln's to run and every statement that touches data is one instruction sent to the server.
-/// One program is one frame's code: phase 2 compiles a procedure's body into a program of its own and pushes a
-/// frame for it.
+/// One program is one frame's code: the script's, or a procedure's or function's body, compiled when it is stepped
+/// into (<see cref="DebugCompiler.CompileModule"/>) and run in a frame of its own.
 /// </summary>
 /// <param name="Code">The instructions, in order.</param>
 /// <param name="Cursors">Every cursor the script declares, which stopping deallocates so the script can be debugged again.</param>
 /// <param name="TempTables">The temp tables standing in for the script's table variables, dropped when debugging ends.</param>
-/// <param name="Name">What the call stack calls this frame: the script for phase 1.</param>
+/// <param name="Name">What the call stack calls this frame: <c>script</c>, or the module's <c>schema.name</c>.</param>
 public sealed record DebugProgram(ImmutableArray<Instruction> Code, ImmutableArray<string> Cursors, ImmutableArray<string> TempTables, string Name = "script")
 {
+    /// <summary>The procedure or function this is the body of; null for the script.</summary>
+    public DebugModule? Module { get; init; }
+
     /// <summary>T-SQL that deallocates the script's cursors and drops the table-variable stand-ins, whatever state they are in; null when there are none.</summary>
     public string? CleanupSql => Cleanup.Sql(Cursors, TempTables);
 }
@@ -90,7 +93,14 @@ public enum StatementKind
 /// <param name="TableVariable">For <see cref="StatementKind.TableDeclare"/>: the variable and its temp table.</param>
 public sealed record ExecuteInstruction(
     string Sql, ImmutableArray<string> Variables, ImmutableArray<DeclaredVariable> Declares, StatementKind Kind = StatementKind.Other,
-    (string Variable, string TempTable)? TableVariable = null) : Instruction;
+    (string Variable, string TempTable)? TableVariable = null) : Instruction
+{
+    /// <summary>The procedure or scalar function the statement calls, which step into can go into; null when it calls none the debugger can step into.</summary>
+    public CallInfo? Call { get; init; }
+
+    /// <summary>Why step into runs this statement as one step although it calls something (dynamic SQL, a linked server); null otherwise.</summary>
+    public string? NoStepReason { get; init; }
+}
 
 /// <summary>The predicate of an IF or WHILE, evaluated on the server; on false, execution goes to <paramref name="FalseTarget"/>.</summary>
 /// <param name="Predicate">The boolean expression as sent.</param>

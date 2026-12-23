@@ -42,6 +42,9 @@ internal static class SqlRewriter
         ["ERROR_PROCEDURE"] = ErrorProcedure,
     };
 
+    /// <summary>What a module's body is rewritten for: how deep its frame is, and its object id.</summary>
+    public readonly record struct ModuleScope(int NestLevel, int ProcId);
+
     /// <summary>The rewritten text and the script variables it mentions (lower case).</summary>
     public readonly record struct Result(string Sql, IReadOnlyList<string> Variables);
 
@@ -53,7 +56,8 @@ internal static class SqlRewriter
     /// <param name="last">Index of the last token, inclusive.</param>
     /// <param name="tables">Table variables (lower case) and the temp tables that stand in for them.</param>
     /// <param name="replace">Text to put in place of a token (the DECLARE … TABLE of a table variable), or null to rewrite it as usual.</param>
-    public static Result Rewrite(IList<TSqlParserToken> tokens, int first, int last, IReadOnlyDictionary<string, string> tables, Func<int, string?>? replace = null)
+    /// <param name="scope">For a module's body: its nesting level and object id, for <c>@@NESTLEVEL</c> and <c>@@PROCID</c>.</param>
+    public static Result Rewrite(IList<TSqlParserToken> tokens, int first, int last, IReadOnlyDictionary<string, string> tables, Func<int, string?>? replace = null, ModuleScope? scope = null)
     {
         var sql = new StringBuilder();
         var variables = new List<string>();
@@ -76,6 +80,9 @@ internal static class SqlRewriter
                         "@@ERROR" => Error,
                         // The debugger's transaction is the outermost: the script sees only its own.
                         "@@TRANCOUNT" => "(@@TRANCOUNT - 1)",
+                        // Each statement runs as a batch of the session's own, at level 0: the frame's depth is added back.
+                        "@@NESTLEVEL" when scope is { NestLevel: > 0 } m => $"(@@NESTLEVEL + {m.NestLevel})",
+                        "@@PROCID" when scope is { } m => m.ProcId.ToString(System.Globalization.CultureInfo.InvariantCulture),
                         _ => name,
                     });
                     continue;
