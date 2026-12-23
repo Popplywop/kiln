@@ -98,9 +98,12 @@ internal sealed record RunStartedMsg(int RunId, DateTimeOffset At) : IMsg;
 /// <summary>One event of a run, tagged with the run so a late one from an earlier run is ignored.</summary>
 internal sealed record QueryEventMsg(int RunId, QueryEvent Event) : IMsg;
 
+/// <summary>Nothing was written: <paramref name="Path"/> exists, and replacing it was not asked for.</summary>
+internal sealed record SaveExistsMsg(string Path, int BufferId = 0) : IMsg;
+
 /// <summary>
 /// The run's event stream ended; <paramref name="Database"/> is the session's database after it (a <c>USE</c> may have changed it)
-/// and <paramref name="TranCount"/> its <c>@@TRANCOUNT</c>, or null when that could not be read (the count then stays as it was).
+/// and <paramref name="TranCount"/> its <c>internal sealed record SaveFailedMsg(TRANCOUNT</c>, or null when that could not be read (the count then stays as it was).
 /// </summary>
 internal sealed record RunFinishedMsg(int RunId, string Database, int? TranCount = null) : IMsg;
 

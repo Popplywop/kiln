@@ -11,8 +11,15 @@ internal sealed partial record KilnModel
 
     private Step OpenPrompt()
     {
-        var overlay = new OpenFileOverlay(new TextInputState(), BaseDirectory, Requested: BaseDirectory).Refitted(resetPick: true);
-        return (this with { Overlay = overlay }, Commands.ListDirectory(BaseDirectory));
+        var overlay = new OpenFileOverlay(new TextInputState(), BaseDirectory) { Requested = BaseDirectory };
+        return (this with { Overlay = overlay.Refitted(resetPick: true) }, Commands.ListDirectory(BaseDirectory));
+    }
+
+    /// <summary>Asks where to save the buffer, then does <paramref name="then"/> once it is written.</summary>
+    private Step SavePrompt(PendingAction? then = null)
+    {
+        var overlay = new SaveAsOverlay(new TextInputState(), then, BaseDirectory) { Requested = BaseDirectory };
+        return (this with { Overlay = overlay.Refitted(resetPick: true) }, Commands.ListDirectory(BaseDirectory));
     }
 
     private Step UpdateOpenPrompt(OpenFileOverlay o, IMsg msg)
@@ -27,10 +34,56 @@ internal sealed partial record KilnModel
                 return this with { Overlay = null };
             case KeyMsg { Key: ConsoleKey.Enter }:
                 return OpenTyped(o);
+            default:
+                return UpdatePath(o, msg);
+        }
+    }
+
+    private Step UpdateSavePrompt(SaveAsOverlay o, IMsg msg)
+    {
+        if (o.Exists is { } existing)
+        {
+            return msg switch
+            {
+                KeyMsg { Character: 'y' or 'Y', Ctrl: false, Alt: false } => WriteTo(existing, o.Then, replace: true),
+                KeyMsg { Key: ConsoleKey.Escape } or KeyMsg { Character: 'n' or 'N', Ctrl: false, Alt: false } => this with { Overlay = o with { Exists = null } },
+                _ => this,
+            };
+        }
+
+        switch (msg)
+        {
+            case KeyMsg { Key: ConsoleKey.Escape }:
+                return this with { Overlay = null };
+            case KeyMsg { Key: ConsoleKey.Enter }:
+                if (Chosen(o, out var text) is { } entered) return entered;
+                return text is null ? this : WriteTo(PathPrompt.Resolve(text, o.BaseDirectory, HomeDirectory), o.Then, replace: false);
+            default:
+                return UpdatePath(o, msg);
+        }
+    }
+
+    private Step WriteTo(string path, PendingAction? then, bool replace) =>
+        (this with { Overlay = null, AfterSave = then }, Commands.Save(path, Editor.FileText, Editor.Version, ActiveId, replace));
+
+    // The file was there already: the prompt comes back with the question, and with what was to happen after the save.
+    private Step OnSaveExists(SaveExistsMsg exists)
+    {
+        var directory = Path.GetDirectoryName(exists.Path) ?? BaseDirectory;
+        var overlay = new SaveAsOverlay(new TextInputState(exists.Path), AfterSave, BaseDirectory, exists.Path) { Requested = directory };
+        return (this with { Overlay = overlay.Refitted(resetPick: true), AfterSave = null }, Commands.ListDirectory(directory));
+    }
+
+    // ── The path in either prompt ────────────────────────────────────────────
+
+    private Step UpdatePath(PathPromptOverlay o, IMsg msg)
+    {
+        switch (msg)
+        {
             case KeyMsg { Key: ConsoleKey.Tab }:
                 return Typed(o, Completed(o), keepPick: false);
             case KeyMsg { Key: ConsoleKey.UpArrow or ConsoleKey.DownArrow or ConsoleKey.PageUp or ConsoleKey.PageDown } k:
-                return this with { Overlay = o with { Selection = (o.Selection ?? new ListState(o.Matches.Count, -1, 0, OpenFileOverlay.Rows)).HandleKey(k) } };
+                return this with { Overlay = o with { Selection = (o.Selection ?? new ListState(o.Matches.Count, -1, 0, PathPromptOverlay.Rows)).HandleKey(k) } };
             case KeyMsg k:
                 return Typed(o, o.Path.HandleKey(k));
             case PasteMsg p:
@@ -39,8 +92,26 @@ internal sealed partial record KilnModel
         return this;
     }
 
+    // What Enter takes: the picked entry, else the typed text. A picked directory is entered instead, which is the step
+    // returned; `text` is null when there is no file named yet.
+    private Step? Chosen(PathPromptOverlay o, out string? text)
+    {
+        text = null;
+        if (o.Picked && o.Highlighted is { } picked)
+        {
+            var path = PathPrompt.With(o.Path.Value, picked);
+            if (picked.IsDirectory) return Typed(o, new TextInputState(path));
+            text = path;
+            return null;
+        }
+        var typed = o.Path.Value.Trim();
+        // A trailing separator (or "~") names a directory: show what is in it rather than failing on it.
+        if (typed.Length > 0 && typed != "~" && !typed.EndsWith('/') && !typed.EndsWith(Path.DirectorySeparatorChar)) text = typed;
+        return null;
+    }
+
     // What Tab does: complete the typed name as far as the matches agree, else take the highlighted one.
-    private static TextInputState Completed(OpenFileOverlay o)
+    private static TextInputState Completed(PathPromptOverlay o)
     {
         var typed = o.Path.Value;
         var text = PathPrompt.Complete(typed, o.Matches)
@@ -49,7 +120,7 @@ internal sealed partial record KilnModel
     }
 
     /// <summary>The prompt after its path changed: matches refitted, and the listing re-requested when the directory part moved.</summary>
-    private Step Typed(OpenFileOverlay o, TextInputState path, bool keepPick = true)
+    private Step Typed(PathPromptOverlay o, TextInputState path, bool keepPick = true)
     {
         if (ReferenceEquals(path, o.Path)) return this;
         var next = (o with { Path = path, Error = null }).Refitted(resetPick: !keepPick || path.Value != o.Path.Value);
@@ -57,7 +128,7 @@ internal sealed partial record KilnModel
     }
 
     // Asks for the listing the typed directory needs, unless it is the one already shown or asked for.
-    private Step WithListing(OpenFileOverlay o)
+    private Step WithListing(PathPromptOverlay o)
     {
         var wanted = PathPrompt.ListedDirectory(o.Path.Value, o.BaseDirectory, HomeDirectory);
         if (wanted == o.ListedDirectory || wanted == o.Requested) return this with { Overlay = o };
@@ -66,7 +137,7 @@ internal sealed partial record KilnModel
 
     private Step OnDirectoryListed(DirectoryListedMsg listed)
     {
-        if (Overlay is not OpenFileOverlay o || listed.Directory != o.Requested) return this;
+        if (Overlay is not PathPromptOverlay o || listed.Directory != o.Requested) return this;
         var next = (o with
         {
             Requested = null,
@@ -81,22 +152,8 @@ internal sealed partial record KilnModel
 
     private Step OpenTyped(OpenFileOverlay o)
     {
-        string text;
-        if (o.Picked && o.Highlighted is { } picked)
-        {
-            text = PathPrompt.With(o.Path.Value, picked);
-            // A directory is entered, not opened.
-            if (picked.IsDirectory) return Typed(o, new TextInputState(text));
-        }
-        else
-        {
-            text = o.Path.Value.Trim();
-        }
-
-        if (text.Length == 0) return this;
-        // A trailing separator names a directory: show what is in it rather than failing to read it.
-        if (text.EndsWith('/') || text.EndsWith(Path.DirectorySeparatorChar)) return this;
-
+        if (Chosen(o, out var text) is { } entered) return entered;
+        if (text is null) return this;
         var full = PathPrompt.Resolve(text, o.BaseDirectory, HomeDirectory);
         return (this with { Overlay = o with { Reading = full, Error = null } }, Commands.ReadFile(full));
     }

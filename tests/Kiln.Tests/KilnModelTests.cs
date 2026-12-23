@@ -81,7 +81,7 @@ public class KilnModelTests
     {
         var (asks, cmd) = Step(Type(InMain(), "x"), Key(ConsoleKey.S, 's', ctrl: true));
         Assert.IsType<SaveAsOverlay>(asks.Overlay);
-        Assert.Null(cmd);
+        Assert.NotNull(cmd); // the directory's listing, for the completion
 
         var (writes, write) = Step(Type(InMain("", "a.sql"), "x"), Key(ConsoleKey.S, 's', ctrl: true));
         Assert.Null(writes.Overlay);

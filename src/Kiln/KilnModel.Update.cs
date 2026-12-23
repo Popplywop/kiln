@@ -163,6 +163,8 @@ internal sealed partial record KilnModel
                 return Save();
             case SavedMsg saved:
                 return OnSaved(saved);
+            case SaveExistsMsg exists:
+                return OnSaveExists(exists);
             case SaveFailedMsg failed:
                 return (this with { AfterSave = null }).Say("Save failed: " + failed.Error, error: true);
 
@@ -514,7 +516,7 @@ internal sealed partial record KilnModel
 
         var model = (this with { Overlay = null }).SwitchTo(i);
         var next = new SaveAllAction(then);
-        if (model.Editor.Path is null) return model with { Overlay = new SaveAsOverlay(new TextInputState(), next) };
+        if (model.Editor.Path is null) return model.SavePrompt(next);
         return (model with { AfterSave = next }, Commands.Save(model.Editor.Path, model.Editor.FileText, model.Editor.Version, model.ActiveId));
     }
 
@@ -523,7 +525,7 @@ internal sealed partial record KilnModel
     private Step Save()
     {
         if (ShowingModule) return Say(ModuleNotSaved, error: true);
-        if (Editor.Path is null) return this with { Overlay = new SaveAsOverlay(new TextInputState()) };
+        if (Editor.Path is null) return SavePrompt();
         return (this, Commands.Save(Editor.Path, Editor.FileText, Editor.Version, ActiveId));
     }
 
@@ -586,7 +588,7 @@ internal sealed partial record KilnModel
                     case "s" or "y":
                         // With several buffers to save each is switched to in turn, so one without a file can ask for a path.
                         if (confirm.Dirty is not null) return SaveAll(confirm.Then);
-                        if (Editor.Path is null) return this with { Overlay = new SaveAsOverlay(new TextInputState(), confirm.Then) };
+                        if (Editor.Path is null) return SavePrompt(confirm.Then);
                         return (this with { Overlay = null, AfterSave = confirm.Then }, Commands.Save(Editor.Path, Editor.FileText, Editor.Version, ActiveId));
                     case "d" or "n":
                         return Perform(confirm.Then);
@@ -612,27 +614,14 @@ internal sealed partial record KilnModel
                     return (this with { Overlay = null }).SwitchTo(digit - '1');
                 return this with { Overlay = list with { Selection = list.Selection.HandleKey(k) } };
 
-            case SaveAsOverlay a:
-                switch (msg)
-                {
-                    case KeyMsg { Key: ConsoleKey.Escape }:
-                        return this with { Overlay = null };
-                    case KeyMsg { Key: ConsoleKey.Enter }:
-                        var path = a.Path.Value.Trim();
-                        if (path.Length == 0) return this;
-                        return (this with { Overlay = null, AfterSave = a.Then }, Commands.Save(path, Editor.FileText, Editor.Version, ActiveId));
-                    case KeyMsg k:
-                        return this with { Overlay = a with { Path = a.Path.HandleKey(k) } };
-                    case PasteMsg p:
-                        return this with { Overlay = a with { Path = a.Path.Insert(p.Text.ReplaceLineEndings("")) } };
-                }
-                break;
+            case SaveAsOverlay save:
+                return UpdateSavePrompt(save, msg);
 
             case OpenFileOverlay open:
                 return UpdateOpenPrompt(open, msg);
 
-            case SaveProfileOverlay save:
-                return UpdateSaveProfile(save, msg);
+            case SaveProfileOverlay profile:
+                return UpdateSaveProfile(profile, msg);
         }
         return this;
     }

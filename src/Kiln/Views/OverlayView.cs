@@ -66,14 +66,7 @@ internal static class OverlayView
             ]),
             62, 6),
         LimitOverlay l => LimitView.Render(m, l),
-        SaveAsOverlay a => Dialog(m,
-            "Save as",
-            new Container(Axis.Vertical,
-            [
-                new TextInput(a.Path, "path/to/script.sql") { HasFocus = true },
-                new TextBlock("enter to save · esc to cancel", Theming.Muted),
-            ]),
-            60, 5),
+        SaveAsOverlay a => SaveAs(a, m),
         _ => new TextBlock(""),
     };
 
@@ -122,26 +115,32 @@ internal static class OverlayView
         _ => "open",
     };
 
-    private static IWidget OpenFile(OpenFileOverlay o, KilnModel m)
+    private static IWidget OpenFile(OpenFileOverlay o, KilnModel m) => PathDialog(o, m, "Open file", listening: o.Reading is null,
+        o.Reading is { } reading ? new TextBlock(" reading " + Path.GetFileName(reading) + "… (esc cancels)", Theming.Muted) { Wrap = false } : null, "opens");
+
+    private static IWidget SaveAs(SaveAsOverlay o, KilnModel m) => PathDialog(o, m, "Save as", listening: o.Exists is null,
+        o.Exists is { } exists ? new TextBlock($" {Path.GetFileName(exists)} exists. [y] replace it   [n] another name", Theming.Warning) { Wrap = false } : null, "saves");
+
+    // A path, the directory it is in, what matches there, and a line that says what is going on: `status`, else an error, else the keys.
+    private static IWidget PathDialog(PathPromptOverlay o, KilnModel m, string title, bool listening, IWidget? status, string enter)
     {
-        var matches = o.Matches;
-        var items = matches.Select(e => e.Name + (e.IsDirectory ? "/" : "")).ToList();
+        var items = o.Matches.Select(e => e.Name + (e.IsDirectory ? "/" : "")).ToList();
         var dir = o.ListedDirectory ?? o.Requested ?? o.BaseDirectory;
         var body = new List<IWidget>
         {
-            new TextInput(o.Path, "path/to/script.sql") { HasFocus = o.Reading is null },
+            new TextInput(o.Path, "path/to/script.sql") { HasFocus = listening },
             new TextBlock(" in " + dir + (o.Entries is null ? " …" : ""), Theming.Muted) { Wrap = false },
-            // No row until the user moves the highlight (see OpenFileOverlay.Selection).
-            new List(items, o.Selection ?? new ListState(items.Count, -1)) { Height = SizeConstraint.Fixed(OpenFileOverlay.Rows) },
-            o switch
+            // No row until the user moves the highlight (see PathPromptOverlay.Selection).
+            new List(items, o.Selection ?? new ListState(items.Count, -1)) { Height = SizeConstraint.Fixed(PathPromptOverlay.Rows) },
+            status ?? o switch
             {
-                { Reading: { } r } => new TextBlock(" reading " + Path.GetFileName(r) + "… (esc cancels)", Theming.Muted) { Wrap = false },
                 { Error: { } e } => new TextBlock(" " + e, Theming.Error) { Wrap = false },
                 { ListError: { } e } => new TextBlock(" " + e, Theming.Muted) { Wrap = false },
-                _ when o.Entries is not null && items.Count == 0 => new TextBlock(" no matches", Theming.Muted),
-                _ => new TextBlock(" tab completes · ↑/↓ choose · enter opens · esc cancels", Theming.Muted) { Wrap = false },
+                // A name nothing matches is a mistake when opening and the usual thing when saving.
+                OpenFileOverlay { Entries: not null } when items.Count == 0 => new TextBlock(" no matches", Theming.Muted),
+                _ => new TextBlock($" tab completes · ↑/↓ choose · enter {enter} · esc cancels", Theming.Muted) { Wrap = false },
             },
         };
-        return Dialog(m, "Open file", new Container(Axis.Vertical, [.. body]), 78, OpenFileOverlay.Rows + 6);
+        return Dialog(m, title, new Container(Axis.Vertical, [.. body]), 78, PathPromptOverlay.Rows + 6);
     }
 }
