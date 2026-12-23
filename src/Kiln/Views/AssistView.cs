@@ -35,14 +35,37 @@ internal static class AssistView
     private static IWidget Hover(HoverState hover, HoverInfo info, int maxWidth)
     {
         var lines = new List<StyledText> { new StyledText([new StyledSpan(info.Title, Theming.Accent), new StyledSpan("  " + info.Kind, Theming.Muted)]) };
-        lines.AddRange(info.Lines.Select(l => StyledText.Of(l.Replace("\t", " "))));
         var inner = maxWidth - Chrome;
+        lines.AddRange(info.Lines.SelectMany(l => Wrapped(l.Replace("\t", " "), inner)).Select(l => StyledText.Of(l)));
         var widest = lines.Max(l => l.ToString().Length);
         var width = Math.Min(maxWidth, widest + Chrome);
         var rows = lines.Count;
-        // A fact longer than the box is cut at its edge, not wrapped: a hover is a glance, not a document.
         var body = new Container(Axis.Vertical, [.. lines.Select(l => (IWidget)new TextBlock(l) { Wrap = false })]);
         return Placed(body, hover.Row, hover.Col, Math.Max(12, width), rows + 2, maxWidth, above: false, inner);
+    }
+
+    /// <summary>Most rows one fact takes; a hover is a glance, and a table can have hundreds of columns.</summary>
+    private const int MaxFactRows = 6;
+
+    // A fact broken between words into rows no wider than the box, the last one ending in … when there was more.
+    internal static List<string> Wrapped(string fact, int width)
+    {
+        var rows = new List<string>();
+        var rest = fact.AsSpan();
+        while (rest.Length > width && rows.Count < MaxFactRows - 1)
+        {
+            var at = rest[..(width + 1)].LastIndexOf(' ');
+            var cut = at > 0 ? at : width;
+            rows.Add(rest[..cut].TrimEnd().ToString());
+            rest = rest[cut..].TrimStart();
+        }
+        if (rest.Length > width)
+        {
+            var at = rest[..(width - 1)].LastIndexOf(' ');
+            rows.Add(rest[..(at > 0 ? at : width - 2)].TrimEnd().ToString() + " …");
+        }
+        else rows.Add(rest.ToString());
+        return rows;
     }
 
     private static IWidget Signature(SignatureState sig, int maxWidth)
@@ -96,7 +119,7 @@ internal static class AssistView
     }
 
     private static IWidget Placed(IWidget body, int row, int col, int width, int height, int maxWidth, bool above, int inner) =>
-        new Popup(new BorderBox("", body, Theming.Border(false)), anchorKey: KilnView.EditorKey)
+        new Popup(new BorderBox("", Padded(body), Theming.Border(false)), anchorKey: KilnView.EditorKey)
         {
             AnchorText = (row, col),
             // Lines the text up with the word: the border and the padding come first.
@@ -107,6 +130,13 @@ internal static class AssistView
             MaxWidth = maxWidth,
             MaxHeight = height,
         };
+
+    // The column of padding each side that Chrome counts.
+    private static IWidget Padded(IWidget body)
+    {
+        static IWidget Blank() => new TextBlock("") { Width = SizeConstraint.Fixed(1) };
+        return new Container(Axis.Horizontal, [Blank(), body, Blank()]);
+    }
 
     /// <summary>The peek dialog: the definition, scrolled with the arrow keys.</summary>
     public static IWidget Peek(KilnModel m, PeekOverlay peek)

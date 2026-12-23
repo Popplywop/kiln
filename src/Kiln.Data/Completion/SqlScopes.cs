@@ -9,6 +9,9 @@ internal sealed class Source
     /// <summary>What it is, for the dimmed detail: <c>Sales.Customer</c>, <c>CTE</c>, <c>subquery</c>.</summary>
     public string Display { get; init; } = "";
 
+    /// <summary>The name the script gave it, for a CTE, a temp table or a table variable; null for anything else.</summary>
+    public string? MadeAs { get; init; }
+
     /// <summary>Its schema, when written or found.</summary>
     public string? Schema { get; init; }
 
@@ -220,7 +223,7 @@ internal sealed class ScopeBuilder
             i = next;
             if (!_w.IsWord(i, "AS") || !_w.IsPunct(i + 1, '(')) break;
             var close = _w.MatchClose(i + 1, to);
-            void Define(Scope query) => scope.Ctes[name] = new Source { Qualifier = name, Display = "CTE", Columns = explicitColumns ?? OutputColumns(query) };
+            void Define(Scope query) => scope.Ctes[name] = new Source { Qualifier = name, MadeAs = name, Display = "CTE", Columns = explicitColumns ?? OutputColumns(query) };
             Define(Parse(i + 2, close, scope, firstDone: Define));
             i = Math.Min(close + 1, to);
             if (_w.IsPunct(i, ',')) i++;
@@ -308,6 +311,7 @@ internal sealed class ScopeBuilder
         {
             Qualifier = tableAlias ?? parts[^1],
             Display = source.Display,
+            MadeAs = source.Display is "CTE" or "temp table" or "table variable" ? parts[^1] : null,
             Schema = source.Schema,
             Table = source.Table,
             Columns = source.Columns,

@@ -49,6 +49,39 @@ public class AssistViewTests
         Assert.Contains(screen, l => l.Contains("Production.Product"));
     }
 
+    [Theory]
+    [InlineData(120)]
+    [InlineData(70)]
+    [InlineData(40)]
+    public void A_long_list_of_columns_wraps_inside_the_box_and_never_touches_its_border(int width)
+    {
+        var columns = string.Join(", ", Enumerable.Range(1, 60).Select(i => $"{i} AS some_column_{i}"));
+        var m = Typed($"WITH c AS (SELECT {columns}) SELECT * FROM c", width);
+        m = Frame.Settle(Send(m with { Editor = m.Editor.WithCursorAt(m.Editor.FullText.Length) }, Key(ConsoleKey.K, alt: true)));
+
+        var screen = Draw(m);
+        var top = Array.FindIndex(screen, l => l.Contains("60 columns")) - 2;
+        Assert.True(top >= 0, string.Join('\n', screen));
+        var left = screen[top].LastIndexOf('╭');
+        var right = screen[top].IndexOf('╮', left);
+        var rows = screen.Skip(top + 1).TakeWhile(l => l.Length <= left || l[left] != '╰').ToList();
+        Assert.All(rows, l => Assert.Equal("│ ", l[left..(left + 2)]));
+        Assert.All(rows, l => Assert.Equal(" │", l[(right - 1)..(right + 1)]));
+        Assert.Contains(rows, l => l.Contains("some_column_1,"));
+        Assert.Contains("…", rows[^1]);
+        // The title, the count, and at most six rows of names.
+        Assert.InRange(rows.Count, 3, 8);
+    }
+
+    [Fact]
+    public void A_fact_is_broken_between_words()
+    {
+        Assert.Equal(["short"], Kiln.Views.AssistView.Wrapped("short", 10));
+        Assert.Equal(["aaa, bbb,", "ccc"], Kiln.Views.AssistView.Wrapped("aaa, bbb, ccc", 10));
+        Assert.Equal(["aaaaaaaaaa", "aaa"], Kiln.Views.AssistView.Wrapped("aaaaaaaaaaaaa", 10));
+        Assert.All(Kiln.Views.AssistView.Wrapped(string.Join(' ', Enumerable.Repeat("word", 200)), 20), r => Assert.InRange(r.Length, 1, 20));
+    }
+
     [Fact]
     public void The_hover_box_is_gone_after_the_next_key()
     {
