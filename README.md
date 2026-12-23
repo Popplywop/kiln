@@ -9,8 +9,33 @@ A terminal IDE for SQL Server and T-SQL, built on
 
 ## Install
 
-Download the archive for your system from the [releases](https://github.com/Popplywop/kiln/releases), unpack it and run
-`kiln`. There is nothing else to install: the program is native code, with no .NET needed.
+Kiln is one native program: no .NET or anything else to install, and no administrator rights needed.
+
+**Windows**, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/Popplywop/kiln/main/install.ps1 | iex
+```
+
+**Linux** (x86_64):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Popplywop/kiln/main/install.sh | sh
+```
+
+That downloads the latest [release](https://github.com/Popplywop/kiln/releases), checks it against the published checksum and
+installs it for you alone: to `%LOCALAPPDATA%\Programs\Kiln`, which it adds to your PATH, or to `~/.local/bin`. Run it again to
+update (on Windows, close Kiln first).
+
+| | Windows, before the command | Linux, in place of `sh` |
+|---|---|---|
+| A certain version | `$env:KILN_VERSION = '0.1.0'` | `sh -s -- --version 0.1.0` |
+| Another directory | `$env:KILN_INSTALL_DIR = 'D:\Kiln'` | `sh -s -- --dir ~/bin` |
+| Uninstall (settings and saved connections stay) | `$env:KILN_UNINSTALL = '1'` | `sh -s -- --uninstall` |
+
+The Windows variables last until the terminal is closed.
+
+To install by hand, download the archive from the releases, unpack it and run `kiln`:
 
 - **Windows** (`kiln-win-x64.zip`): keep `Microsoft.Data.SqlClient.SNI.dll` next to `kiln.exe`; it is SQL Server's network
   library. The program is not signed, so SmartScreen may ask the first time ("More info", then "Run anyway").

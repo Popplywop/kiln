@@ -1,0 +1,96 @@
+name: Install scripts
+
+# install.sh and install.ps1 against the published release, as a user runs them.
+on:
+  push:
+    branches: [main]
+    paths: ['install.*', '.github/workflows/install.yml']
+  pull_request:
+    paths: ['install.*', '.github/workflows/install.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck install.sh
+      - name: Install, update, pin and uninstall
+        run: |
+          set -eux
+          sh < install.sh | tee log; grep -q 'not on your PATH\|Start it with' log
+          "$HOME/.local/bin/kiln" --check
+          sh < install.sh
+          sh -s -- --version 0.1.0 --dir "$HOME/pinned dir" < install.sh
+          test "$("$HOME/pinned dir/kiln" --version)" = 'kiln 0.1.0'
+          mkdir -p ~/.config/kiln && echo '{}' > ~/.config/kiln/settings.json
+          sh -s -- --uninstall < install.sh
+          test ! -e "$HOME/.local/bin/kiln" && test -e ~/.config/kiln/settings.json
+      - name: Refuse a download that was changed, and keep the installed one
+        run: |
+          set -eux
+          sh < install.sh
+          before=$(sha256sum "$HOME/.local/bin/kiln")
+          mkdir bad && cd bad
+          curl -fsSLO https://github.com/Popplywop/kiln/releases/download/v0.1.0/SHA256SUMS
+          tar czf kiln-linux-x64.tar.gz SHA256SUMS
+          if KILN_DOWNLOAD_URL="file://$PWD" sh < ../install.sh 2> error; then exit 1; fi
+          grep 'does not match its checksum' error
+          test "$before" = "$(sha256sum "$HOME/.local/bin/kiln")"
+
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows PowerShell 5.1, which every Windows has, and PowerShell 7.
+        shell: [powershell, pwsh]
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: ${{ matrix.shell }} -NoProfile -File {0}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install, update, pin and uninstall
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Assert($holds, $what) { if (-not $holds) { throw "FAILED: $what" }; "ok: $what" }
+          function Stored { (Get-Item 'HKCU:\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames') }
+          $dir = "$env:LOCALAPPDATA\Programs\Kiln"
+          Set-ItemProperty 'HKCU:\Environment' Path '%USERPROFILE%\mine' -Type ExpandString
+          $script = Get-Content install.ps1 -Raw
+
+          $script | iex
+          Assert ((Get-Command kiln).Source -eq "$dir\kiln.exe") 'kiln is found in the same terminal'
+          kiln --check; Assert ($LASTEXITCODE -eq 0) 'it runs'
+          Assert ((Stored) -eq "%USERPROFILE%\mine;$dir") 'the stored PATH keeps its variables and gains the directory'
+          $script | iex
+          Assert ((Stored) -eq "%USERPROFILE%\mine;$dir") 'an update adds nothing to it'
+          Assert ($ErrorActionPreference -eq 'Stop' -and -not (Get-Variable files -ErrorAction SilentlyContinue)) 'nothing is left in the session'
+
+          $env:KILN_VERSION = '0.1.0'; $env:KILN_INSTALL_DIR = "$env:TEMP\pinned dir"
+          $script | iex
+          Assert ((& "$env:TEMP\pinned dir\kiln.exe" --version) -eq 'kiln 0.1.0') 'a version and a directory can be chosen'
+          Remove-Item Env:KILN_VERSION, Env:KILN_INSTALL_DIR
+
+          # A changed download, from a local server.
+          $before = (Get-FileHash "$dir\kiln.exe").Hash
+          New-Item -ItemType Directory bad | Out-Null
+          'not a zip' | Set-Content bad\kiln-win-x64.zip
+          ('0' * 64 + '  kiln-win-x64.zip') | Set-Content bad\SHA256SUMS
+          $server = Start-Process python '-m http.server 8123 --bind 127.0.0.1 --directory bad' -PassThru -WindowStyle Hidden
+          Start-Sleep 3
+          $env:KILN_DOWNLOAD_URL = 'http://127.0.0.1:8123'
+          $message = try { $script | iex; '' } catch { $_.Exception.Message }
+          Stop-Process $server; Remove-Item Env:KILN_DOWNLOAD_URL
+          Assert ($message -like '*does not match its checksum*') "a changed download is refused: $message"
+          Assert ((Get-FileHash "$dir\kiln.exe").Hash -eq $before) 'the installed one is left alone'
+
+          New-Item -ItemType Directory "$HOME\.config\kiln" -Force | Out-Null
+          '{}' | Set-Content "$HOME\.config\kiln\settings.json"
+          $env:KILN_UNINSTALL = '1'
+          $script | iex
+          Assert (-not (Test-Path $dir)) 'uninstall removes the program'
+          Assert ((Stored) -eq "%USERPROFILE%\mine;$env:TEMP\pinned dir") 'and its PATH entry only'
+          Assert (Test-Path "$HOME\.config\kiln\settings.json") 'and keeps the settings'
