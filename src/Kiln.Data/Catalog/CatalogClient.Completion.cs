@@ -36,6 +36,20 @@ public sealed partial class CatalogClient
         ORDER BY s.name, o.name, o.object_id, p.parameter_id
         """;
 
+    // The columns of the tables that table functions return, in the shape of ObjectsSql.
+    private const string FunctionColumnsSql =
+        """
+        SELECT s.name, o.name, RTRIM(o.type), c.name, t.name,
+               CAST(CASE WHEN t.is_user_defined = 1 OR t.is_assembly_type = 1 THEN SCHEMA_NAME(t.schema_id) END AS sysname),
+               c.max_length, c.precision, c.scale, c.is_nullable
+        FROM sys.objects o
+        JOIN sys.schemas s ON s.schema_id = o.schema_id
+        JOIN sys.columns c ON c.object_id = o.object_id
+        JOIN sys.types t ON t.user_type_id = c.user_type_id
+        WHERE o.is_ms_shipped = 0 AND o.type IN ('IF', 'TF', 'FT')
+        ORDER BY o.object_id, c.column_id
+        """;
+
     // What a table's hover says about its size. A third query on the same connection, so it adds a round trip, not a connection.
     private const string RowCountsSql =
         """
@@ -125,6 +139,7 @@ public sealed partial class CatalogClient
             }
             Flush();
         }
+        await AddFunctionColumnsAsync(connection, routines, commandTimeoutSeconds, ct).ConfigureAwait(false);
         var databases = await NamesAsync(connection, DatabasesSql, commandTimeoutSeconds, ct).ConfigureAwait(false);
         var linked = await NamesAsync(connection, LinkedServersSql, commandTimeoutSeconds, ct).ConfigureAwait(false);
         await AddRowCountsAsync(connection, objects, commandTimeoutSeconds, ct).ConfigureAwait(false);
@@ -152,6 +167,26 @@ public sealed partial class CatalogClient
     }
 
     // A list of names that only decorates the snapshot: a server that does not have the view, or hides it, still completes the rest.
+    private static async Task AddFunctionColumnsAsync(SqlConnection connection, List<SchemaRoutine> routines, int timeout, CancellationToken ct)
+    {
+        if (!routines.Any(r => r.Kind == RoutineKind.TableFunction)) return;
+        var columns = new Dictionary<(string, string), List<SchemaColumn>>();
+        await using (var command = new SqlCommand(FunctionColumnsSql, connection) { CommandTimeout = timeout })
+        await using (var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                var key = (reader.GetString(0), reader.GetString(1));
+                if (!columns.TryGetValue(key, out var list)) columns[key] = list = [];
+                list.Add(new SchemaColumn(reader.GetString(3), TypeOf(reader), reader.GetBoolean(9)));
+            }
+        }
+        for (var i = 0; i < routines.Count; i++)
+        {
+            if (columns.TryGetValue((routines[i].Schema, routines[i].Name), out var found)) routines[i] = routines[i] with { Columns = found };
+        }
+    }
+
     private static async Task<List<string>> NamesAsync(SqlConnection connection, string sql, int timeout, CancellationToken ct)
     {
         var names = new List<string>();

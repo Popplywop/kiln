@@ -17,10 +17,10 @@ internal readonly record struct ScanProbe(bool Blocked, int BracketStart, int Ba
 internal static class SqlScanner
 {
     /// <summary>
-    /// Lines either side of the cursor a window is cut at when a statement runs on longer than that
-    /// (a script without semicolons is one long statement).
+    /// Lines either side of the cursor a window is cut at when a statement runs on longer than that: far past anything
+    /// written by hand, since what is cut off (a CTE at the top, the FROM below) cannot be completed from.
     /// </summary>
-    public const int ContextLines = 60;
+    public const int ContextLines = 2000;
 
     private enum State { Normal, Line, Block, Str, Quoted, Bracket }
 
@@ -121,7 +121,9 @@ internal static class SqlScanner
 
         var windowStart = Math.Max(stmtStart, batchStart);
         var windowEnd = Math.Min(stmtEnd, batchEnd);
-        // A statement longer than a few hundred lines is cut where the scan was outside any comment or string.
+        // Without semicolons that is every statement up to the last one, or the whole batch: only the one at the cursor is wanted.
+        if (windowEnd > windowStart) (windowStart, windowEnd) = StatementFinder.Around(text, windowStart, windowEnd, cursor);
+        // A statement longer than a few thousand lines is cut where the scan was outside any comment or string.
         foreach (var (offset, ln) in safeStarts)
         {
             if (ln <= cursorLine - ContextLines && offset > windowStart) windowStart = offset;

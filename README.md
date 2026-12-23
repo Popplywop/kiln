@@ -614,15 +614,16 @@ a terminal, input method or multiplexer swallows Ctrl+Space; terminals that send
 What is offered depends on where the cursor is:
 
 - After `FROM`, `JOIN`, `INTO`, `UPDATE`, `MERGE`, `TRUNCATE TABLE` and the like: schemas, tables and views. A table is inserted as `Schema.Name`; accepting a schema inserts `Schema.` and reopens the list
-- After `alias.`, `table.` or `schema.table.`: that table's columns. Aliases are resolved (`FROM Sales.SalesOrderHeader AS soh` and `FROM Sales.SalesOrderHeader soh` alike), as are CTEs, derived tables and `#temp` tables and `@table` variables created earlier in the script. `schema.` lists that schema's objects
-- In `SELECT`, `WHERE`, `ON`, `GROUP BY`, `ORDER BY` and `HAVING`: the columns of the tables in scope (a name found in two of them is inserted with its alias), the aliases, functions and keywords
+- After `alias.`, `table.` or `schema.table.`: that table's columns. Aliases are resolved (`FROM Sales.SalesOrderHeader AS soh` and `FROM Sales.SalesOrderHeader soh` alike), as are CTEs (recursive ones too), derived tables, `PIVOT` and `UNPIVOT`, and `#temp` tables and `@table` variables created earlier in the script; so are your table functions, `OPENJSON` (with or without `WITH`), `STRING_SPLIT`, and `inserted.` and `deleted.` in an `OUTPUT`. `schema.` lists that schema's objects
+- In `SELECT`, `WHERE`, `ON`, `GROUP BY`, `ORDER BY` and `HAVING`: the columns of the tables in scope (a name found in two of them is inserted with its alias), in `ORDER BY` the names the select list makes up, the aliases, functions and keywords
 - After `EXEC`: procedures; after the name, its parameters
 - After `INSERT INTO t (`: the columns of `t`. After `AS`, `CAST(x AS`, a column name in `CREATE TABLE`: data types
 - After `@`, and among the columns and functions of an expression: the variables declared above the cursor in the same batch (up to `GO`, which is how far T-SQL sees them) and the parameters of the procedure or function being written, with their types. After `FROM`, `JOIN`, `INSERT INTO` and `UPDATE`, only table variables; nothing where you are naming a new one. After `@@`, the server's values (`@@ROWCOUNT`, `@@TRANCOUNT`…)
 - Anywhere else: keywords, with a few statement snippets (`SELECT * FROM`, `INSERT INTO`) at the start of a statement
 - Names with more parts, see [Other databases and linked servers](#other-databases-and-linked-servers)
 
-Nothing is offered inside comments or string literals. Matching ignores case and ranks an exact match first,
+The statement around the cursor is read whole, however long it is and with or without semicolons, and each query of a
+`UNION` sees only its own tables. Nothing is offered inside comments or string literals. Matching ignores case and ranks an exact match first,
 then a prefix, then the start of a word (`soh` finds `SalesOrderHeader`, `order_id` finds `OrderID`), then anything
 containing it. Names that need them are bracketed (`[Order Details]`); keywords follow `format.keywordCase`
 (see [Formatting](#formatting)). Each row shows a marker (`k` keyword, `s` schema, `d` database, `l` linked server,

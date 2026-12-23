@@ -50,6 +50,16 @@ public class SchemaLoadTests
     }
 
     [Fact]
+    public async Task A_table_function_loads_with_the_columns_it_returns()
+    {
+        var snapshot = await LoadAdventureWorksAsync();
+        var function = snapshot.FindRoutine("dbo", "ufnGetContactInformation")!;
+        Assert.Equal(["PersonID", "FirstName", "LastName", "JobTitle", "BusinessEntityType"], function.Columns.Select(c => c.Name));
+        Assert.Equal("int", function.Columns[0].Type);
+        Assert.Empty(snapshot.FindRoutine("dbo", "uspGetBillOfMaterials")!.Columns);
+    }
+
+    [Fact]
     public async Task Columns_say_whether_they_are_identity_computed_or_have_a_default()
     {
         var snapshot = await LoadAdventureWorksAsync();

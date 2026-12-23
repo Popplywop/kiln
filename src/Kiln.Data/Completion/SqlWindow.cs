@@ -36,10 +36,24 @@ internal sealed class SqlWindow
     private readonly string _src;
     private readonly Tok[] _tokens;
 
-    private SqlWindow(string src, Tok[] tokens)
+    private readonly int _start, _end, _bracketStart;
+
+    private SqlWindow(string src, Tok[] tokens, int start, int end, int bracketStart)
     {
-        _src = src;
-        _tokens = tokens;
+        (_src, _tokens) = (src, tokens);
+        (_start, _end, _bracketStart) = (start, end, bracketStart);
+    }
+
+    /// <summary>Token indexes where a statement starts, 0 first (<see cref="StatementFinder"/> has the rules).</summary>
+    public List<int> StatementStarts()
+    {
+        var starts = new List<int> { 0 };
+        foreach (var offset in StatementFinder.Starts(_src, _start, _end, _bracketStart))
+        {
+            var i = LastEndingBy(offset) + 1;
+            if (i > starts[^1] && i < Count) starts.Add(i);
+        }
+        return starts;
     }
 
     /// <summary>Number of tokens.</summary>
@@ -81,7 +95,7 @@ internal sealed class SqlWindow
             };
             tokens.Add(new Tok(start + t.Start, start + t.End, kind));
         }
-        return new SqlWindow(script, [.. tokens]);
+        return new SqlWindow(script, [.. tokens], start, end, bracketStart);
     }
 
     /// <summary>The text of token <paramref name="i"/>, quotes and all.</summary>
