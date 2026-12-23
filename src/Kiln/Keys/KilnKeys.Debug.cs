@@ -14,7 +14,7 @@ internal static partial class KilnKeys
     public static readonly KeyBinding StartDebugging = new("alt+F5/alt+d", "debug script or selection",
         KeyPattern.WithAlt(ConsoleKey.F5), KeyPattern.WithAlt(ConsoleKey.D));
 
-    /// <summary>Toggle a breakpoint on the editor cursor's line, whichever pane has the keys. Plain F9 only: Shift+F9 is a watch, Ctrl+F9 maximizes.</summary>
+    /// <summary>Toggle a breakpoint on the cursor's line, while the editor has the keys; in the other panes F9 does nothing. Plain F9 only: Shift+F9 is a watch, Ctrl+F9 maximizes.</summary>
     public static readonly KeyBinding ToggleBreakpoint = new("F9", "toggle breakpoint", KeyPattern.Plain(ConsoleKey.F9));
 
     /// <summary>Run the current statement and stop at the next one.</summary>
@@ -56,7 +56,8 @@ internal static partial class KilnKeys
             .On(StepOver, () => new DebugGoMsg(DebugMode.StepOver))
             .On(StepInto, () => new DebugGoMsg(DebugMode.StepInto))
             .On(StepOut with { Enabled = c.Debugging }, () => new DebugGoMsg(DebugMode.StepOut))
-            .On(ToggleBreakpoint, () => new ToggleBreakpointMsg())
+            // The line it marks is the editor's, so elsewhere it has no key; the palette still has the command.
+            .On(c.Focus == Pane.Editor ? ToggleBreakpoint : ToggleBreakpoint with { Patterns = [] }, () => new ToggleBreakpointMsg())
             .On(AddWatch, () => new AddWatchMsg())
             .On(ClearBreakpoints, () => new ClearBreakpointsMsg())
             .On(ShowCallStack with { Enabled = c.Debugging }, () => new ShowCallStackMsg())
@@ -71,7 +72,7 @@ internal static partial class KilnKeys
         StepInto with { HelpKey = "F11", HelpDescription = "into" },
         StepOut with { HelpKey = "shift+F11", HelpDescription = "out" },
         StopDebugging with { HelpDescription = "stop" },
-        ToggleBreakpoint with { HelpDescription = "breakpoint" },
+        ToggleBreakpoint with { Enabled = c.Focus == Pane.Editor, HelpDescription = "breakpoint" },
         AddWatch with { HelpDescription = "watch" },
         Cancel with { Enabled = c.Running, HelpDescription = "cancel step" },
         SwitchFocus with { HelpDescription = "pane" },

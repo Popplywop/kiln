@@ -239,13 +239,12 @@ public class DebuggerModelTests
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(2)]
-    public void F9_is_the_breakpoint_whichever_pane_has_the_keys_and_never_maximizes(int pane)
+    [InlineData(true)]
+    [InlineData(false)]
+    public void F9_outside_the_editor_does_nothing(bool results)
     {
-        var m = Send(On() with { Focus = new[] { Pane.Editor, Pane.Results, Pane.Explorer }[pane] }, Key(ConsoleKey.F9));
-        Assert.Equal([1], m.Debugger.Breakpoints);
+        var m = Send(On() with { Focus = results ? Pane.Results : Pane.Explorer }, Key(ConsoleKey.F9));
+        Assert.Empty(m.Debugger.Breakpoints);
         Assert.Null(m.Maximized);
     }
 
