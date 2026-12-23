@@ -27,6 +27,34 @@ public class EditorStateTests
         Assert.Equal(new string(' ', EditorState.TabWidth), e.Text.CurrentLine);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Backspace_takes_back_what_tab_typed(bool vim)
+    {
+        var e = EditorState.Open(null, "a").WithVim(vim);
+        KeyMsg[] keys = [new(ConsoleKey.Tab, '\t'), new(ConsoleKey.Tab, '\t'), new(ConsoleKey.Backspace, null)];
+        if (vim)
+        {
+            var v = e.SyncedVim!.HandleKey(Char('i')).State;
+            foreach (var key in keys) v = v.HandleKey(key).State;
+            Assert.Equal("    a", v.Text.CurrentLine);
+            Assert.Equal("a", v.HandleKey(keys[^1]).State.Text.CurrentLine);
+            return;
+        }
+        foreach (var key in keys) e = Press(e, key);
+        Assert.Equal("    a", e.Text.CurrentLine);
+        Assert.Equal("a", Press(e, keys[^1]).Text.CurrentLine);
+    }
+
+    [Fact]
+    public void Backspace_after_fewer_spaces_than_a_tab_takes_one()
+    {
+        var e = EditorState.Open(null, "   a");
+        e = e.With(new TextAreaState(e.Text.Lines, 0, 3), out _);
+        Assert.Equal("  a", Press(e, new KeyMsg(ConsoleKey.Backspace, null)).Text.CurrentLine);
+    }
+
     [Fact]
     public void Page_keys_move_by_a_page_and_keep_the_cursor_visible()
     {

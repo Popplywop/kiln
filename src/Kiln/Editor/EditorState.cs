@@ -17,6 +17,9 @@ internal sealed record EditorState
     /// <summary>Spaces a Tab key inserts.</summary>
     public const int TabWidth = 4;
 
+    /// <summary>What Tab types, and what Backspace takes back when it is right before the cursor.</summary>
+    private static readonly string Indent = new(' ', TabWidth);
+
     /// <summary>Text, cursor and selection.</summary>
     public TextAreaState Text { get; init; } = new();
 
@@ -229,7 +232,10 @@ internal sealed record EditorState
                 next = Moved(Text, Text.Lines.Count - 1, key.Shift, col: int.MaxValue);
                 break;
             case { Key: ConsoleKey.Tab }:
-                next = Text.Insert(new string(' ', TabWidth));
+                next = Text.Insert(Indent);
+                break;
+            case { Key: ConsoleKey.Backspace, Ctrl: false, Alt: false }:
+                next = Text.Backspace(Indent);
                 break;
             case { Key: ConsoleKey.Enter, Ctrl: false, Alt: false }:
                 next = NewLine();
@@ -365,7 +371,7 @@ internal sealed record EditorState
         // What the plain editor does for Enter and Tab, so the two modes indent alike.
         AutoIndent = true,
         ExpandTab = true,
-        IndentUnit = new string(' ', TabWidth),
+        IndentUnit = Indent,
         Register = previous?.Register ?? VimRegister.Empty,
         YankRegister = previous?.YankRegister ?? VimRegister.Empty,
         LastSearch = previous?.LastSearch,
