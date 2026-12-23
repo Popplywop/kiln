@@ -44,6 +44,9 @@ internal sealed record LaunchOptions
     /// <summary><c>--no-restore</c>: start with the file argument (or an empty buffer) instead of the last session, for this run.</summary>
     public bool NoRestore { get; init; }
 
+    /// <summary><c>--check</c>: test the build and the connection instead of starting (<see cref="SelfCheck"/>).</summary>
+    public bool Check { get; init; }
+
     /// <summary>Whether anything names a server, so the connect screen need not offer a choice.</summary>
     public bool HasTarget => Server is not null || ConnectionString is not null || Profile is not null;
 

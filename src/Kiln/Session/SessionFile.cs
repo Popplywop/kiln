@@ -13,13 +13,13 @@ internal sealed record SessionFile
     public const int CurrentVersion = 1;
 
     /// <summary>Format version, so a later Kiln can change the file and an older one refuse it.</summary>
-    public int Version { get; init; } = CurrentVersion;
+    public int Version { get; set; } = CurrentVersion;
 
     /// <summary>Position in <see cref="Buffers"/> of the buffer that was in front.</summary>
     public int Active { get; init; }
 
     /// <summary>The buffers in tab order.</summary>
-    public List<SessionBuffer> Buffers { get; init; } = [];
+    public List<SessionBuffer> Buffers { get; set; } = [];
 }
 
 /// <summary>One buffer of the session.</summary>

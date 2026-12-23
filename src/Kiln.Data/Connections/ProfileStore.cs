@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Kiln.Data.Connections;
 
@@ -8,15 +9,21 @@ namespace Kiln.Data.Connections;
 /// <see cref="ConnectionProfile"/> has no password field. On Unix it is created owner-only (0600)
 /// in a directory created owner-only (0700), since server names and logins are still worth keeping private.
 /// </summary>
-public sealed class ProfileStore
+public sealed partial class ProfileStore
 {
-    private static readonly JsonSerializerOptions Json = new()
+    // Generated, not reflection: an ahead-of-time compiled Kiln has none.
+    private static readonly JsonTypeInfo<ProfileFile> Json = new ProfileJson(new JsonSerializerOptions
     {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+        Converters =
+        {
+            new JsonStringEnumConverter<AuthenticationKind>(JsonNamingPolicy.CamelCase),
+            new JsonStringEnumConverter<EncryptMode>(JsonNamingPolicy.CamelCase),
+            new JsonStringEnumConverter<ConnectionEnvironment>(JsonNamingPolicy.CamelCase),
+        },
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-    };
+    }).ProfileFile;
 
     /// <summary>Creates a store over <paramref name="path"/>.</summary>
     public ProfileStore(string path)
@@ -43,7 +50,7 @@ public sealed class ProfileStore
         try
         {
             using var stream = File.OpenRead(Path);
-            var file = JsonSerializer.Deserialize<ProfileFile>(stream, Json);
+            var file = JsonSerializer.Deserialize(stream, Json);
             return file?.Profiles ?? [];
         }
         catch (JsonException e)
@@ -75,5 +82,8 @@ public sealed class ProfileStore
         File.Move(temp, Path, overwrite: true);
     }
 
-    private sealed record ProfileFile(List<ConnectionProfile> Profiles);
+    internal sealed record ProfileFile(List<ConnectionProfile> Profiles);
+
+    [JsonSerializable(typeof(ProfileFile))]
+    private sealed partial class ProfileJson : JsonSerializerContext;
 }

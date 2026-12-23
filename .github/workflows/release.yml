@@ -1,0 +1,46 @@
+name: Release
+
+# Pushing a vX.Y.Z tag builds the binaries, checks them (native.yml) and publishes a GitHub release with them attached.
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      # A plain `dotnet build` of the tag must report the version the release has.
+      - id: version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          grep -q "<Version>$version</Version>" src/Kiln/Kiln.csproj || { echo "::error::src/Kiln/Kiln.csproj does not say <Version>$version</Version>"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  native:
+    needs: version
+    uses: ./.github/workflows/native.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  publish:
+    needs: native
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum kiln-linux-x64.tar.gz kiln-win-x64.zip > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" kiln-linux-x64.tar.gz kiln-win-x64.zip SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "Kiln ${GITHUB_REF_NAME#v}"

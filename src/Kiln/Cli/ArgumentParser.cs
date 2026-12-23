@@ -8,11 +8,14 @@ namespace Kiln.Cli;
 /// <param name="Exit">Text to print before exiting without starting the UI (help, version), or null.</param>
 internal sealed record ParseResult(LaunchOptions? Options, string? Error = null, string? Exit = null);
 
-/// <summary>Parses <c>kiln [file.sql] [-S server] [-d database] [-U user] [-E] [-C] [--env tag] [--vim | --no-vim] [--connection-string s | --profile name]</c>.</summary>
+/// <summary>Parses <c>kiln [file.sql] [-S server] [-d database] [-U user] [-E] [-C] [--env tag] [--vim | --no-vim] [--check] [--connection-string s | --profile name]</c>.</summary>
 internal static class ArgumentParser
 {
     /// <summary>Environment variable holding a raw connection string.</summary>
     public const string ConnectionVariable = "KILN_CONNECTION";
+
+    /// <summary>Kiln's version, as <c>--version</c> prints it.</summary>
+    public static string Version => typeof(ArgumentParser).Assembly.GetName().Version?.ToString(3) ?? "0";
 
     /// <summary>Usage text.</summary>
     public const string Usage = """
@@ -29,6 +32,7 @@ internal static class ArgumentParser
               --vim                        Vim keys in the editor for this run (the setting is changed from the palette or :set)
               --no-vim                     plain editing for this run, whatever the setting says
               --no-restore                 start without the buffers of the last session (the new session replaces it)
+              --check                      test this build and the connection, print what works, and exit
           -h, --help                       this text
           -v, --version                    version
 
@@ -56,7 +60,7 @@ internal static class ArgumentParser
                 case "-h" or "--help" or "-?":
                     return new ParseResult(null, Exit: Usage);
                 case "-v" or "--version":
-                    return new ParseResult(null, Exit: "kiln " + (typeof(ArgumentParser).Assembly.GetName().Version?.ToString(3) ?? "0"));
+                    return new ParseResult(null, Exit: "kiln " + Version);
                 case "-E" or "--integrated":
                     o = o with { Integrated = true };
                     break;
@@ -85,6 +89,9 @@ internal static class ArgumentParser
                     break;
                 case "--no-vim":
                     o = o with { Vim = false };
+                    break;
+                case "--check":
+                    o = o with { Check = true };
                     break;
                 case "--no-restore":
                     o = o with { NoRestore = true };

@@ -1,0 +1,92 @@
+name: Native binaries
+
+# Kiln compiled ahead of time for each platform, then run: `kiln --check` goes through its files, the T-SQL parser, a real
+# server, plans and the debugger. Code that needs reflection compiles and only fails when it is reached, so a green
+# build alone says little. CI calls this for every pull request, Release for every tag.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version to stamp, without the v. The project's own when empty.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    # The oldest runner: a binary runs on the glibc it was built against or newer.
+    runs-on: ubuntu-22.04
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2025-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: Ci-Only-Passw0rd!
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"
+          --health-interval 10s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.x'
+      - name: Publish
+        env:
+          VERSION: ${{ inputs.version }}
+        run: dotnet publish src/Kiln -c Release -r linux-x64 -p:PublishAot=true ${VERSION:+-p:Version=$VERSION} -o out
+      - name: Package
+        run: |
+          mkdir kiln-linux-x64
+          install -m 755 out/Kiln kiln-linux-x64/kiln
+          cp LICENSE THIRD-PARTY-NOTICES.md kiln-linux-x64/
+          tar czf kiln-linux-x64.tar.gz kiln-linux-x64
+      - name: Check
+        env:
+          KILN_CONNECTION: Server=localhost,1433;User Id=sa;Password=Ci-Only-Passw0rd!;TrustServerCertificate=true
+        run: ./kiln-linux-x64/kiln --check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kiln-linux-x64
+          path: kiln-linux-x64.tar.gz
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.x'
+      - name: Publish
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          $version = if ($env:VERSION) { "-p:Version=$env:VERSION" } else { $null }
+          dotnet publish src/Kiln -c Release -r win-x64 -p:PublishAot=true $version -o out
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Package
+        run: |
+          mkdir kiln-win-x64 | Out-Null
+          Copy-Item out/Kiln.exe kiln-win-x64/kiln.exe
+          # SqlClient's network layer on Windows is a native library of its own; it has to sit beside the program.
+          Copy-Item out/Microsoft.Data.SqlClient.SNI.dll, LICENSE, THIRD-PARTY-NOTICES.md kiln-win-x64/ -ErrorAction Stop
+          Compress-Archive kiln-win-x64 kiln-win-x64.zip
+          Get-ChildItem kiln-win-x64, kiln-win-x64.zip
+      # LocalDB with the runner's own Windows account: integrated security, which no Linux job can cover.
+      - name: Check
+        run: |
+          sqllocaldb start MSSQLLocalDB
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./kiln-win-x64/kiln.exe --check -S "(localdb)\MSSQLLocalDB" -E
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kiln-win-x64
+          path: kiln-win-x64.zip
+          if-no-files-found: error

@@ -26,6 +26,8 @@ ConnectionTarget? target;
 try { target = options.ResolveTarget(profiles); }
 catch (LaunchException e) { Console.Error.WriteLine(e.Message); return 2; }
 
+if (options.Check) return await SelfCheck.RunAsync(target?.ConnectionString, Console.Out);
+
 var editor = new EditorState();
 string? notice = null;
 if (options.File is { } file)

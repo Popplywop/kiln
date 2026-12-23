@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Kiln.History;
 
@@ -8,18 +9,22 @@ namespace Kiln.History;
 /// there and a line damaged by a crash or a hand edit costs only itself. The file keeps the newest
 /// <see cref="MaxEntries"/> runs; going over rewrites it without the oldest (atomically, as the settings file is).
 /// </summary>
-internal sealed class HistoryStore
+internal sealed partial class HistoryStore
 {
     /// <summary>How many runs the file keeps.</summary>
     public const int DefaultMaxEntries = 2000;
 
-    private static readonly JsonSerializerOptions Json = new()
+    // Generated, not reflection: an ahead-of-time compiled Kiln has none.
+    private static readonly JsonTypeInfo<HistoryEntry> Json = new HistoryJson(new JsonSerializerOptions
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.Never,
         // Not escaped to \uXXXX: a script with accents or CJK stays readable in the file.
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
+    }).HistoryEntry;
+
+    [JsonSerializable(typeof(HistoryEntry))]
+    private sealed partial class HistoryJson : JsonSerializerContext;
 
     /// <summary>A store over <paramref name="path"/> keeping <paramref name="maxEntries"/> runs.</summary>
     public HistoryStore(string path, int maxEntries = DefaultMaxEntries)
@@ -126,7 +131,7 @@ internal sealed class HistoryStore
     {
         try
         {
-            var entry = JsonSerializer.Deserialize<HistoryEntry>(line, Json);
+            var entry = JsonSerializer.Deserialize(line, Json);
             // A line of valid JSON that is not an entry (null, or without a script) is no use to anyone.
             return entry is { Text: not null, Server: not null, Database: not null } ? entry : null;
         }

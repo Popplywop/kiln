@@ -28,6 +28,9 @@ jobs:
       - name: Test
         run: dotnet test Kiln.slnx -c Release --no-build
 
+  native:
+    uses: ./.github/workflows/native.yml
+
   build-and-test:
     runs-on: ubuntu-latest
     env:
