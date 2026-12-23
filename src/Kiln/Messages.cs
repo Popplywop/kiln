@@ -98,8 +98,24 @@ internal sealed record RunStartedMsg(int RunId, DateTimeOffset At) : IMsg;
 /// <summary>One event of a run, tagged with the run so a late one from an earlier run is ignored.</summary>
 internal sealed record QueryEventMsg(int RunId, QueryEvent Event) : IMsg;
 
+/// <summary>What a save does when the file is already there.</summary>
+internal enum ExistingFile
+{
+    /// <summary>Write over it: it is the buffer's own file, or the user said so.</summary>
+    Replace,
+
+    /// <summary>Leave it and ask, in the prompt the path was typed in.</summary>
+    Ask,
+
+    /// <summary>Leave it and say so, as Vim's <c>:w</c> does.</summary>
+    Refuse,
+}
+
 /// <summary>Nothing was written: <paramref name="Path"/> exists, and replacing it was not asked for.</summary>
-internal sealed record SaveExistsMsg(string Path, int BufferId = 0) : IMsg;
+/// <param name="Path">The file.</param>
+/// <param name="BufferId">The buffer that was to be saved.</param>
+/// <param name="Ask">Ask whether to replace it; otherwise only say that it exists.</param>
+internal sealed record SaveExistsMsg(string Path, int BufferId = 0, bool Ask = true) : IMsg;
 
 /// <summary>
 /// The run's event stream ended; <paramref name="Database"/> is the session's database after it (a <c>USE</c> may have changed it)

@@ -486,6 +486,36 @@ public sealed class KilnModelVimTests : IDisposable
     }
 
     [Fact]
+    public async Task W_with_a_name_refuses_a_file_that_is_there_and_w_bang_replaces_it()
+    {
+        Directory.CreateDirectory(_dir);
+        var other = Path.Combine(_dir, "there.sql");
+        File.WriteAllText(other, "precious");
+        var m = Vim("abc", Path.Combine(_dir, "a.sql"));
+
+        var (asked, cmd) = Step(Keys(m, ":w there.sql"), Key(ConsoleKey.Enter, '\r'));
+        var refused = Send(asked, (await cmd!())!);
+        Assert.Equal("precious", File.ReadAllText(other));
+        Assert.Null(refused.Overlay);
+        Assert.True(refused.NoticeIsError);
+        Assert.Equal("there.sql exists (add ! to replace it)", refused.Notice);
+        Assert.Equal(Path.Combine(_dir, "a.sql"), refused.Editor.Path);
+
+        Assert.IsType<SavedMsg>(await Step(Keys(m, ":w! there.sql"), Key(ConsoleKey.Enter, '\r')).Cmd!());
+        Assert.Equal("abc", File.ReadAllText(other));
+    }
+
+    [Fact]
+    public async Task W_with_the_buffers_own_name_just_saves()
+    {
+        Directory.CreateDirectory(_dir);
+        var path = Path.Combine(_dir, "a.sql");
+        File.WriteAllText(path, "old");
+        Assert.IsType<SavedMsg>(await Step(Keys(Vim("abc", path), ":w a.sql"), Key(ConsoleKey.Enter, '\r')).Cmd!());
+        Assert.Equal("abc", File.ReadAllText(path));
+    }
+
+    [Fact]
     public void W_without_a_file_asks_where()
     {
         var (m, cmd) = Step(Keys(Vim("abc"), ":w"), Key(ConsoleKey.Enter, '\r'));

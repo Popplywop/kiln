@@ -45,7 +45,7 @@ internal sealed partial record KilnModel
         {
             return msg switch
             {
-                KeyMsg { Character: 'y' or 'Y', Ctrl: false, Alt: false } => WriteTo(existing, o.Then, replace: true),
+                KeyMsg { Character: 'y' or 'Y', Ctrl: false, Alt: false } => WriteTo(existing, o.Then, ExistingFile.Replace),
                 KeyMsg { Key: ConsoleKey.Escape } or KeyMsg { Character: 'n' or 'N', Ctrl: false, Alt: false } => this with { Overlay = o with { Exists = null } },
                 _ => this,
             };
@@ -57,18 +57,19 @@ internal sealed partial record KilnModel
                 return this with { Overlay = null };
             case KeyMsg { Key: ConsoleKey.Enter }:
                 if (Chosen(o, out var text) is { } entered) return entered;
-                return text is null ? this : WriteTo(PathPrompt.Resolve(text, o.BaseDirectory, HomeDirectory), o.Then, replace: false);
+                return text is null ? this : WriteTo(PathPrompt.Resolve(text, o.BaseDirectory, HomeDirectory), o.Then, ExistingFile.Ask);
             default:
                 return UpdatePath(o, msg);
         }
     }
 
-    private Step WriteTo(string path, PendingAction? then, bool replace) =>
-        (this with { Overlay = null, AfterSave = then }, Commands.Save(path, Editor.FileText, Editor.Version, ActiveId, replace));
+    private Step WriteTo(string path, PendingAction? then, ExistingFile existing) =>
+        (this with { Overlay = null, AfterSave = then }, Commands.Save(path, Editor.FileText, Editor.Version, ActiveId, existing));
 
-    // The file was there already: the prompt comes back with the question, and with what was to happen after the save.
+    // The file was there already. `:w` says so and leaves it at that, as Vim does; otherwise the prompt comes back with the question, and with what was to happen after the save.
     private Step OnSaveExists(SaveExistsMsg exists)
     {
+        if (!exists.Ask) return Say($"{Path.GetFileName(exists.Path)} exists (add ! to replace it)", error: true);
         var directory = Path.GetDirectoryName(exists.Path) ?? BaseDirectory;
         var overlay = new SaveAsOverlay(new TextInputState(exists.Path), AfterSave, BaseDirectory, exists.Path) { Requested = directory };
         return (this with { Overlay = overlay.Refitted(resetPick: true), AfterSave = null }, Commands.ListDirectory(directory));

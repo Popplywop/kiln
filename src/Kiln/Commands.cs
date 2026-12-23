@@ -33,15 +33,15 @@ internal static class Commands
 
     /// <summary>
     /// Writes <paramref name="text"/> to <paramref name="path"/>; replies with <see cref="SavedMsg"/> or <see cref="SaveFailedMsg"/>
-    /// for buffer <paramref name="bufferId"/>. Without <paramref name="replace"/> a file that is there is left alone, and the
-    /// reply is <see cref="SaveExistsMsg"/>.
+    /// for buffer <paramref name="bufferId"/>. Unless <paramref name="existing"/> says to replace it, a file that is there is
+    /// left alone, and the reply is <see cref="SaveExistsMsg"/>.
     /// </summary>
-    public static ICmd Save(string path, string text, int version, int bufferId = 0, bool replace = true) => Cmd.Run(async ct =>
+    public static ICmd Save(string path, string text, int version, int bufferId = 0, ExistingFile existing = ExistingFile.Replace) => Cmd.Run(async ct =>
     {
         try
         {
             var full = Path.GetFullPath(path);
-            if (!replace && File.Exists(full)) return new SaveExistsMsg(full, bufferId);
+            if (existing != ExistingFile.Replace && File.Exists(full)) return new SaveExistsMsg(full, bufferId, Ask: existing == ExistingFile.Ask);
             // No BOM: a UTF-8 file written by Kiln is the same bytes any other editor writes.
             await File.WriteAllTextAsync(full, text, new UTF8Encoding(false), ct).ConfigureAwait(false);
             return new SavedMsg(full, version, bufferId);
