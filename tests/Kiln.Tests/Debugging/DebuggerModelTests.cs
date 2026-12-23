@@ -104,6 +104,55 @@ public class DebuggerModelTests
         Assert.True(go.Debugging);
     }
 
+    // ── Scrolling the tabs ───────────────────────────────────────────────────
+
+    // Forty variables, more than the results pane shows at 30 rows.
+    private static readonly string ManyLocals =
+        "DECLARE " + string.Join(", ", Enumerable.Range(1, 40).Select(i => $"@v{i} int = {i}")) + ";\nSELECT 1;";
+
+    private static KilnModel PausedWithManyLocals()
+    {
+        var m = Send(On(ManyLocals), AltF5);
+        m = Answer(Send(m, Key(ConsoleKey.F10, null)), [.. Enumerable.Range(1, 40).Select(i => ($"@v{i}", (object?)i))]);
+        return m with { Focus = Pane.Results };
+    }
+
+    [Fact]
+    public void Moving_down_the_locals_past_the_pane_scrolls_them()
+    {
+        var m = PausedWithManyLocals();
+        Assert.Equal(ResultsTab.Locals, m.Results.Tab);
+        Assert.DoesNotContain("@v40", Screen(m));
+
+        for (var i = 0; i < 39; i++) m = Send(m, Key(ConsoleKey.DownArrow, null));
+
+        Assert.Equal(39, m.Debugger.Locals.SelectedIndex);
+        Assert.True(m.Debugger.Locals.ScrollOffset > 0);
+        Assert.Contains("@v40", Screen(m));
+    }
+
+    [Fact]
+    public void End_and_page_down_scroll_the_locals_too()
+    {
+        var end = Send(PausedWithManyLocals(), Key(ConsoleKey.End, null));
+        Assert.Contains("@v40", Screen(end));
+
+        var paged = Send(PausedWithManyLocals(), Key(ConsoleKey.PageDown, null));
+        Assert.True(paged.Debugger.Locals.SelectedIndex > 1);
+        Assert.True(paged.Debugger.Locals.ScrollOffset > 0);
+    }
+
+    [Fact]
+    public void A_watch_added_below_the_pane_scrolls_into_view()
+    {
+        var m = Send(On(), AltF5);
+        for (var i = 1; i <= 40; i++) m = Ex(m, $":watch {i} * 10");
+
+        Assert.Equal(39, m.Debugger.WatchList.SelectedIndex);
+        Assert.True(m.Debugger.WatchList.ScrollOffset > 0);
+        Assert.Contains("40 * 10", Screen(m with { Results = m.Results.WithTab(ResultsTab.Watch) }));
+    }
+
     // ── Stepping ─────────────────────────────────────────────────────────────
 
     [Fact]

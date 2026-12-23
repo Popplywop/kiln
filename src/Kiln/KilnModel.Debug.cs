@@ -312,7 +312,7 @@ internal sealed partial record KilnModel
         if (expression.Length == 0) return this;
         var model = this with
         {
-            Debugger = Debugger with { Watches = Debugger.Watches.Add(expression), WatchList = Debugger.WatchList.WithCount(Debugger.Watches.Count + 1).MoveTo(Debugger.Watches.Count) },
+            Debugger = Debugger with { Watches = Debugger.Watches.Add(expression), WatchList = DebugList(Debugger.WatchList, Debugger.Watches.Count + 1).MoveTo(Debugger.Watches.Count) },
             Results = Results.Debugging ? Results.WithTab(ResultsTab.Watch) : Results,
         };
         var (next, cmd) = model.Rewatched();
@@ -344,11 +344,15 @@ internal sealed partial record KilnModel
         {
             if (key is { Character: 'a' or 'i', Ctrl: false, Alt: false } or { Key: ConsoleKey.Insert }) return Route(new AddWatchMsg());
             if (key is { Character: 'd' or 'x', Ctrl: false, Alt: false } or { Key: ConsoleKey.Delete }) return RemoveWatch(Debugger.WatchList.SelectedIndex);
-            return this with { Debugger = Debugger with { WatchList = Debugger.WatchList.WithCount(Debugger.Watches.Count).HandleKey(key) } };
+            return this with { Debugger = Debugger with { WatchList = DebugList(Debugger.WatchList, Debugger.Watches.Count).HandleKey(key) } };
         }
         var count = ShownDebugFrame?.Visible.Count() ?? 0;
-        return this with { Debugger = Debugger with { Locals = Debugger.Locals.WithCount(count).HandleKey(key) } };
+        return this with { Debugger = Debugger with { Locals = DebugList(Debugger.Locals, count).HandleKey(key) } };
     }
+
+    // A debug tab's list with its rows counted and the pane's height known: without the height the list cannot tell when
+    // the cursor has left the pane, so it never scrolled. The tabs draw in the rows the Messages log has.
+    private ListState DebugList(ListState list, int count) => list.WithCount(count).WithViewport(Layout.LogRows);
 
     /// <summary>The debugger's ex commands (<c>:debug</c>, <c>:break</c>, <c>:step</c>, …), or null when <paramref name="ex"/> is none of them.</summary>
     private Step? DebugEx(VimExCommand ex)

@@ -120,7 +120,7 @@ internal sealed partial record KilnModel
     private Step CallStackKey(KeyMsg key)
     {
         var count = Debugger.Session?.State.Frames.Count ?? 0;
-        var list = Debugger.CallStack.WithCount(count);
+        var list = DebugList(Debugger.CallStack, count);
         if (key.Key == ConsoleKey.Enter) return (this with { Debugger = Debugger with { CallStack = list } }).ShowFrame(list.SelectedIndex);
         return this with { Debugger = Debugger with { CallStack = list.HandleKey(key) } };
     }

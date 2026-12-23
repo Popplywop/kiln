@@ -113,7 +113,7 @@ internal static class DebugView
             rows.Add(new StyledText([new StyledSpan($" In CATCH: error {caught.Number}, line {caught.Line}: {caught.Message}", Theming.Warning)]));
         if (state.Error is { } error && state.Status == DebugStatus.Paused)
             rows.Add(new StyledText([new StyledSpan($" Stopped on error {error.Number}: {error.Message} (F10 goes on after it)", Theming.Error)]));
-        return Rows(rows, m.Debugger.Locals.WithCount(variables.Count), focused);
+        return Rows(rows, m.Debugger.Locals.WithCount(variables.Count).WithViewport(m.Layout.LogRows), focused);
     }
 
     /// <summary>The Watch tab: each expression and its value at the last pause.</summary>
@@ -142,7 +142,7 @@ internal static class DebugView
         }
         if (watches.Count == 0) rows.Add(new StyledText([new StyledSpan(" No watches. Shift+F9 (or a here) adds a T-SQL expression, such as @total * 2 or (SELECT COUNT(*) FROM #t).", Theming.Muted)]));
         else rows.Add(new StyledText([new StyledSpan(" a adds · d removes · evaluated on the server after each step", Theming.Muted)]));
-        return Rows(rows, m.Debugger.WatchList.WithCount(watches.Count), focused);
+        return Rows(rows, m.Debugger.WatchList.WithCount(watches.Count).WithViewport(m.Layout.LogRows), focused);
     }
 
     /// <summary>The Call stack tab: each frame, top first, with the line it is at and the arguments it was called with.</summary>
@@ -168,7 +168,7 @@ internal static class DebugView
             rows.Add(text);
         }
         rows.Add(new StyledText([new StyledSpan(" enter shows a frame's text and locals · execution stays in the top frame", Theming.Muted)]));
-        return Rows(rows, m.Debugger.CallStack.WithCount(frames.Count), focused);
+        return Rows(rows, m.Debugger.CallStack.WithCount(frames.Count).WithViewport(m.Layout.LogRows), focused);
     }
 
     // The rows from the list's scroll offset on, its selected one marked. The notes after the list's own rows (the
