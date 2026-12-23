@@ -6,7 +6,7 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>kiln</ToolCommandName>
     <PackageId>Kiln.Sql</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Authors>Popplywop</Authors>
     <Description>A terminal IDE for SQL Server and T-SQL.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

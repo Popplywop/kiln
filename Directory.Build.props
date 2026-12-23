@@ -19,6 +19,6 @@
     <ConsoleForgeRoot Condition="'$(ConsoleForgeRoot)' == ''">$(MSBuildThisFileDirectory)..\ConsoleForge\</ConsoleForgeRoot>
     <ConsoleForgeProject>$(ConsoleForgeRoot)src\ConsoleForge\ConsoleForge.csproj</ConsoleForgeProject>
     <UseConsoleForgePackage Condition="'$(UseConsoleForgeSource)' != 'true'">true</UseConsoleForgePackage>
-    <ConsoleForgeVersion>0.12.0</ConsoleForgeVersion>
+    <ConsoleForgeVersion>0.12.1</ConsoleForgeVersion>
   </PropertyGroup>
 </Project>
