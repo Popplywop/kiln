@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
 
+using Kiln.Data.Execution;
+
 namespace Kiln.Data.Debugging;
 
 /// <summary>A script variable as the debugger holds it between statements.</summary>
@@ -53,6 +55,9 @@ public enum DebugRequestKind
     /// <summary>Evaluate a watch expression.</summary>
     Watch,
 
+    /// <summary>Run a watch that is a query, for its rows.</summary>
+    WatchRows,
+
     /// <summary>Run Kiln's own T-SQL as it is (the end of a batch), outside the script.</summary>
     Raw,
 
@@ -75,6 +80,9 @@ public sealed record DebugRequest(
 {
     /// <summary>For <see cref="DebugRequestKind.Resolve"/>: the call whose target is looked up.</summary>
     public CallInfo? Call { get; init; }
+
+    /// <summary>For <see cref="DebugRequestKind.WatchRows"/>: the most rows to keep.</summary>
+    public long MaxRows { get; init; }
 }
 
 /// <summary>How a <see cref="DebugRequest"/> went.</summary>
@@ -102,4 +110,14 @@ public sealed record DebugOutcome(
 /// <param name="Value">Its value, or null for NULL.</param>
 /// <param name="Type">The SQL type of the value, as the server described the column.</param>
 /// <param name="Error">Why it could not be evaluated, or null.</param>
-public sealed record WatchValue(string Expression, object? Value, string Type, string? Error);
+public sealed record WatchValue(string Expression, object? Value, string Type, string? Error)
+{
+    /// <summary>The rows of a watch that is a query; null for an expression, which has a <see cref="Value"/>.</summary>
+    public WatchRows? Rows { get; init; }
+}
+
+/// <summary>What a watched query returned.</summary>
+/// <param name="Columns">Its columns.</param>
+/// <param name="Rows">Its rows, up to the limit.</param>
+/// <param name="More">It had more rows than were kept.</param>
+public sealed record WatchRows(IReadOnlyList<ColumnInfo> Columns, IReadOnlyList<object?[]> Rows, bool More);

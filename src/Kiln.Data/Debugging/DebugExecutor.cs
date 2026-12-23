@@ -121,6 +121,7 @@ public sealed class DebugExecutor(SqlSession session, QueryRunOptions? options =
     public async Task<WatchValue> WatchAsync(string expression, DebugRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (request.Kind == DebugRequestKind.WatchRows) return await WatchRowsAsync(expression, request, cancellationToken).ConfigureAwait(false);
         var built = DebugBatch.Build(request);
         int? set = null;
         string type = "";
@@ -145,7 +146,41 @@ public sealed class DebugExecutor(SqlSession session, QueryRunOptions? options =
                     break;
             }
         }
+        if (error is not null) error = await WithLostWorkAsync(error).ConfigureAwait(false);
         return new WatchValue(expression, error is null ? value : null, type, error);
+    }
+
+    private async Task<WatchValue> WatchRowsAsync(string expression, DebugRequest request, CancellationToken cancellationToken)
+    {
+        var built = DebugBatch.Build(request);
+        IReadOnlyList<ColumnInfo> columns = [];
+        var rows = new List<object?[]>();
+        var more = false;
+        string? error = null;
+        var limited = (options ?? new QueryRunOptions()) with { MaxRows = request.MaxRows };
+        await foreach (var e in new QueryRunner(session, limited).RunAsync(built.Sql, built.StartLine, cancellationToken).ConfigureAwait(false))
+        {
+            switch (e)
+            {
+                case ResultSetStarted s:
+                    columns = s.Columns;
+                    break;
+                case RowsReceived r:
+                    rows.AddRange(r.Rows);
+                    break;
+                case ResultSetTruncated:
+                    more = true;
+                    break;
+                case QueryError q:
+                    error ??= q.Message;
+                    break;
+                case QueryCancelled:
+                    error ??= "Cancelled.";
+                    break;
+            }
+        }
+        if (error is not null) error = await WithLostWorkAsync(error).ConfigureAwait(false);
+        return new WatchValue(expression, null, "", error) { Rows = error is null ? new WatchRows(columns, rows, more) : null };
     }
 
     /// <summary>
@@ -161,6 +196,10 @@ public sealed class DebugExecutor(SqlSession session, QueryRunOptions? options =
             await foreach (var _ in new QueryRunner(session, options).RunAsync(cleanupSql, 1, cancellationToken).ConfigureAwait(false)) { }
         return left;
     }
+
+    // Some errors (a failed conversion) roll the transaction back whatever the settings. Nothing can stop that, so it is said.
+    private async Task<string> WithLostWorkAsync(string error) =>
+        await TranCountAsync().ConfigureAwait(false) == 0 ? "This watch's error rolled back the script's changes so far: " + error : error;
 
     private async Task<int?> TranCountAsync()
     {

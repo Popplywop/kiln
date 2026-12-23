@@ -78,6 +78,8 @@ internal sealed partial record KilnModel
                 }
             case DebugEndOverlay:
                 return this;
+            case WatchRowsOverlay rows:
+                return UpdateWatchRows(rows, msg);
             case WatchPromptOverlay prompt:
                 switch (msg)
                 {
@@ -193,7 +195,8 @@ internal sealed partial record KilnModel
             });
             state = state with { ErrorFromKiln = false };
         }
-        if (state is { Status: DebugStatus.Paused, Error: not null }) results = results.WithTab(ResultsTab.Messages);
+        var failed = state is { Status: DebugStatus.Paused, Error: not null };
+        if (failed) results = results.WithTab(ResultsTab.Messages);
         // Any move puts the view back on the frame where execution is.
         session = session with { State = state.WithoutNotes(), ShownFrame = null };
         var model = (this with
@@ -202,6 +205,7 @@ internal sealed partial record KilnModel
             Debugger = Debugger with { Session = session, CallStack = Debugger.CallStack.WithCount(state.Frames.Count).MoveTo(0) },
             OpenTransactions = state.System.TranCount,
         }).WithFrameShown();
+        if (failed) model = model.WithoutWatchRows();
         session = model.Debugger.Session!;
         // Marked once the editor shows the frame the error is in: its line is that frame's.
         if (advance.State is { Status: DebugStatus.Paused, Error: { ScriptLine: { } errorLine }, ErrorFromKiln: true })
@@ -251,6 +255,7 @@ internal sealed partial record KilnModel
                 WatchList = Debugger.WatchList.WithCount(values.Count),
             },
         };
+        model = model.WithWatchRowsRefreshed(values);
         if (session.StopRequested || session.EndAfterWatches) return model.OpenEnd(finished: session.State.Status == DebugStatus.Finished);
         return model;
     }
@@ -259,7 +264,8 @@ internal sealed partial record KilnModel
     {
         if (Debugger.Watches.Count == 0 || Debugger.Session is not { } session) return null;
         var state = session.State;
-        return new DebugWatchWork([.. Debugger.Watches.Select(w => (w, state.WatchRequest(w, out var error), error))]);
+        var rows = EffectiveMaxRows().Rows is > 0 and var limit ? limit : DebugState.DefaultWatchRows;
+        return new DebugWatchWork([.. Debugger.Watches.Select(w => (w, state.WatchRequest(w, out var error, rows), error))]);
     }
 
     // ── Ending ───────────────────────────────────────────────────────────────
@@ -336,7 +342,7 @@ internal sealed partial record KilnModel
         return cleared.WatchWork() is { } work ? cleared.StartDebugRun(work, null) : cleared;
     }
 
-    /// <summary>The Locals, Watch and Call stack tabs' keys: the arrows move, in Watch <c>a</c> adds and <c>d</c> removes, in Call stack Enter shows the frame.</summary>
+    /// <summary>The Locals, Watch and Call stack tabs' keys: the arrows move, in Watch <c>a</c> adds, <c>d</c> removes and Enter opens a query's rows, in Call stack Enter shows the frame.</summary>
     private Step DebugTabKey(KeyMsg key)
     {
         if (Results.Tab == ResultsTab.CallStack) return CallStackKey(key);
@@ -344,6 +350,7 @@ internal sealed partial record KilnModel
         {
             if (key is { Character: 'a' or 'i', Ctrl: false, Alt: false } or { Key: ConsoleKey.Insert }) return Route(new AddWatchMsg());
             if (key is { Character: 'd' or 'x', Ctrl: false, Alt: false } or { Key: ConsoleKey.Delete }) return RemoveWatch(Debugger.WatchList.SelectedIndex);
+            if (key is { Key: ConsoleKey.Enter, Ctrl: false, Alt: false }) return OpenWatchRows();
             return this with { Debugger = Debugger with { WatchList = DebugList(Debugger.WatchList, Debugger.Watches.Count).HandleKey(key) } };
         }
         var count = ShownDebugFrame?.Visible.Count() ?? 0;

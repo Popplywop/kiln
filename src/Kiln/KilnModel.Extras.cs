@@ -1,5 +1,7 @@
 using ConsoleForge.Core;
 
+using Kiln.Results;
+
 using Kiln.History;
 
 namespace Kiln;

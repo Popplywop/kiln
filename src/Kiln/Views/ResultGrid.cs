@@ -36,8 +36,11 @@ internal static class ResultGrid
         return name.Length + 2 <= room ? name + " " + arrow : name[..Math.Max(0, Math.Min(name.Length, room - 1))] + arrow;
     }
 
-    /// <summary>The grid for <paramref name="set"/>; rows are formatted as the table draws them.</summary>
-    public static Table Build(ResultSetState set, bool focused)
+    /// <summary>
+    /// The grid for <paramref name="set"/>; rows are formatted as the table draws them. A second grid on screen (a popup's)
+    /// needs a <paramref name="key"/> of its own, or its region would be taken for the results pane's.
+    /// </summary>
+    public static Table Build(ResultSetState set, bool focused, string key = Key)
     {
         var widths = set.CellWidths();
         var columns = new List<TableColumn> { new("#", widths[0], Theming.Muted) };
@@ -51,7 +54,7 @@ internal static class ResultGrid
             // The key makes the framework report the table's region (the viewport), and draw the selected row in the
             // theme's dimmer inactive style while it does not have the keys, so the place is kept but the pane with the
             // keys stands out; Kiln's Focus, not ConsoleForge's, decides who has it.
-            FocusKey = Key,
+            FocusKey = key,
             HasFocus = focused,
         };
         return table;

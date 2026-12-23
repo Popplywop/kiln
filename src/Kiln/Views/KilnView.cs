@@ -171,7 +171,7 @@ internal static class KilnView
     { Height = SizeConstraint.Fixed(1) };
 
     // The grid's filter line takes the help bar's row while it is open, as the explorer's does.
-    private static IWidget GridFilterLine(TextInputState input) => new Container(Axis.Horizontal,
+    internal static IWidget GridFilterLine(TextInputState input) => new Container(Axis.Horizontal,
     [
         new TextBlock("filter /", Theming.Accent) { Wrap = false, Width = SizeConstraint.Fixed(8) },
         new TextInput(input, "text, column:text, column=value (enter keeps it, esc clears it)") { HasFocus = true },

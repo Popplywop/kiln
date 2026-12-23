@@ -11,7 +11,8 @@ namespace Kiln;
 /// <param name="Viewer">Which part of it is in view.</param>
 /// <param name="Note">What the last copy did, shown in place of the key hints until the next key.</param>
 /// <param name="NoteIsError"><paramref name="Note"/> says why nothing was copied.</param>
-internal sealed record CellViewerOverlay(string Column, int Row, CellContent Content, TextViewerState Viewer, string? Note = null, bool NoteIsError = false) : Overlay
+/// <param name="Back">The dialog it was opened from, which closing it returns to.</param>
+internal sealed record CellViewerOverlay(string Column, int Row, CellContent Content, TextViewerState Viewer, string? Note = null, bool NoteIsError = false, Overlay? Back = null) : Overlay
 {
     /// <summary>
     /// The dialog and the text region inside it for a window of this size. One place, so the model (which scrolls by what is

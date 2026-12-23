@@ -734,18 +734,31 @@ behaves as it does in a normal run. The session stops on the first statement.
 | Shift+F11, Alt+O | Step out: run the rest of the procedure or function and stop in the caller after the call; in the script, run to the end |
 | F5 | Continue to the next breakpoint, or the end |
 | Shift+F5 | Stop; asks whether to commit or roll back |
-| Shift+F9 | Add a watch: any T-SQL expression, `@total * 2`, `(SELECT COUNT(*) FROM #t)`, `(SELECT TOP 1 id FROM @t)` |
+| Shift+F9 | Add a watch: a T-SQL expression (`@total * 2`, `(SELECT COUNT(*) FROM #t)`) or a table (`#t`, `@t`, `SELECT * FROM #t WHERE id > @i`) |
 | Esc | Cancel the statement that is running; the session stays on it and F10 runs it again |
 
 While a session is open the statement it stopped on has a coloured background and `▶` in the gutter (red when
 there is a breakpoint on it too), the status bar says `DEBUG line n`, and the results pane has two more tabs:
 **Locals** (every variable declared so far with its type and value, then `@@ROWCOUNT`, `@@ERROR`, `SCOPE_IDENTITY()`,
 `@@TRANCOUNT`, `XACT_STATE()`, `@@FETCH_STATUS`, and the error being handled in a `CATCH`), **Watch** (each watch
-with its value after the last step; `a` adds one, `d` removes the selected one, `:watch` and `:unwatch` too) and **Call
+with its value after the last step; `a` adds one, `d` removes the selected one, Enter opens a table's rows, `:watch` and `:unwatch` too) and **Call
 stack** (below). Result
 sets, `PRINT`, `RAISERROR` and errors go to Results and Messages as in a normal run. The editor is read-only until the
 session ends; breakpoints and watches belong to the buffer and stay for the next session, and breakpoints move with
 lines added or removed above them.
+
+**Watching a table.** A watch that is a `SELECT` (or `WITH … SELECT`), or just the name of a temp table or table variable,
+shows its size, `(12 rows × 4 columns)`; Enter opens the rows in a popup grid with the result grid's keys (`s` sorts, `/`
+filters, `y` copies, Enter views a cell), and Esc closes it. The stepping keys work while it is open, and it is read again
+after each step, keeping the cursor, sort and filter, so a temp table can be watched as it fills. An error that stops the
+session closes it, since the error is in Messages. It keeps `maxRows` rows (see [Query timeout and row
+limit](#query-timeout-and-row-limit)), or 1,000 when that is not set, and shows a `+` when there were more; only a `UNION`,
+`OFFSET` or `FOR XML`/`JSON` query is still read to its end by the server. A watch must not change anything, so `SELECT …
+INTO` and `SELECT @x = …` are refused.
+
+A watch that fails, such as one on a temp table that does not exist yet, shows the error as its value and leaves the
+script's work alone, also under `SET XACT_ABORT ON`. The exception is an error SQL Server always rolls back for (a failed
+conversion, `CAST('x' AS int)`): the watch then says that the script's changes so far are gone.
 
 **The transaction.** The session runs inside a transaction Kiln opens, so nothing the script does is kept unless you
 say so. When the script ends, or on Shift+F5, Kiln asks: **c** commits, **r** rolls back, Esc goes on debugging.

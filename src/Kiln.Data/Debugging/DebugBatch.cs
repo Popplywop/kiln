@@ -40,8 +40,9 @@ public static class DebugBatch
         ArgumentNullException.ThrowIfNull(r);
         if (r.Kind is DebugRequestKind.Raw or DebugRequestKind.Resolve) return new Built(r.Sql, r.StartLine);
 
+        const string InTransaction = "IF @@TRANCOUNT = 0 BEGIN TRANSACTION; ";
         var sql = new StringBuilder();
-        sql.Append("IF @@TRANCOUNT = 0 BEGIN TRANSACTION; ");
+        if (r.Kind is not (DebugRequestKind.Watch or DebugRequestKind.WatchRows)) sql.Append(InTransaction);
         sql.Append("DECLARE ");
         var e = r.Handling;
         sql.Append(CultureInfo.InvariantCulture, $"{SqlRewriter.RowCount} bigint = {r.System.RowCount}, ");
@@ -64,7 +65,10 @@ public static class DebugBatch
         {
             case DebugRequestKind.Watch:
                 sql.Append(CultureInfo.InvariantCulture, $"SELECT N'' AS [{WatchColumn}], ({r.Sql}\n) AS [value];");
-                return new Built(sql.ToString(), r.StartLine - 1);
+                return new Built(InTransaction + Contained(sql.ToString()), r.StartLine - 1);
+            case DebugRequestKind.WatchRows:
+                sql.Append(r.Sql).Append("\n;");
+                return new Built(InTransaction + Contained(sql.ToString()), r.StartLine - 1);
             case DebugRequestKind.Condition:
                 sql.Append("IF ").Append(r.Sql).Append(CultureInfo.InvariantCulture, $"\nSET {SqlRewriter.Condition} = 1 ELSE SET {SqlRewriter.Condition} = 0");
                 break;
@@ -76,6 +80,12 @@ public static class DebugBatch
         if (r.InTry) sql.Append("\nEND TRY BEGIN CATCH ").Append(Capture(r, caught: true)).Append("; END CATCH");
         return new Built(sql.ToString(), r.StartLine - 1);
     }
+
+    // A watch that fails (a temp table that does not exist yet is the usual one) must not take the script's work with it, which
+    // any error does under SET XACT_ABORT ON: the server rolls the transaction back. A SET inside sp_executesql ends with it,
+    // so the script's own setting is untouched, even when the error ends the inner batch before anything could restore it.
+    private static string Contained(string batch) =>
+        "EXEC sys.sp_executesql N'SET XACT_ABORT OFF; " + batch.Replace("'", "''", StringComparison.Ordinal) + "';";
 
     /// <summary>The outcome a capture row describes.</summary>
     /// <param name="r">The request it answers.</param>

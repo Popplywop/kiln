@@ -226,7 +226,7 @@ public class GridSortFilterModelTests
     [Fact]
     public void A_big_set_is_filtered_at_Enter_not_per_keystroke()
     {
-        var rows = Enumerable.Range(0, KilnModel.LiveFilterRows + 1).Select(i => new object?[] { i, "n" + i, null }).ToArray();
+        var rows = Enumerable.Range(0, GridCommands.LiveFilterRows + 1).Select(i => new object?[] { i, "n" + i, null }).ToArray();
         var m = Filter(Grid(1, rows), "n77");
         Assert.Equal(rows.Length, Set(m).ViewCount);
         m = Send(m, Key(ConsoleKey.Enter));
