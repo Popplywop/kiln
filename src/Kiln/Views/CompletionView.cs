@@ -36,6 +36,7 @@ internal static class CompletionView
         CompletionKind.Function => ("f", Theming.Warning),
         CompletionKind.Procedure => ("p", Theming.Warning),
         CompletionKind.Alias => ("a", Theming.Success),
+        CompletionKind.Variable => ("@", Theming.Warning),
         CompletionKind.Database => ("d", Theming.Accent),
         CompletionKind.LinkedServer => ("l", Theming.Accent),
         CompletionKind.Status => ("…", Theming.Muted),

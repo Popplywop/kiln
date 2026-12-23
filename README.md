@@ -602,13 +602,13 @@ who configured it.
 ## Autocomplete
 
 A list of candidates hangs under the word being typed, built from the database the buffer is connected to.
-It opens by itself after a `.` and once a word is two characters long, and on demand with Ctrl+Space (Alt+/ where
+It opens by itself after a `.` or an `@`, and once a word is two characters long, and on demand with Ctrl+Space (Alt+/ where
 a terminal, input method or multiplexer swallows Ctrl+Space; terminals that send it as NUL work as well).
 
 | Key | Does |
 |---|---|
 | Up / Down, PgUp / PgDn | Choose (Up and Down wrap round) |
-| Enter, Tab | Accept: the word is replaced in one undo step |
+| Enter, Tab | Accept: the word is replaced in one undo step. When the word is already written in full, Enter is a new line |
 | Esc | Close the list. Moving the cursor off the word closes it too; typing narrows it |
 
 What is offered depends on where the cursor is:
@@ -618,6 +618,7 @@ What is offered depends on where the cursor is:
 - In `SELECT`, `WHERE`, `ON`, `GROUP BY`, `ORDER BY` and `HAVING`: the columns of the tables in scope (a name found in two of them is inserted with its alias), the aliases, functions and keywords
 - After `EXEC`: procedures; after the name, its parameters
 - After `INSERT INTO t (`: the columns of `t`. After `AS`, `CAST(x AS`, a column name in `CREATE TABLE`: data types
+- After `@`, and among the columns and functions of an expression: the variables declared above the cursor in the same batch (up to `GO`, which is how far T-SQL sees them) and the parameters of the procedure or function being written, with their types. After `FROM`, `JOIN`, `INSERT INTO` and `UPDATE`, only table variables; nothing where you are naming a new one. After `@@`, the server's values (`@@ROWCOUNT`, `@@TRANCOUNT`…)
 - Anywhere else: keywords, with a few statement snippets (`SELECT * FROM`, `INSERT INTO`) at the start of a statement
 - Names with more parts, see [Other databases and linked servers](#other-databases-and-linked-servers)
 
@@ -625,7 +626,7 @@ Nothing is offered inside comments or string literals. Matching ignores case and
 then a prefix, then the start of a word (`soh` finds `SalesOrderHeader`, `order_id` finds `OrderID`), then anything
 containing it. Names that need them are bracketed (`[Order Details]`); keywords follow `format.keywordCase`
 (see [Formatting](#formatting)). Each row shows a marker (`k` keyword, `s` schema, `d` database, `l` linked server,
-`t` table, `v` view, `c` column, `f` function, `p` procedure, `a` alias), the name, and the type or owner dimmed.
+`t` table, `v` view, `c` column, `f` function, `p` procedure, `a` alias, `@` variable), the name, and the type or owner dimmed.
 
 The names come from one read of the catalog per server and database, made in the background when a buffer connects
 or changes database; until it arrives only keywords are offered. The result is cached for the session and shared by

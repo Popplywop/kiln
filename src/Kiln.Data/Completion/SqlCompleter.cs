@@ -166,9 +166,13 @@ public static class SqlCompleter
         private IEnumerable<CompletionItem> Candidates(int p, string prefix)
         {
             if (p >= _stmtFrom && _w.IsPunct(p, '.')) return Qualified(p);
-            // A name that starts with @ is a variable or a parameter: only a procedure's parameters are offered.
             var ctx = Decide(p, prefix, out _);
-            if (prefix.StartsWith('@') && ctx != Ctx.Parameters) return [];
+            // A name that starts with @ is a variable, or a parameter of the procedure being executed.
+            if (prefix.StartsWith('@'))
+            {
+                var variables = VariableItems(ctx, p, prefix.StartsWith("@@", StringComparison.Ordinal));
+                return ctx == Ctx.Parameters ? ParameterItems().Concat(variables) : variables;
+            }
             // A script need not end its statements with semicolons, so what follows a finished one on a new line looks like the
             // middle of it (after a table, or where a keyword could go). A word that starts its line there is taken as a new
             // statement for the sake of snippets; names in the middle of a statement rarely start a line in those two places.
@@ -179,13 +183,13 @@ public static class SqlCompleter
             {
                 Ctx.Start => SqlKeywords.StatementStart(_case).Concat(snippets),
                 Ctx.Keywords => SqlKeywords.AnyWords(_case).Concat(snippets),
-                Ctx.Expression => ExpressionItems(),
-                Ctx.Table => TableItems(),
+                Ctx.Expression => ExpressionItems().Concat(VariableItems(ctx, p, system: false)),
+                Ctx.Table => TableItems().Concat(VariableItems(ctx, p, system: false)),
                 Ctx.Procedure => ProcedureItems(),
                 Ctx.InsertColumns => InsertColumnItems(),
                 Ctx.Types => SqlKeywords.TypeWords(_case),
                 Ctx.AfterTable => SqlKeywords.AfterTableWords(_case).Concat(snippets),
-                Ctx.Parameters => ParameterItems(),
+                Ctx.Parameters => ParameterItems().Concat(VariableItems(ctx, p, system: false)),
                 _ => [],
             };
         }
@@ -643,6 +647,34 @@ public static class SqlCompleter
             }
             return routine.Parameters.Where(p => !used.Contains(p.Name)).Select(p =>
                 new CompletionItem(p.Name, CompletionKind.Procedure, p.Name + " = ", p.Output ? p.Type + " output" : p.Type) { Rank = 0 });
+        }
+
+        // ── Variables ────────────────────────────────────────────────────────
+
+        // The variables declared before the word being typed that can stand there. In a list of other things they come after
+        // the columns and aliases that match as well.
+        private IEnumerable<CompletionItem> VariableItems(Ctx ctx, int p, bool system)
+        {
+            // Names of the user's own, types and hints.
+            if (ctx is Ctx.None or Ctx.Types or Ctx.Hints or Ctx.InsertColumns) return [];
+            var declared = VariableFinder.Find(_text, _probe.BatchStart, _wordStart, out var naming);
+            if (naming) return [];
+            // FETCH NEXT FROM @cursor INTO @name: not a table, whatever FROM and INTO say.
+            var tables = ctx == Ctx.Table && !Fetches(p);
+            if (system) return tables ? [] : SqlKeywords.SystemVariables();
+            return declared
+                .Where(v => tables ? v.IsTable : ctx != Ctx.Expression || !v.IsTable)
+                .Select((v, i) => new CompletionItem(v.Name, CompletionKind.Variable, v.Name, v.IsTable ? "table variable" : v.Type.Length == 0 ? null : v.Type) { Rank = 1, Order = i });
+        }
+
+        private bool Fetches(int p)
+        {
+            for (var i = p; i >= 0 && i > p - 8; i--)
+            {
+                if (_w.IsWord(i, "FETCH")) return true;
+                if (_w.Upper(i) is "SELECT" or "INSERT" or "UPDATE" or "DELETE" or "MERGE" || _w.IsPunct(i, ';')) return false;
+            }
+            return false;
         }
 
         // ── Temp tables and table variables ──────────────────────────────────

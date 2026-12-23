@@ -29,6 +29,9 @@ public enum CompletionKind
     /// <summary>A table alias in scope, or a table name that stands for itself.</summary>
     Alias,
 
+    /// <summary>A variable or parameter the script declares, or one of the server's (<c>@@ROWCOUNT</c>).</summary>
+    Variable,
+
     /// <summary>A longer piece of text, such as <c>SELECT TOP (100) * FROM</c>.</summary>
     Snippet,
 
