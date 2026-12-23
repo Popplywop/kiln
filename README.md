@@ -337,17 +337,17 @@ They come from the theme (ConsoleForge's `Adaptive`, which follows a light or da
 | The editor's selection, and a snippet's placeholder being filled in | a blue-grey background | `Visual` |
 | Find matches, and the one the editor is on | a yellow background, the current one orange and bold | `Search`, `CurSearch` |
 | The cursor's line and its line number, while the editor has the keys | a faint grey background across the pane | `CursorLine` |
-| The selected row of the grid, the explorer, the plan tree, Locals, Watch, Messages, the palette and the pickers | a blue-grey background | `CursorLine` |
-| The same in a pane that does not have the keys | a dimmer grey, so the row is kept but the focused pane stands out | an inactive window |
+| The selected row of the grid, the explorer, the plan tree, Locals, Watch, Call stack, Messages, the palette and the pickers | a blue-grey background | `CursorLine` |
+| The same in a pane that does not have the keys | a dimmer grey, a step above the cursor line, so the row is kept but the focused pane stands out | an inactive window |
 | The grid's cell cursor | a step brighter than its row | `Visual` |
-| The statement the debugger is paused on | a blue background of its own, so it does not read as a find match; a find shows over it | `debugPC` |
+| The statement the debugger is paused on | a blue background of its own over each of its lines, so it does not read as a find match; a find and the selection show over it | `debugPC` |
 
 The status bar's mode and environment tags and the tab of the buffer in front are chips: their colour as a background
 with light or dark text on it.
 
-In a terminal with only 16 colours, ConsoleForge's widgets (the editor's selection, the grid, lists and trees) fall back
-to reverse video, since a faint background cannot be told from the page there; the rows Kiln draws itself (Locals,
-Watch, Messages) keep their background.
+In a terminal with only 16 colours a faint background cannot be told from the page, so the selection, the cursor line's
+tint (an underline instead), the selected rows (Kiln's own Locals, Watch, Call stack and Messages rows as well as the
+grid, lists and trees) and the debugger's statement fall back to reverse video, the same way everywhere.
 
 | Setting in `settings.json` | Default | Also |
 |---|---|---|
