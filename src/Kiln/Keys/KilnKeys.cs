@@ -225,7 +225,7 @@ internal static partial class KilnKeys
     public static readonly KeyBinding SwitchFocus = new("F6", "switch pane", KeyPattern.Of(ConsoleKey.F6));
 
     /// <summary>
-    /// Maximize the focused pane. F9 itself is the debugger's breakpoint in every pane, so a key never changes meaning with the
+    /// Maximize the focused pane. F9 itself is the debugger's breakpoint and never this, so a key does not change meaning with the
     /// focus; Alt+Z ("zoom") is for terminals that keep Ctrl+F9.
     /// </summary>
     public static readonly KeyBinding Maximize = new("ctrl+F9/alt+z", "maximize pane", KeyPattern.WithCtrl(ConsoleKey.F9), KeyPattern.WithAlt(ConsoleKey.Z));

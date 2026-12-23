@@ -81,7 +81,7 @@ is used when no option names a server.
 | F2, Ctrl+B | Show or hide the object explorer; the help bar at the bottom lists it as `F2 explorer` (or `F2 hide explorer`) whenever the window is wide enough for it, and the palette lists it as "toggle object explorer". With Vim keys on, Ctrl+B is Vim's page-up in Normal and Visual mode: use F2 there; see [Object explorer](#object-explorer) |
 | Ctrl+F9, Alt+Z | Maximize the focused pane, or restore the split |
 | Alt+F5, Alt+D | Debug the selection, or the whole script; see [Debugger](#debugger) |
-| F9 | Set or clear a breakpoint on the editor cursor's line, from any pane |
+| F9 | In the editor: set or clear a breakpoint on the cursor's line |
 | F10, Alt+N / F11, Alt+I | Debugger: step over / step into a procedure or function the statement calls; outside a session they start one |
 | Shift+F11, Alt+O | Debugger: step out, to the statement after the call in the caller; in the script, run to the end |
 | F5 / Shift+F5 | While debugging: continue to the next breakpoint / stop (asks whether to commit or roll back) |
