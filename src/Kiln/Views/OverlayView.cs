@@ -126,14 +126,12 @@ internal static class OverlayView
         var matches = o.Matches;
         var items = matches.Select(e => e.Name + (e.IsDirectory ? "/" : "")).ToList();
         var dir = o.ListedDirectory ?? o.Requested ?? o.BaseDirectory;
-        // Until the user moves the highlight Enter opens the typed text, so no row looks chosen. An unset row style is the
-        // theme's, not none, so it is the row that is left out.
-        var selection = o.Selection ?? new ListState();
         var body = new List<IWidget>
         {
             new TextInput(o.Path, "path/to/script.sql") { HasFocus = o.Reading is null },
             new TextBlock(" in " + dir + (o.Entries is null ? " …" : ""), Theming.Muted) { Wrap = false },
-            new List(items, selection) { Height = SizeConstraint.Fixed(OpenFileOverlay.Rows), SelectedIndex = o.Picked ? Math.Clamp(selection.SelectedIndex, 0, Math.Max(0, items.Count - 1)) : -1 },
+            // No row until the user moves the highlight (see OpenFileOverlay.Selection).
+            new List(items, o.Selection ?? new ListState(items.Count, -1)) { Height = SizeConstraint.Fixed(OpenFileOverlay.Rows) },
             o switch
             {
                 { Reading: { } r } => new TextBlock(" reading " + Path.GetFileName(r) + "… (esc cancels)", Theming.Muted) { Wrap = false },

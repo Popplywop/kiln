@@ -122,14 +122,12 @@ internal static class AssistView
         else
         {
             var view = scroll.WithViewport(rows);
-            var list = new List(peek.Lines.Select(l => l.ToString()).ToList(), view.SelectedIndex)
+            // The arrow keys move a row that is not marked: this is reading, not choosing. So the list is drawn with no row,
+            // and only the scroll offset keeps the place.
+            var list = new List(peek.Lines.Select(l => l.ToString()).ToList(), selectedIndex: -1, scrollOffset: view.ScrollOffset)
             {
                 StyledItems = peek.Lines,
-                ScrollOffset = view.ScrollOffset,
                 Style = Style.Default,
-                // The arrow keys move a row that is not marked: this is reading, not choosing. An unset row style is the
-                // theme's, not none, so it is the row that is left out; the scroll offset above keeps the place.
-                SelectedIndex = -1,
                 Height = SizeConstraint.Fixed(rows),
             };
             body = list;

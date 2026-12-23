@@ -37,6 +37,13 @@ internal sealed record CompletionState(
         return n;
     }
 
+    /// <summary>
+    /// The pick a new list starts with: the first candidate, or no row at all when there are only status rows ("loading…"),
+    /// which are shown but never highlighted.
+    /// </summary>
+    public static ListState PickFor(IReadOnlyList<CompletionItem> items) =>
+        new(items.Count, CountChoices(items) == 0 ? -1 : 0, 0, Math.Min(items.Count, Rows));
+
     /// <summary>Rows the list shows at once.</summary>
     public const int Rows = 10;
 

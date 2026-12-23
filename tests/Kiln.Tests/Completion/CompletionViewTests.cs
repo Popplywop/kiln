@@ -131,5 +131,7 @@ public class CompletionViewTests
         var waiting = Frame.Settle(Type(m, "AdventureWorks2022."));
         Assert.Equal(["loading…"], waiting.ActiveCompletion!.Items.Select(i => i.Label));
         Assert.Contains(Draw(waiting), l => l.Contains("… loading…"));
+        // Nothing to pick, so no row is marked: the pick itself is "no row", not a row the view hides.
+        Assert.Equal(-1, waiting.ActiveCompletion!.Pick.SelectedIndex);
     }
 }

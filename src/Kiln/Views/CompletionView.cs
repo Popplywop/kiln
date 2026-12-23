@@ -64,13 +64,11 @@ internal static class CompletionView
             items.Add(new StyledText(spans));
         }
 
-        var list = new List(open.Items.Select(i => i.Label).ToList(), open.Pick.SelectedIndex)
+        // With nothing to pick (only "loading…") the pick is no row (CompletionState.PickFor), so none is highlighted.
+        var list = new List(open.Items.Select(i => i.Label).ToList(), open.Pick)
         {
             StyledItems = items,
-            ScrollOffset = open.Pick.ScrollOffset,
             Style = Style.Default,
-            // With nothing to pick (only "loading…") no row is highlighted. Otherwise the theme's selected-row background.
-            SelectedIndex = open.Choices == 0 ? -1 : Math.Clamp(open.Pick.SelectedIndex, 0, Math.Max(0, open.Items.Count - 1)),
         };
         return new Popup(new BorderBox("", list, Theming.Border(true)), anchorKey: Views.KilnView.EditorKey)
         {
