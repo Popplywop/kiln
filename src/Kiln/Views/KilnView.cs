@@ -239,7 +239,7 @@ internal static class KilnView
         if (r.Log.Count == 0) return new TextBlock("No messages.", Theming.Muted);
         var first = Math.Min(r.LogScroll.ScrollOffset, Math.Max(0, r.Log.Count - 1));
         var count = Math.Min(Math.Max(1, r.LogScroll.ViewportHeight), r.Log.Count - first);
-        var spans = new List<StyledSpan>(count);
+        var lines = new List<StyledText>(count);
         for (var i = 0; i < count; i++)
         {
             var line = r.Log[first + i];
@@ -249,11 +249,10 @@ internal static class KilnView
                 LogKind.Rows or LogKind.Meta or LogKind.Stats => Theming.Muted,
                 _ => Style.Default,
             };
-            // The line Enter would go to from, dimmer while the pane does not have the keys, as the grid's cursor is.
-            if (first + i == r.LogScroll.SelectedIndex) style = Theming.SelectedRow(focused).Inherit(style);
-            spans.Add(new StyledSpan(line.Text, style));
-            if (i < count - 1) spans.Add(new StyledSpan("\n"));
+            lines.Add(new StyledText([new StyledSpan(line.Text, style)]));
         }
-        return new TextBlock(new StyledText(spans)) { Wrap = false };
+        // The line Enter would go to from, dimmer while the pane does not have the keys, as the grid's cursor is.
+        var selected = r.LogScroll.SelectedIndex - first;
+        return new RowBlock(lines, selected >= 0 && selected < count ? selected : -1, focused);
     }
 }

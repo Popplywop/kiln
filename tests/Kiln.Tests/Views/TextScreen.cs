@@ -12,8 +12,9 @@ internal sealed class TextScreen : IRenderContext
     private readonly char[][] _cells;
     private readonly Style[][] _styles;
 
-    public TextScreen(int width, int height, Theme? theme = null, ResolvedLayout? layout = null)
+    public TextScreen(int width, int height, Theme? theme = null, ResolvedLayout? layout = null, ColorProfile profile = ColorProfile.TrueColor)
     {
+        ColorProfile = profile;
         Layout = layout ?? new ResolvedLayout();
         Theme = theme ?? Theme.Default;
         Region = new Region(0, 0, width, height);
@@ -23,7 +24,7 @@ internal sealed class TextScreen : IRenderContext
 
     public Region Region { get; }
     public Theme Theme { get; }
-    public ColorProfile ColorProfile => ColorProfile.TrueColor;
+    public ColorProfile ColorProfile { get; }
     public ResolvedLayout Layout { get; }
     public CursorDescriptor? Cursor { get; private set; }
 
@@ -76,9 +77,9 @@ internal sealed class TextScreen : IRenderContext
     }
 
     /// <summary>Draws <paramref name="widget"/> and returns the screen itself, for tests that look at styles.</summary>
-    public static TextScreen Paint(IWidget widget, int width, int height, Theme? theme = null)
+    public static TextScreen Paint(IWidget widget, int width, int height, Theme? theme = null, ColorProfile profile = ColorProfile.TrueColor)
     {
-        var screen = new TextScreen(width, height, theme);
+        var screen = new TextScreen(width, height, theme, profile: profile);
         widget.Render(screen);
         return screen;
     }

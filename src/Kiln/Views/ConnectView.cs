@@ -132,7 +132,7 @@ internal static class ConnectView
 
         // A choice has no cursor, so focus shows as a selected row's background behind the label.
         IWidget Choice(string text, ProfileField field, Style? style = null) =>
-            new TextBlock(" " + text + " ", f.Field == field ? Theming.SelectedRow(active: true).Inherit(style ?? Style.Default) : style ?? Style.Default) { Wrap = false, Width = SizeConstraint.Auto };
+            new RowBlock([new StyledText([new StyledSpan(" " + text + " ", style ?? Style.Default)])], f.Field == field ? 0 : -1, Active: true);
 
         yield return Row("Name", Text(f.Name, ProfileField.Name, "dev"));
         yield return Row("Server", Text(f.Server, ProfileField.Server, "host, host,port or host\\instance"));

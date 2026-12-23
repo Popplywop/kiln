@@ -1,3 +1,4 @@
+using ConsoleForge.Core;
 using ConsoleForge.Layout;
 using ConsoleForge.Styling;
 using ConsoleForge.Widgets;
@@ -94,7 +95,7 @@ internal static class DebugView
                 new StyledSpan(Fit(v.Type, typeWidth) + "  ", Theming.Muted),
                 new StyledSpan(value, v.Value is null && !v.IsTable ? Theming.Muted : Style.Default),
             ]);
-            rows.Add(i == m.Debugger.Locals.SelectedIndex ? Theming.OnSelectedRow(line, focused) : line);
+            rows.Add(line);
         }
         if (variables.Count == 0) rows.Add(new StyledText([new StyledSpan(" No variables declared yet.", Theming.Muted)]));
 
@@ -112,7 +113,7 @@ internal static class DebugView
             rows.Add(new StyledText([new StyledSpan($" In CATCH: error {caught.Number}, line {caught.Line}: {caught.Message}", Theming.Warning)]));
         if (state.Error is { } error && state.Status == DebugStatus.Paused)
             rows.Add(new StyledText([new StyledSpan($" Stopped on error {error.Number}: {error.Message} (F10 goes on after it)", Theming.Error)]));
-        return Rows(rows, m.Debugger.Locals.ScrollOffset);
+        return Rows(rows, m.Debugger.Locals.WithCount(variables.Count), focused);
     }
 
     /// <summary>The Watch tab: each expression and its value at the last pause.</summary>
@@ -137,11 +138,11 @@ internal static class DebugView
                 shown,
                 new StyledSpan(value is { Error: null, Type.Length: > 0 } ? value.Type : "", Theming.Muted),
             ]);
-            rows.Add(i == m.Debugger.WatchList.SelectedIndex ? Theming.OnSelectedRow(line, focused) : line);
+            rows.Add(line);
         }
         if (watches.Count == 0) rows.Add(new StyledText([new StyledSpan(" No watches. Shift+F9 (or a here) adds a T-SQL expression, such as @total * 2 or (SELECT COUNT(*) FROM #t).", Theming.Muted)]));
         else rows.Add(new StyledText([new StyledSpan(" a adds · d removes · evaluated on the server after each step", Theming.Muted)]));
-        return Rows(rows, m.Debugger.WatchList.ScrollOffset);
+        return Rows(rows, m.Debugger.WatchList.WithCount(watches.Count), focused);
     }
 
     /// <summary>The Call stack tab: each frame, top first, with the line it is at and the arguments it was called with.</summary>
@@ -164,21 +165,19 @@ internal static class DebugView
                 new StyledSpan(line.PadRight(10), Theming.Muted),
                 new StyledSpan(f.Call?.Arguments ?? ""),
             ]);
-            rows.Add(row == m.Debugger.CallStack.SelectedIndex ? Theming.OnSelectedRow(text, focused) : text);
+            rows.Add(text);
         }
         rows.Add(new StyledText([new StyledSpan(" enter shows a frame's text and locals · execution stays in the top frame", Theming.Muted)]));
-        return Rows(rows, m.Debugger.CallStack.ScrollOffset);
+        return Rows(rows, m.Debugger.CallStack.WithCount(frames.Count), focused);
     }
 
-    private static IWidget Rows(List<StyledText> rows, int scroll)
+    // The rows from the list's scroll offset on, its selected one marked. The notes after the list's own rows (the
+    // server's values, a hint) scroll with it but are never selected: the list's count, which the caller brings up to
+    // date (the model only does on a key), stops before them.
+    private static IWidget Rows(List<StyledText> rows, ListState list, bool focused)
     {
-        var spans = new List<StyledSpan>();
-        for (var i = Math.Min(scroll, Math.Max(0, rows.Count - 1)); i < rows.Count; i++)
-        {
-            spans.AddRange(rows[i].Spans);
-            if (i < rows.Count - 1) spans.Add(new StyledSpan("\n"));
-        }
-        return new TextBlock(new StyledText(spans)) { Wrap = false };
+        var first = Math.Min(list.ScrollOffset, Math.Max(0, rows.Count - 1));
+        return new RowBlock(rows[first..], list.HasSelection ? list.SelectedIndex - first : -1, focused);
     }
 
     private static string Fit(string text, int width) => text.Length > width ? text[..(width - 1)] + "…" : text.PadRight(width);

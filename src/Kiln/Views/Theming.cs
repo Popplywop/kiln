@@ -89,17 +89,4 @@ internal static class Theming
     /// as reverse video: a reversed label's text is the terminal's background, which Kiln does not choose.
     /// </summary>
     public static Style Chip(Style style) => style.Fg is { } colour ? style.Background(colour).Foreground(ChipText) : style;
-
-    /// <summary>
-    /// A selected row Kiln draws itself (a line of a <c>TextBlock</c>), in the theme's style for a selected row, as
-    /// <c>List</c> and <c>Table</c> draw theirs: <paramref name="active"/> while the pane has the keys, dimmer otherwise.
-    /// </summary>
-    public static Style SelectedRow(bool active) => active ? Theme.SelectedRowStyle : Theme.SelectedRowInactiveStyle;
-
-    /// <summary><paramref name="line"/> as the selected row: the row's background under every span, each keeping its colour.</summary>
-    public static StyledText OnSelectedRow(StyledText line, bool active)
-    {
-        var row = SelectedRow(active);
-        return new([.. line.Spans.Select(s => new StyledSpan(s.Text, row.Inherit(s.Style)))]);
-    }
 }

@@ -473,4 +473,15 @@ public class DebuggerModelTests
         Assert.Equal(Kiln.Views.Theming.Accent.Fg, focused.StyleAt(col, row).Fg); // the name keeps its colour
         Assert.False(focused.AnyReverse);
     }
+
+    [Fact]
+    public void Under_sixteen_colours_the_locals_cursor_row_is_reverse_video_as_a_lists_is()
+    {
+        var m = Answer(Send(Send(On(), AltF5), Key(ConsoleKey.F10)), ("@i", 1)) with { Focus = Pane.Results };
+        var screen = TextScreen.Paint(m.View(), m.Width, m.Height, Kiln.Views.Theming.Theme, ConsoleForge.Styling.ColorProfile.Ansi);
+        var row = Array.FindLastIndex(screen.Lines, l => l.Contains(" @i ") && l.Contains("int"));
+        var col = screen.Lines[row].IndexOf("@i", StringComparison.Ordinal);
+        Assert.True(screen.StyleAt(col, row).IsReverse);
+        Assert.Null(screen.StyleAt(col, row).Bg);
+    }
 }
