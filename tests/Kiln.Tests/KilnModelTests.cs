@@ -327,9 +327,9 @@ public class KilnModelTests
         Assert.Equal(Pane.Results, switched.Focus);
         Assert.Null(switched.Maximized);
 
-        var results = Send(switched, Key(ConsoleKey.F9));
+        var results = Send(switched, Key(ConsoleKey.F9, ctrl: true));
         Assert.Equal(0, results.Layout.EditorRows);
-        Assert.Null(Send(results, Key(ConsoleKey.F9)).Maximized);
+        Assert.Null(Send(results, Key(ConsoleKey.F9, ctrl: true)).Maximized);
     }
 
     [Fact]

@@ -7,14 +7,14 @@ namespace Kiln.Keys;
 
 // The debugger's keys are Visual Studio's and SSMS's, each with an Alt+letter twin: terminals take F10 (GNOME's menu),
 // F11 (full screen) and Alt+F5 (GNOME's unmaximize) before Kiln sees them. They are registered ahead of everything
-// else, because F5, Shift+F5 and F9 mean something else (run, run, maximize) when they are not the debugger's.
+// else, because F5 and Shift+F5 mean something else (run) when they are not the debugger's.
 internal static partial class KilnKeys
 {
     /// <summary>Start debugging the script or the selection.</summary>
     public static readonly KeyBinding StartDebugging = new("alt+F5/alt+d", "debug script or selection",
         KeyPattern.WithAlt(ConsoleKey.F5), KeyPattern.WithAlt(ConsoleKey.D));
 
-    /// <summary>Toggle a breakpoint on the cursor's line. Plain F9 only, in the editor; Ctrl+F9 still maximizes.</summary>
+    /// <summary>Toggle a breakpoint on the editor cursor's line, whichever pane has the keys. Plain F9 only: Shift+F9 is a watch, Ctrl+F9 maximizes.</summary>
     public static readonly KeyBinding ToggleBreakpoint = new("F9", "toggle breakpoint", KeyPattern.Plain(ConsoleKey.F9));
 
     /// <summary>Run the current statement and stop at the next one.</summary>
@@ -49,7 +49,6 @@ internal static partial class KilnKeys
 
     private static KeyMap DebugBindings(KeyMap map, KeyContext c)
     {
-        var editor = c.Focus == Pane.Editor && !c.Finding;
         return map
             .On(c.Debugging ? Continue : Continue with { Patterns = [] }, () => new DebugGoMsg(DebugMode.Continue))
             .On(StopDebugging with { Enabled = c.Debugging }, () => new StopDebugMsg())
@@ -57,8 +56,7 @@ internal static partial class KilnKeys
             .On(StepOver, () => new DebugGoMsg(DebugMode.StepOver))
             .On(StepInto, () => new DebugGoMsg(DebugMode.StepInto))
             .On(StepOut with { Enabled = c.Debugging }, () => new DebugGoMsg(DebugMode.StepOut))
-            // Outside the editor F9 maximizes as it always has; the palette toggles the cursor line's breakpoint from anywhere.
-            .On(editor ? ToggleBreakpoint : ToggleBreakpoint with { Patterns = [] }, () => new ToggleBreakpointMsg())
+            .On(ToggleBreakpoint, () => new ToggleBreakpointMsg())
             .On(AddWatch, () => new AddWatchMsg())
             .On(ClearBreakpoints, () => new ClearBreakpointsMsg())
             .On(ShowCallStack with { Enabled = c.Debugging }, () => new ShowCallStackMsg())

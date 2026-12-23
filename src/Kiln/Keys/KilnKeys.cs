@@ -225,10 +225,10 @@ internal static partial class KilnKeys
     public static readonly KeyBinding SwitchFocus = new("F6", "switch pane", KeyPattern.Of(ConsoleKey.F6));
 
     /// <summary>
-    /// Maximize the focused pane. Plain F9 is the debugger's breakpoint while the editor has the keys; Ctrl+F9 (any F9 with a
-    /// modifier but Shift) maximizes from anywhere.
+    /// Maximize the focused pane. F9 itself is the debugger's breakpoint in every pane, so a key never changes meaning with the
+    /// focus; Alt+Z ("zoom") is for terminals that keep Ctrl+F9.
     /// </summary>
-    public static readonly KeyBinding Maximize = new("F9/ctrl+F9", "maximize pane", KeyPattern.Of(ConsoleKey.F9));
+    public static readonly KeyBinding Maximize = new("ctrl+F9/alt+z", "maximize pane", KeyPattern.WithCtrl(ConsoleKey.F9), KeyPattern.WithAlt(ConsoleKey.Z));
 
     /// <summary>Rows the divider moves per press.</summary>
     public const int ResizeStep = 2;
@@ -325,7 +325,7 @@ internal static partial class KilnKeys
     /// <summary>The keymap for <paramref name="c"/>, listing everything the palette offers.</summary>
     public static KeyMap For(KeyContext c)
     {
-        // The debugger's keys come first: F5, Shift+F5 and F9 have other meanings further down (run, maximize).
+        // The debugger's keys come first: F5 and Shift+F5 have another meaning further down (run).
         var map = DebugBindings(new KeyMap(), c)
             // Cancel is disabled when idle, so Ctrl+C then reaches Copy.
             .On((c.VimEditing && c.VimBusy ? CancelWithCtrlC : Cancel) with { Enabled = c.Running }, () => new CancelRunMsg())
