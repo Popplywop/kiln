@@ -153,7 +153,7 @@ internal sealed partial record KilnModel
     // file, asking for a path first when it has none, then the action.
     private Step SaveThen(PendingAction then)
     {
-        if (Editor.Path is null) return this with { Overlay = new SaveAsOverlay(new TextInputState(), then) };
+        if (Editor.Path is null) return SavePrompt(then);
         return (this with { AfterSave = then }, Commands.Save(Editor.Path, Editor.FileText, Editor.Version, ActiveId));
     }
 

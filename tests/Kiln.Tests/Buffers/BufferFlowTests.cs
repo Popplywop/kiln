@@ -55,7 +55,7 @@ public class BufferFlowTests
     }
 
     [Fact]
-    public void Saving_a_dirty_buffer_before_closing_it_closes_it_when_the_write_is_done()
+    public async Task Saving_a_dirty_buffer_before_closing_it_closes_it_when_the_write_is_done()
     {
         var m = Type(NewBuffer(Clean("a", "/work/a.sql")), "x");
         var asked = Send(m, new CloseBufferMsg());
@@ -63,7 +63,7 @@ public class BufferFlowTests
         // No file: asks for a path first.
         var (saving, cmd) = Step(asked, Key(ConsoleKey.S, 's'));
         Assert.IsType<SaveAsOverlay>(saving.Overlay);
-        Assert.Null(cmd);
+        Assert.IsType<DirectoryListedMsg>(await cmd!()); // for the completion; nothing is written
 
         var named = Type(saving, "/work/n.sql");
         var (writing, write) = Step(named, Key(ConsoleKey.Enter, '\r'));

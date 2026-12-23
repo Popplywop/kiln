@@ -197,6 +197,7 @@ internal sealed partial record KilnModel
             case DiagnosticsMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
             case FormattedMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
             case SavedMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
+            case SaveExistsMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
             case SaveFailedMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
             case PlanSavedMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
             case PlanSaveFailedMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;

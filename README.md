@@ -98,7 +98,7 @@ is used when no option names a server.
 | F5, Ctrl+E | Run the selection, or the whole script (with Vim keys on, Ctrl+E is Vim's in Normal and Visual mode, see [Vim mode](#vim-mode)) |
 | F8, Ctrl+Enter | Run the statement under the cursor (Ctrl+Enter needs a terminal with the Kitty keyboard protocol) |
 | Esc, Ctrl+C | Cancel the running query (Ctrl+C copies when idle) |
-| Ctrl+S | Save (asks for a path if the buffer has none) |
+| Ctrl+S | Save. A buffer with no file asks for a path, with the same completion as Ctrl+O: Tab completes, Up/Down pick an entry, `~` is your home directory; it asks before replacing a file that exists |
 | Ctrl+O | Open a file: type a path, Tab completes, Up/Down pick an entry, Enter opens it in a new buffer (or in the current one if that is empty and never used; a file that is open already is switched to; relative paths start at the current file's directory, else where Kiln was started; files over 10 MB and binary files are refused) |
 | Ctrl+N, Ctrl+T | New empty buffer, on the connection of the one it was made from |
 | Alt+C | Change the buffer's connection (also `:connect`, or "change connection…" in the palette); see [Connections per buffer](#connections-per-buffer). While the find bar is open Alt+C is "match case" instead |

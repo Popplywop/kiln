@@ -490,7 +490,7 @@ public sealed class KilnModelVimTests : IDisposable
     {
         var (m, cmd) = Step(Keys(Vim("abc"), ":w"), Key(ConsoleKey.Enter, '\r'));
         Assert.IsType<SaveAsOverlay>(m.Overlay);
-        Assert.Null(cmd);
+        Assert.NotNull(cmd); // the directory's listing, for the completion
     }
 
     [Fact]
