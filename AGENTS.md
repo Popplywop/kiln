@@ -30,6 +30,22 @@ When Kiln needs a framework feature, make the change in the ConsoleForge repo, f
 its own AGENTS.md (tests, CHANGELOG, WISHLIST, benchmarks), on its own branch and PR. Do
 not copy framework code into Kiln.
 
+## Native binaries and releases
+
+The release binaries are compiled ahead of time (`-p:PublishAot=true`), where nothing can be found by reflection.
+`IsAotCompatible` makes every build report such code in Kiln. What to know:
+
+- JSON goes through a generated `JsonSerializerContext`, never `JsonSerializer` with options alone. A property with a default
+  other than its type's needs `set`, not `init`, or a file that leaves it out loads the type's default
+  (`Everything_the_file_leaves_out_loads_as_its_default` catches it).
+- A library can still fail at run time only (ScriptDom's `SET STATISTICS` did). `kiln --check` (`SelfCheck`) goes through what
+  depends on that; add to it when a feature leans on a library in a new way.
+- `native.yml` builds and checks both binaries on every pull request: Linux against SQL Server, Windows against LocalDB with
+  integrated security.
+
+To release: set `<Version>` in `src/Kiln/Kiln.csproj`, merge, then push the tag `vX.Y.Z` (**only with the maintainer's
+go-ahead**, it publishes). `release.yml` builds, checks and attaches the binaries to a GitHub release.
+
 ## Architecture rules
 
 Same rules as ConsoleForge, applied to an app:

@@ -7,6 +7,19 @@ A terminal IDE for SQL Server and T-SQL, built on
 
 > Early days: the editor shell works (connect, edit, run, results). Everything under "Planned" does not exist yet.
 
+## Install
+
+Download the archive for your system from the [releases](https://github.com/Popplywop/kiln/releases), unpack it and run
+`kiln`. There is nothing else to install: the program is native code, with no .NET needed.
+
+- **Windows** (`kiln-win-x64.zip`): keep `Microsoft.Data.SqlClient.SNI.dll` next to `kiln.exe`; it is SQL Server's network
+  library. The program is not signed, so SmartScreen may ask the first time ("More info", then "Run anyway").
+- **Linux** (`kiln-linux-x64.tar.gz`): glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36), with ICU (`libicu`) and
+  OpenSSL, which most distributions have.
+
+`kiln --check` tests the build and, with a connection (`kiln --check -S server`), the server: it prints a line for each
+part and exits with 1 if one fails.
+
 ## What works
 
 - Connect from the command line, a saved connection or `KILN_CONNECTION`; a SQL login's password is asked for
@@ -44,6 +57,7 @@ kiln [file.sql] --profile <name>        # from ~/.config/kiln/connections.json
 kiln [file.sql] --env prod              # tag the connection dev, test, prod or none (see Safety)
 kiln [file.sql] --vim                   # Vim keys in the editor for this run (--no-vim: off)
 kiln [file.sql] --no-restore            # start without the buffers of the last session
+kiln --check [-S server ...]            # test this build and the connection, then exit
 ```
 
 With nothing to connect to, Kiln lists the saved connections. There, `n` adds one, `e` edits and `d` deletes the
@@ -945,6 +959,14 @@ That builds against the ConsoleForge NuGet package (`ConsoleForgeVersion` in
 (`../ConsoleForge`) instead, for framework changes that have not shipped, set
 `UseConsoleForgeSource=true` (`dotnet build -p:UseConsoleForgeSource=true`, or as an
 environment variable). See [AGENTS.md](AGENTS.md).
+
+The release binaries are compiled ahead of time, which needs a C compiler (clang on Linux, the Visual Studio C++ build
+tools on Windows) and is done on the system it is for:
+
+```bash
+dotnet publish src/Kiln -c Release -r linux-x64 -p:PublishAot=true -o out     # or win-x64
+out/Kiln --check
+```
 
 ## License
 
