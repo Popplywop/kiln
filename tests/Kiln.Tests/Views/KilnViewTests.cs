@@ -340,7 +340,7 @@ public class KilnViewTests
         Assert.Equal(Theming.Theme.SearchMatchStyle.Bg, Cell(8).Bg);
         Assert.Null(screen.StyleAt(4, 2).Bg);
         Assert.NotEqual(Cell(0).Bg, Cell(8).Bg);
-        Assert.All([Cell(0), Cell(8)], s => Assert.False(TextScreen.IsReverse(s)));
+        Assert.All([Cell(0), Cell(8)], s => Assert.False(s.IsReverse));
     }
 
     [Fact]
@@ -375,7 +375,7 @@ public class KilnViewTests
         var outside = screen.StyleAt(7, 1);     // "e" of select: a keyword, not a match
         Assert.Equal(Theming.Theme.CurrentSearchMatchStyle.Bg, inside.Bg);
         Assert.Null(outside.Bg);
-        Assert.False(TextScreen.IsReverse(inside));
+        Assert.False(inside.IsReverse);
         Assert.NotNull(outside.Fg);              // the keyword colour is still there beside the match
     }
 

@@ -19,12 +19,35 @@ public class HighlightViewTests
 {
     private static readonly ColumnInfo[] Columns = [new(0, "id", "int", 4, 10, 0, false), new(1, "name", "nvarchar", 20, null, null, true)];
 
-    [Fact]
-    public void The_reverse_check_sees_reverse_video()
+    /// <summary>
+    /// Whether <paramref name="ansi"/>, a frame as the terminal receives it, switches reverse video on anywhere: an SGR
+    /// sequence (<c>ESC [ … m</c>) with a 7 among its parameters. Colours are parameters too (<c>38;2;7;…</c>), so a 7 after
+    /// a 38 or 48 is skipped with the rest of its colour.
+    /// </summary>
+    private static bool SendsReverse(string ansi)
     {
-        Assert.True(TextScreen.IsReverse(Style.Default.Reverse()));
-        Assert.True(TextScreen.IsReverse(Style.Default.Bold().Reverse().Foreground(Color.FromHex("#FF0000"))));
-        Assert.False(TextScreen.IsReverse(Style.Default.Bold().Background(Color.FromHex("#FF0000"))));
+        for (var at = ansi.IndexOf("\e[", StringComparison.Ordinal); at >= 0; at = ansi.IndexOf("\e[", at + 2, StringComparison.Ordinal))
+        {
+            var end = at + 2;
+            while (end < ansi.Length && (char.IsAsciiDigit(ansi[end]) || ansi[end] == ';')) end++;
+            if (end >= ansi.Length || ansi[end] != 'm') continue;
+            var parts = ansi[(at + 2)..end].Split(';');
+            for (var i = 0; i < parts.Length; i++)
+            {
+                if (parts[i] is "38" or "48" or "58") i += i + 1 < parts.Length && parts[i + 1] == "5" ? 2 : 4;
+                else if (parts[i] == "7") return true;
+            }
+        }
+        return false;
+    }
+
+    [Fact]
+    public void The_terminal_output_check_sees_reverse_video_and_not_a_colour_with_a_seven_in_it()
+    {
+        Assert.True(SendsReverse(Style.Default.Reverse().Render("x", ColorProfile.TrueColor)));
+        Assert.True(SendsReverse(Style.Default.Bold().Reverse().Foreground(Color.FromHex("#FF0000")).Render("x", ColorProfile.TrueColor)));
+        Assert.False(SendsReverse(Style.Default.Bold().Background(Color.FromHex("#070707")).Render("x", ColorProfile.TrueColor)));
+        Assert.False(SendsReverse(Style.Default.Foreground(Color.FromHex("#FF0707")).Render("x", ColorProfile.TrueColor)));
     }
 
     [Fact]
@@ -36,7 +59,7 @@ public class HighlightViewTests
             s =>
             {
                 Assert.NotNull(s.Bg);
-                Assert.False(TextScreen.IsReverse(s));
+                Assert.False(s.IsReverse);
             });
     }
 
@@ -47,9 +70,9 @@ public class HighlightViewTests
         Assert.Equal(Theming.Success.Fg, chip.Bg);
         Assert.NotNull(chip.Fg);
         Assert.NotEqual(chip.Bg, chip.Fg);
-        Assert.False(TextScreen.IsReverse(chip));
+        Assert.False(chip.IsReverse);
         Assert.Equal(Theming.Error.Fg, Theming.EnvChip(ConnectionEnvironment.Prod).Bg);
-        Assert.False(TextScreen.IsReverse(Theming.EnvChip(ConnectionEnvironment.Prod)));
+        Assert.False(Theming.EnvChip(ConnectionEnvironment.Prod).IsReverse);
     }
 
     [Fact]
@@ -75,8 +98,13 @@ public class HighlightViewTests
 
         foreach (var focus in new[] { Pane.Editor, Pane.Results })
         {
-            var screen = TextScreen.Paint((m with { Focus = focus }).View(), m.Width, m.Height, Theming.Theme);
-            Assert.False(screen.AnyReverse, $"reverse video with {focus} focused");
+            // What the terminal is sent, not the styles the widgets asked for: the frame as the framework writes it.
+            var frame = ConsoleForge.Core.ViewDescriptor.From((m with { Focus = focus }).View(), width: m.Width, height: m.Height, theme: Theming.Theme);
+            Assert.False(SendsReverse(frame.Content), $"reverse video with {focus} focused");
         }
+
+        // The check sees reverse video in a real frame: under 16 colours the grid's row falls back to it, as a List's does.
+        var ansi = ConsoleForge.Core.ViewDescriptor.From((m with { Focus = Pane.Results }).View(), width: m.Width, height: m.Height, theme: Theming.Theme, colorProfile: ColorProfile.Ansi);
+        Assert.True(SendsReverse(ansi.Content));
     }
 }

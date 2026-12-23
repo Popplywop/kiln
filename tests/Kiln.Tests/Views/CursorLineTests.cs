@@ -71,7 +71,7 @@ public class CursorLineTests
         Assert.Equal(tint, focused.StyleAt(2, 2).Bg);
         Assert.NotEqual(tint, focused.StyleAt(4, 1).Bg);
         Assert.NotEqual(tint, focused.StyleAt(4, 3).Bg);
-        Assert.False(TextScreen.IsReverse(focused.StyleAt(4, 2)));
+        Assert.False(focused.StyleAt(4, 2).IsReverse);
 
         var idle = TextScreen.Paint((m with { Focus = Pane.Results }).View(), m.Width, m.Height, Theming.Theme);
         Assert.NotEqual(tint, idle.StyleAt(4, 2).Bg);
