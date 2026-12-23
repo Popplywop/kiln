@@ -199,6 +199,95 @@ public sealed class DebugIntegrationTests : IAsyncLifetime
         Assert.Contains("no_such_column", bad.Error, StringComparison.Ordinal);
     }
 
+    // The watch's rows with `script` stepped to its last statement.
+    private async Task<WatchValue> WatchAtTheEnd(string script, int steps, string watch, long maxRows = DebugState.DefaultWatchRows)
+    {
+        var s = await Settle(DebugState.Start(DebugCompiler.Compile(script).Program!));
+        for (var i = 0; i < steps; i++) s = await Settle(s.Go(DebugMode.StepOver, ImmutableHashSet<int>.Empty));
+        var request = s.WatchRequest(watch, out var error, maxRows);
+        Assert.Null(error);
+        return await (await Executor()).WatchAsync(watch, request!, Ct);
+    }
+
+    private const string FillsTemp = "CREATE TABLE #w (id int, name nvarchar(10));\nINSERT #w VALUES (1, N'a'), (2, NULL), (3, N'c');\nDECLARE @min int = 2;\nSELECT 1;";
+
+    [Theory]
+    [InlineData("#w", 3)]
+    [InlineData("SELECT * FROM #w", 3)]
+    [InlineData("SELECT DISTINCT id, name FROM #w WHERE id >= @min ORDER BY id; -- the rest", 2)]
+    [InlineData("WITH x AS (SELECT * FROM #w) SELECT id, name FROM x WHERE id < 3", 2)]
+    [InlineData("SELECT id, name FROM #w UNION ALL SELECT 9, N'z'", 4)]
+    [InlineData("SELECT id, name FROM #w ORDER BY id OFFSET 1 ROWS", 2)]
+    public async Task A_watched_temp_table_returns_its_rows(string watch, int rows)
+    {
+        var value = await WatchAtTheEnd(FillsTemp, 3, watch);
+        Assert.Null(value.Error);
+        Assert.Equal(["id", "name"], value.Rows!.Columns.Select(c => c.Name));
+        Assert.Equal(rows, value.Rows.Rows.Count);
+        Assert.False(value.Rows.More);
+    }
+
+    [Theory]
+    [InlineData("SELECT * FROM #w ORDER BY id")]
+    [InlineData("SELECT id, name FROM #w UNION ALL SELECT 9, N'z'")]
+    public async Task A_watch_with_more_rows_than_the_limit_is_cut_and_says_so(string watch)
+    {
+        var value = await WatchAtTheEnd(FillsTemp, 3, watch, maxRows: 2);
+        Assert.Equal(2, value.Rows!.Rows.Count);
+        Assert.True(value.Rows.More);
+    }
+
+    [Fact]
+    public async Task Exactly_the_limit_is_not_more()
+    {
+        var value = await WatchAtTheEnd(FillsTemp, 3, "#w", maxRows: 3);
+        Assert.Equal(3, value.Rows!.Rows.Count);
+        Assert.False(value.Rows.More);
+    }
+
+    [Fact]
+    public async Task A_table_variable_can_be_watched_by_name()
+    {
+        var value = await WatchAtTheEnd("DECLARE @t TABLE (v int);\nINSERT @t VALUES (5), (6);\nSELECT 1;", 2, "@t");
+        Assert.Null(value.Error);
+        Assert.Equal([5, 6], value.Rows!.Rows.Select(r => r[0]));
+    }
+
+    [Fact]
+    public async Task A_watch_on_a_table_that_is_not_there_yet_shows_the_servers_error()
+    {
+        var value = await WatchAtTheEnd("SELECT 1;\nSELECT 2;", 1, "#later");
+        Assert.Null(value.Rows);
+        Assert.Contains("#later", value.Error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("#later")]
+    [InlineData("(SELECT COUNT(*) FROM #later)")]
+    [InlineData("1 / 0")]
+    public async Task A_failing_watch_leaves_the_scripts_work_and_its_xact_abort_alone(string watch)
+    {
+        var value = await WatchAtTheEnd("SET XACT_ABORT ON;\nCREATE TABLE #w (id int);\nINSERT #w VALUES (1);\nSELECT 1;", 3, watch);
+        Assert.NotNull(value.Error);
+        Assert.DoesNotContain("rolled back", value.Error, StringComparison.Ordinal);
+
+        var executor = await Executor();
+        var after = DebugState.Start(DebugCompiler.Compile("SELECT 1;").Program!).State;
+        Assert.Equal(1, (await executor.WatchAsync("n", after.WatchRequest("(SELECT COUNT(*) FROM #w)", out _)!, Ct)).Value);
+        // Read outside a watch, which turns it off for itself.
+        var option = new List<object?[]>();
+        await foreach (var e in executor.RunAsync(new DebugRequest(DebugRequestKind.Raw, "SELECT @@OPTIONS & 16384", 1, [], [], false, new SystemValues(), null), 0, Ct))
+            if (e is DebugQueryEvent { Event: RowsReceived r }) option.AddRange(r.Rows);
+        Assert.Equal(16384, Assert.Single(option)[0]);
+    }
+
+    [Fact]
+    public async Task A_watch_whose_error_the_server_always_rolls_back_for_says_so()
+    {
+        var value = await WatchAtTheEnd(FillsTemp, 3, "CAST('x' AS int)");
+        Assert.Contains("rolled back the script's changes", value.Error, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Rolling_back_at_the_end_leaves_nothing_changed()
     {

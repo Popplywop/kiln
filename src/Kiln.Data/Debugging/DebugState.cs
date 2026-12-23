@@ -330,14 +330,28 @@ public sealed record DebugState
         return s.Run(first: false, breakpoints);
     }
 
-    /// <summary>The request that evaluates <paramref name="expression"/> with the current variables, or null with <paramref name="error"/> when it does not parse.</summary>
-    public DebugRequest? WatchRequest(string expression, out string? error)
+    /// <summary>Rows a watched query keeps when no limit is given.</summary>
+    public const long DefaultWatchRows = 1000;
+
+    /// <summary>
+    /// The request that evaluates <paramref name="expression"/> with the current variables, or null with <paramref name="error"/>
+    /// when it does not parse. A SELECT, or the name of a temp table or table variable alone, asks for rows.
+    /// </summary>
+    /// <param name="expression">The watch as typed.</param>
+    /// <param name="error">Why there is no request.</param>
+    /// <param name="maxRows">Most rows a query keeps.</param>
+    public DebugRequest? WatchRequest(string expression, out string? error, long maxRows = DefaultWatchRows)
     {
         ArgumentNullException.ThrowIfNull(expression);
         var frame = Frame;
-        if (SqlRewriter.RewriteText(expression, frame.Tables, out error) is not { } r) return null;
+        var query = WatchQuery.Read(expression, frame.Tables, maxRows, out error);
+        if (error is not null) return null;
+        if ((query ?? SqlRewriter.RewriteText(expression, frame.Tables, out error)) is not { } r) return null;
         var inputs = r.Variables.Select(frame.Find).OfType<DebugVariable>().Where(v => !v.IsTable).ToImmutableArray();
-        return new DebugRequest(DebugRequestKind.Watch, r.Sql, 1, inputs, [], false, System, frame.Caught.LastOrDefault());
+        return new DebugRequest(query is null ? DebugRequestKind.Watch : DebugRequestKind.WatchRows, r.Sql, 1, inputs, [], false, System, frame.Caught.LastOrDefault())
+        {
+            MaxRows = query is null ? 0 : maxRows,
+        };
     }
 
     /// <summary>
