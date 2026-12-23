@@ -913,7 +913,7 @@ Ex commands:
 
 | Command | Does |
 |---|---|
-| `:w`, `:w <path>` | Save (to the path given, which then becomes the buffer's file); without a file, asks for one. `!` changes nothing |
+| `:w`, `:w <path>` | Save (to the path given, which then becomes the buffer's file); without a file, asks for one. As in Vim, `:w <path>` refuses when another file is there, and `:w! <path>` replaces it |
 | `:q` | Close the buffer when more than one is open, else quit; asks first if there are unsaved changes or a transaction is open. `:q!` discards them and skips the transaction question |
 | `:wq`, `:x` | Save, then close the buffer (or quit, with one) |
 | `:qa`, `:qa!` | Quit from every buffer: one question listing the unsaved ones; `!` discards them |

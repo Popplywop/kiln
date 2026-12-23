@@ -51,9 +51,8 @@ internal sealed partial record KilnModel
     {
         switch (ex.Kind)
         {
-            // Forcing a write has no meaning here: Kiln never refuses to overwrite.
             case VimExKind.Write:
-                return ex.Args.Length > 0 ? SaveAs(ex.Args) : Save();
+                return ex.Args.Length > 0 ? SaveAs(ex.Args, ex.Force) : Save();
             // With several buffers open `:q` closes the one in front, as it closes a window in Vim; `:qa` leaves.
             // `!` asks no questions, about an open transaction either: closing the session rolls it back.
             case VimExKind.Quit when Buffers.Count > 1:
@@ -146,8 +145,14 @@ internal sealed partial record KilnModel
         return Say($"Not an editor command: {ex.Name}", error: true);
     }
 
-    private Step SaveAs(string path) => ShowingModule ? Say(ModuleNotSaved, error: true) :
-        (this, Commands.Save(PathPrompt.Resolve(path, BaseDirectory, HomeDirectory), Editor.FileText, Editor.Version, ActiveId));
+    // As in Vim, `:w other.sql` does not write over a file that is there; `:w!` does, and the buffer's own file is just saved.
+    private Step SaveAs(string path, bool force)
+    {
+        if (ShowingModule) return Say(ModuleNotSaved, error: true);
+        var full = PathPrompt.Resolve(path, BaseDirectory, HomeDirectory);
+        var existing = force || IndexOfPath(full) == ActiveIndex ? ExistingFile.Replace : ExistingFile.Refuse;
+        return (this, Commands.Save(full, Editor.FileText, Editor.Version, ActiveId, existing));
+    }
 
     // The same two ways out as the "Save changes?" prompt's S: straight to disk when the buffer has a
     // file, asking for a path first when it has none, then the action.
