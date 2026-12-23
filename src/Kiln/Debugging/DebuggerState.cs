@@ -27,6 +27,9 @@ internal sealed record DebuggerState
     /// <summary>The Watch tab's cursor and scroll.</summary>
     public ListState WatchList { get; init; } = new();
 
+    /// <summary>The Call stack tab's cursor and scroll; row 0 is the top frame.</summary>
+    public ListState CallStack { get; init; } = new();
+
     /// <summary>Whether a debug session is open.</summary>
     public bool Active => Session is not null;
 
@@ -79,4 +82,19 @@ internal sealed record DebugSession
 
     /// <summary>The end question is waiting for watch values before it opens (the script has finished).</summary>
     public bool EndAfterWatches { get; init; }
+
+    /// <summary>
+    /// The frame the editor and Locals show, as an index into the stack, when the user picked one in the Call stack tab;
+    /// null for the top frame. Only what is shown: execution stays in the top frame.
+    /// </summary>
+    public int? ShownFrame { get; init; }
+
+    /// <summary>The module whose text the editor shows (<see cref="DebugModule.Key"/>), or null while it shows the script.</summary>
+    public string? ShownModule { get; init; }
+
+    /// <summary>The buffer's own editor, kept here while the editor shows a module, and put back when the script's frame is shown again.</summary>
+    public Editor.EditorState? ScriptEditor { get; init; }
+
+    /// <summary>The read-only editors of the modules shown so far, by key, so each keeps its scroll when it is shown again.</summary>
+    public ImmutableDictionary<string, Editor.EditorState> ModuleEditors { get; init; } = ImmutableDictionary<string, Editor.EditorState>.Empty;
 }

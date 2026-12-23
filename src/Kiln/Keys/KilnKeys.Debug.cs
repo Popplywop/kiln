@@ -21,11 +21,11 @@ internal static partial class KilnKeys
     public static readonly KeyBinding StepOver = new("F10/alt+n", "debug: step over",
         KeyPattern.Plain(ConsoleKey.F10), KeyPattern.WithAlt(ConsoleKey.N));
 
-    /// <summary>Step into: the same as step over until the debugger can go into procedures.</summary>
+    /// <summary>Step into the procedure or scalar function the statement calls; otherwise the same as step over.</summary>
     public static readonly KeyBinding StepInto = new("F11/alt+i", "debug: step into",
         KeyPattern.Plain(ConsoleKey.F11), KeyPattern.WithAlt(ConsoleKey.I));
 
-    /// <summary>Run to the end of the script (or of the procedure, once there are frames to step out of).</summary>
+    /// <summary>Run to the end of the procedure or function and pause in its caller; in the script, run to the end.</summary>
     public static readonly KeyBinding StepOut = new("shift+F11/alt+o", "debug: step out",
         new KeyPattern(ConsoleKey.F11, Shift: true, Alt: false, Ctrl: false), KeyPattern.WithAlt(ConsoleKey.O));
 
@@ -40,6 +40,9 @@ internal static partial class KilnKeys
 
     /// <summary>Remove every breakpoint.</summary>
     public static readonly KeyBinding ClearBreakpoints = new("", "debug: clear all breakpoints");
+
+    /// <summary>Bring up the Call stack tab.</summary>
+    public static readonly KeyBinding ShowCallStack = new("", "debug: call stack");
 
     /// <summary>Remove every watch.</summary>
     public static readonly KeyBinding ClearWatches = new("", "debug: clear all watches");
@@ -58,6 +61,7 @@ internal static partial class KilnKeys
             .On(editor ? ToggleBreakpoint : ToggleBreakpoint with { Patterns = [] }, () => new ToggleBreakpointMsg())
             .On(AddWatch, () => new AddWatchMsg())
             .On(ClearBreakpoints, () => new ClearBreakpointsMsg())
+            .On(ShowCallStack with { Enabled = c.Debugging }, () => new ShowCallStackMsg())
             .On(ClearWatches, () => new RemoveWatchMsg(null));
     }
 
@@ -66,7 +70,8 @@ internal static partial class KilnKeys
     [
         Continue with { HelpDescription = "continue" },
         StepOver with { HelpKey = "F10", HelpDescription = "step" },
-        StepOut with { HelpKey = "shift+F11", HelpDescription = "to end" },
+        StepInto with { HelpKey = "F11", HelpDescription = "into" },
+        StepOut with { HelpKey = "shift+F11", HelpDescription = "out" },
         StopDebugging with { HelpDescription = "stop" },
         ToggleBreakpoint with { HelpDescription = "breakpoint" },
         AddWatch with { HelpDescription = "watch" },

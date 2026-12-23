@@ -14,7 +14,7 @@ internal static class ResultTabs
         ResultsTab.Messages,
         .. r.Plan.HasPlan ? [ResultsTab.Plan] : Array.Empty<ResultsTab>(),
         .. r.Stats.HasData ? [ResultsTab.Stats] : Array.Empty<ResultsTab>(),
-        .. r.Debugging ? [ResultsTab.Locals, ResultsTab.Watch] : Array.Empty<ResultsTab>(),
+        .. r.Debugging ? [ResultsTab.Locals, ResultsTab.Watch, ResultsTab.CallStack] : Array.Empty<ResultsTab>(),
     ];
 
     /// <summary>The labels in the order of <see cref="Order"/>.</summary>
@@ -25,6 +25,7 @@ internal static class ResultTabs
         ResultsTab.Plan => "Plan",
         ResultsTab.Locals => "Locals",
         ResultsTab.Watch => "Watch",
+        ResultsTab.CallStack => "Call stack",
         _ => "Stats",
     })];
 

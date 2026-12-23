@@ -206,12 +206,13 @@ internal static class KilnView
                 : r.Tab == ResultsTab.Messages ? MessagesBody(r, focused)
                 : r.Tab == ResultsTab.Locals ? DebugView.Locals(m, focused)
                 : r.Tab == ResultsTab.Watch ? DebugView.Watch(m, focused)
+                : r.Tab == ResultsTab.CallStack ? DebugView.CallStack(m, focused)
                 : GridBody(r, focused, boxed),
             Height = boxed ? SizeConstraint.Flex(1) : SizeConstraint.Fixed(rows),
         };
         // The set strip moves into the box's top edge, which gives the grid back a row.
         return boxed
-            ? new BorderBox(onPlan ? PlanView.Title(r.Plan) : onStats ? StatsView.Title(r.Stats) : r.Tab == ResultsTab.Results && r.CurrentSet is { } set ? Strip(r, set, boxed: true) : r.Tab is ResultsTab.Locals or ResultsTab.Watch && m.Debugger.Session is not null ? " " + m.Debugger.Session.State.Frame.Program.Name + " " : "", tabs, Theming.Border(focused)) { Height = SizeConstraint.Fixed(rows) }
+            ? new BorderBox(onPlan ? PlanView.Title(r.Plan) : onStats ? StatsView.Title(r.Stats) : r.Tab == ResultsTab.Results && r.CurrentSet is { } set ? Strip(r, set, boxed: true) : r.Tab is ResultsTab.Locals or ResultsTab.Watch or ResultsTab.CallStack && m.Debugger.Session is not null ? " " + DebugView.ShownFrame(m)?.Program.Name + " " : "", tabs, Theming.Border(focused)) { Height = SizeConstraint.Fixed(rows) }
             : tabs;
     }
 

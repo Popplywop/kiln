@@ -10,7 +10,7 @@ using Kiln.Editor;
 
 namespace Kiln.Views;
 
-/// <summary>What the debugger draws: the Locals and Watch tabs, the gutter and current-statement marks, its dialogs.</summary>
+/// <summary>What the debugger draws: the Locals, Watch and Call stack tabs, the gutter and current-statement marks, its dialogs.</summary>
 internal static class DebugView
 {
     private static readonly StyledText BreakpointMarker = new([new StyledSpan("●", Theming.Error)]);
@@ -20,9 +20,15 @@ internal static class DebugView
     /// <summary>The background of the statement the debugger is paused on.</summary>
     public static readonly Style Current = Style.Default.Background(Color.Adaptive(Color.FromHex("#CFE8FF"), Color.FromHex("#1E3A5F")));
 
-    /// <summary>The statement the debugger is paused on, or null when it is not paused on one.</summary>
+    /// <summary>
+    /// The statement the debugger is paused on in the frame the editor shows (for a caller picked in the Call stack tab, the
+    /// call it is in), or null when it is not paused on one.
+    /// </summary>
     public static SourceSpan? PausedOn(KilnModel m) =>
-        m.Debugger.Session is { State: { Status: DebugStatus.Paused } state } ? state.CurrentSpan : null;
+        m.Debugger.Session is { State.Status: DebugStatus.Paused } ? m.ShownDebugFrame?.Current?.Span : null;
+
+    /// <summary>The frame the editor and the Locals tab show, or null when not debugging.</summary>
+    public static DebugFrame? ShownFrame(KilnModel m) => m.ShownDebugFrame;
 
     /// <summary>
     /// The current statement as find-style matches, one per line it covers, so <see cref="MatchHighlight"/> can lay a background
@@ -52,7 +58,7 @@ internal static class DebugView
     /// <summary>Adds the breakpoints and the current statement to the gutter markers of the rows in view.</summary>
     public static void AddMarkers(KilnModel m, Dictionary<int, StyledText> markers, int firstRow, int lastRow)
     {
-        var breakpoints = m.Debugger.Breakpoints;
+        var breakpoints = m.ShownBreakpoints;
         var current = PausedOn(m);
         if (breakpoints.IsEmpty && current is null) return;
         for (var row = firstRow; row < lastRow; row++)
@@ -67,9 +73,9 @@ internal static class DebugView
     /// <summary>The Locals tab: each variable with its type and value, then the values the server keeps for the script.</summary>
     public static IWidget Locals(KilnModel m, bool focused)
     {
-        if (m.Debugger.Session is not { } session) return new TextBlock("Not debugging. Alt+F5 starts.", Theming.Muted);
+        if (m.Debugger.Session is not { } session || m.ShownDebugFrame is not { } frame) return new TextBlock("Not debugging. Alt+F5 starts.", Theming.Muted);
         var state = session.State;
-        var variables = state.Frame.Variables;
+        var variables = frame.Visible.ToList();
         var rows = new List<StyledText>();
         var nameWidth = Math.Clamp(variables.Count == 0 ? 0 : variables.Max(v => v.Name.Length), 8, 32);
         var typeWidth = Math.Clamp(variables.Count == 0 ? 0 : variables.Max(v => v.Type.Length), 6, 24);
@@ -87,12 +93,17 @@ internal static class DebugView
         }
         if (variables.Count == 0) rows.Add(new StyledText([new StyledSpan(" No variables declared yet.", Theming.Muted)]));
 
+        if (frame.Program.Module is { } module && frame.ReturnValue is { } returned)
+            rows.Add(new StyledText([new StyledSpan(module.IsFunction ? " RETURN value  " : " RETURN code   ", Theming.Muted), new StyledSpan(Value(returned.Value, returned.Type))]));
+        if (!ReferenceEquals(frame, state.Frame))
+            rows.Add(new StyledText([new StyledSpan($" Showing {frame.Program.Name} from the call stack; execution is in {state.Frame.Program.Name}.", Theming.Warning)]));
+
         var s = state.System;
         rows.Add(StyledText.Empty);
         rows.Add(new StyledText([new StyledSpan(
             $" @@ROWCOUNT {s.RowCount} · @@ERROR {s.Error} · SCOPE_IDENTITY() {Value(s.ScopeIdentity, "")} · @@TRANCOUNT {s.ScriptTranCount} (plus the debugger's) · XACT_STATE() {s.XactState} · @@FETCH_STATUS {s.FetchStatus}",
             Theming.Muted)]));
-        if (state.Frame.Caught.LastOrDefault() is { } caught)
+        if (frame.Caught.LastOrDefault() is { } caught)
             rows.Add(new StyledText([new StyledSpan($" In CATCH: error {caught.Number}, line {caught.Line}: {caught.Message}", Theming.Warning)]));
         if (state.Error is { } error && state.Status == DebugStatus.Paused)
             rows.Add(new StyledText([new StyledSpan($" Stopped on error {error.Number}: {error.Message} (F10 goes on after it)", Theming.Error)]));
@@ -128,6 +139,32 @@ internal static class DebugView
         return Rows(rows, m.Debugger.WatchList.ScrollOffset);
     }
 
+    /// <summary>The Call stack tab: each frame, top first, with the line it is at and the arguments it was called with.</summary>
+    public static IWidget CallStack(KilnModel m, bool focused)
+    {
+        if (m.Debugger.Session is not { } session) return new TextBlock("Not debugging. Alt+F5 starts.", Theming.Muted);
+        var frames = session.State.Frames;
+        var shown = session.ShownFrame ?? frames.Count - 1;
+        var width = Math.Clamp(frames.Max(f => f.Program.Name.Length), 8, 40);
+        var rows = new List<StyledText>();
+        for (var row = 0; row < frames.Count; row++)
+        {
+            var index = frames.Count - 1 - row;
+            var f = frames[index];
+            var line = f.Current?.Span?.StartLine is { } l ? $"line {l}" : "";
+            var text = new StyledText(
+            [
+                new StyledSpan(index == shown ? " ▶ " : "   ", Theming.Warning),
+                new StyledSpan(Fit(f.Program.Name, width) + "  ", Theming.Accent),
+                new StyledSpan(line.PadRight(10), Theming.Muted),
+                new StyledSpan(f.Call?.Arguments ?? ""),
+            ]);
+            rows.Add(row == m.Debugger.CallStack.SelectedIndex ? Theming.OnSelectedRow(text, focused) : text);
+        }
+        rows.Add(new StyledText([new StyledSpan(" enter shows a frame's text and locals · execution stays in the top frame", Theming.Muted)]));
+        return Rows(rows, m.Debugger.CallStack.ScrollOffset);
+    }
+
     private static IWidget Rows(List<StyledText> rows, int scroll)
     {
         var spans = new List<StyledSpan>();
@@ -161,7 +198,7 @@ internal static class DebugView
         {
             DebugStatus.Finished => " DEBUG finished ",
             DebugStatus.Running => " DEBUG running ",
-            _ when state.CurrentSpan is { } span => $" DEBUG line {span.StartLine}{(state.Error is null ? "" : " error")} ",
+            _ when state.CurrentSpan is { } span => $" DEBUG {(state.Frames.Count > 1 ? state.Frame.Program.Name + " " : "")}line {span.StartLine}{(state.Error is null ? "" : " error")} ",
             _ => " DEBUG paused ",
         };
     }

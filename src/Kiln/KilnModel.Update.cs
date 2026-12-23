@@ -357,7 +357,7 @@ internal sealed partial record KilnModel
 
     private Step ResultsKey(KeyMsg key)
     {
-        if (Results.Tab is ResultsTab.Locals or ResultsTab.Watch) return DebugTabKey(key);
+        if (Results.Tab is ResultsTab.Locals or ResultsTab.Watch or ResultsTab.CallStack) return DebugTabKey(key);
 
         if (Results.Tab == ResultsTab.Plan)
         {
@@ -522,6 +522,7 @@ internal sealed partial record KilnModel
 
     private Step Save()
     {
+        if (ShowingModule) return Say(ModuleNotSaved, error: true);
         if (Editor.Path is null) return this with { Overlay = new SaveAsOverlay(new TextInputState()) };
         return (this, Commands.Save(Editor.Path, Editor.FileText, Editor.Version, ActiveId));
     }
