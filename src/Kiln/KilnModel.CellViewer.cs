@@ -15,7 +15,13 @@ internal sealed partial record KilnModel
             return Say("Nothing in the grid to view.");
         if (set.Grid.SelectedColumn < 1)
             return Say("Move to a data column to view its cell.");
+        return CellViewer(set, null) is { } viewer ? this with { Overlay = viewer } : this;
+    }
 
+    // The viewer on the cursor's cell of `set`, or null on the row number or with no rows.
+    private CellViewerOverlay? CellViewer(ResultSetState set, Overlay? back)
+    {
+        if (set.ViewCount == 0 || set.Grid.SelectedColumn < 1) return null;
         var row = Math.Clamp(set.Grid.SelectedIndex, 0, set.ViewCount - 1);
         var column = Math.Clamp(set.Grid.SelectedColumn - 1, 0, set.Columns.Count - 1);
         var values = set.Visible[row];
@@ -23,7 +29,7 @@ internal sealed partial record KilnModel
         var (_, _, rows, columns) = CellViewerOverlay.Layout(Width, Height);
         // Text wraps; indented XML and JSON and the hex dump lose their shape when wrapped, so they scroll sideways.
         var viewer = TextViewerState.Of(content.Text, rows, columns, wrap: content.Kind == CellKind.Text);
-        return this with { Overlay = new CellViewerOverlay(set.Columns[column].DisplayName, row + 1, content, viewer) };
+        return new CellViewerOverlay(set.Columns[column].DisplayName, row + 1, content, viewer, Back: back);
     }
 
     private Step UpdateCellViewer(CellViewerOverlay o, IMsg msg)
@@ -33,7 +39,7 @@ internal sealed partial record KilnModel
         var viewer = o.Viewer.WithViewport(rows, columns);
 
         if (key.Key == ConsoleKey.Escape || key is { Key: ConsoleKey.Enter, Ctrl: false, Alt: false } || key is { Character: 'q', Ctrl: false, Alt: false })
-            return this with { Overlay = null };
+            return this with { Overlay = o.Back };
         if (key is { Character: 'w', Ctrl: false, Alt: false })
             return this with { Overlay = o with { Viewer = viewer.ToggleWrap() } };
 

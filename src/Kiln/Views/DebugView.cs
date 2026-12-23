@@ -88,7 +88,7 @@ internal static class DebugView
         for (var i = 0; i < variables.Count; i++)
         {
             var v = variables[i];
-            var value = v.IsTable ? "(table: SELECT * FROM " + v.Name + " in a watch)" : Value(v.Value, v.Type);
+            var value = v.IsTable ? "(table: watch " + v.Name + " to see its rows)" : Value(v.Value, v.Type);
             var line = new StyledText(
             [
                 new StyledSpan(" " + Fit(v.Name, nameWidth) + "  ", Theming.Accent),
@@ -130,6 +130,9 @@ internal static class DebugView
             {
                 null => new StyledSpan(m.Debugger.Session is null ? "" : "…", Theming.Muted),
                 { Error: { } e } => new StyledSpan(e, Theming.Error),
+                // One cell is a value that happens to come from a query, and reads better as one.
+                { Rows: { Rows: [{ Length: 1 } only], Columns: [var column] } } => new StyledSpan(Value(only[0], column.TypeName) + "  ", only[0] is null ? Theming.Muted : Style.Default),
+                { Rows: { } table } => new StyledSpan(WatchRowsView.Size(table.Rows.Count, table.Columns.Count, table.More)),
                 _ => new StyledSpan(Value(value.Value, value.Type) + (value.Type.Length > 0 ? "  " : ""), value.Value is null ? Theming.Muted : Style.Default),
             };
             var line = new StyledText(
@@ -140,8 +143,8 @@ internal static class DebugView
             ]);
             rows.Add(line);
         }
-        if (watches.Count == 0) rows.Add(new StyledText([new StyledSpan(" No watches. Shift+F9 (or a here) adds a T-SQL expression, such as @total * 2 or (SELECT COUNT(*) FROM #t).", Theming.Muted)]));
-        else rows.Add(new StyledText([new StyledSpan(" a adds · d removes · evaluated on the server after each step", Theming.Muted)]));
+        if (watches.Count == 0) rows.Add(new StyledText([new StyledSpan(" No watches. Shift+F9 (or a here) adds a T-SQL expression, such as @total * 2, or a table: #t, SELECT * FROM #t WHERE …", Theming.Muted)]));
+        else rows.Add(new StyledText([new StyledSpan(" enter opens a table's rows · a adds · d removes · evaluated on the server after each step", Theming.Muted)]));
         return Rows(rows, m.Debugger.WatchList.WithCount(watches.Count).WithViewport(m.Layout.LogRows), focused);
     }
 
@@ -228,7 +231,7 @@ internal static class DebugView
         "Add watch",
         new Container(Axis.Vertical,
         [
-            new TextInput(o.Input, "a T-SQL expression: @total, @a + @b, (SELECT COUNT(*) FROM #t)") { HasFocus = true },
+            new TextInput(o.Input, "an expression (@a + @b) or a table (#t, SELECT * FROM #t)") { HasFocus = true },
             new TextBlock("enter to add · esc to cancel", Theming.Muted),
         ]),
         72, 4);

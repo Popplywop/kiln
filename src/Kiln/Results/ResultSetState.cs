@@ -140,6 +140,25 @@ internal sealed record ResultSetState
 
     private static readonly CellFormatOptions SampleOptions = new(MaxTextLength: MaxColumnText + 1);
 
+    /// <summary>A finished set of rows that did not come from a run (a watch's).</summary>
+    public static ResultSetState Of(IReadOnlyList<ColumnInfo> columns, IReadOnlyList<object?[]> rows) =>
+        From(new ResultSetStarted(0, 0, columns), 0, 0).AddRows(rows).Complete();
+
+    /// <summary>
+    /// The same query's rows read again: with the same columns the cursor, scroll, sort and filter stay; with others there is
+    /// nothing they could mean, and the grid starts over.
+    /// </summary>
+    public ResultSetState Refreshed(IReadOnlyList<ColumnInfo> columns, IReadOnlyList<object?[]> rows)
+    {
+        var fresh = Of(columns, rows).WithViewport(Grid.ViewportHeight, Grid.ViewportWidth);
+        if (!Columns.Select(c => (c.Name, c.TypeName)).SequenceEqual(columns.Select(c => (c.Name, c.TypeName)))) return fresh;
+        var view = GridView.Build(fresh.Rows, columns, View.SortColumn, View.Descending, View.FilterText);
+        var grid = Grid.WithRowCount(view.Order?.Length ?? rows.Count);
+        // An empty table that has rows now: the cursor had no row to be on.
+        if (grid is { RowCount: > 0, SelectedIndex: < 0 }) grid = grid.MoveTo(0, grid.SelectedColumn);
+        return (fresh with { View = view, FilterInput = FilterInput, Grid = grid }).WithMetrics();
+    }
+
     /// <summary>The set after the runner reported its end.</summary>
     public ResultSetState Complete() => this with { Completed = true };
 }
