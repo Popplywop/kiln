@@ -109,6 +109,17 @@ internal static class SqlKeywords
         return new CompletionItem(text, CompletionKind.Function, text, "built-in") { Rank = 2 };
     });
 
+    private static readonly CompletionItem[] System = [.. new (string Name, string What)[]
+        {
+            ("@@ROWCOUNT", "rows the last statement affected"), ("@@ERROR", "the last statement's error number"), ("@@TRANCOUNT", "open transactions"),
+            ("@@IDENTITY", "the session's last identity value"), ("@@FETCH_STATUS", "how the last FETCH went"), ("@@SPID", "this session's id"),
+            ("@@SERVERNAME", "the server"), ("@@VERSION", "the server's version"), ("@@NESTLEVEL", "how deep in procedures"),
+            ("@@PROCID", "the current module's id"), ("@@LANGUAGE", "the session's language"), ("@@DATEFIRST", "the first day of the week"),
+        }.Select((v, i) => new CompletionItem(v.Name, CompletionKind.Variable, v.Name, v.What) { Rank = 0, Order = i })];
+
+    /// <summary>The server's own <c>@@</c> values that scripts use.</summary>
+    public static IEnumerable<CompletionItem> SystemVariables() => System;
+
     /// <summary>Every keyword and type: the fallback where nothing more is known.</summary>
     public static IEnumerable<CompletionItem> AnyWords(KeywordCase c) =>
         StatementStart(c).Concat(ExpressionWords(c)).Concat(AfterTableWords(c)).Concat(TypeWords(c)).DistinctBy(i => i.Label, StringComparer.Ordinal);

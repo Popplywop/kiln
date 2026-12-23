@@ -240,6 +240,9 @@ internal sealed partial record KilnModel
         if (open.Choices == 0) return null;
         switch (key.Key)
         {
+            // The word is already what would be put in its place: there is nothing to accept, and Enter is a new line.
+            case ConsoleKey.Enter when !key.Shift && IsWritten(open):
+                return null;
             case ConsoleKey.Enter or ConsoleKey.Tab when !key.Shift:
                 return AcceptCompletion(open);
             case ConsoleKey.UpArrow or ConsoleKey.DownArrow when !key.Shift:
@@ -258,6 +261,12 @@ internal sealed partial record KilnModel
                 }
         }
         return null;
+    }
+
+    private bool IsWritten(CompletionState open)
+    {
+        var line = Editor.Text.Lines[open.Row];
+        return open.Picked is { SnippetName: null } picked && open.EndCol <= line.Length && line[open.StartCol..open.EndCol] == picked.InsertText;
     }
 
     // The span goes in as one Insert, so Ctrl+Z gives back the word as it was typed.
@@ -297,7 +306,8 @@ internal sealed partial record KilnModel
         bool show;
         if (typed == '.') show = true;
         else if (wasOpen) show = list.StartCol == startBefore && (list.Prefix.Length > 0 || afterDot || bracketed);
-        else show = list.Prefix.Length >= 2;
+        // An @ alone is enough: it can only be a variable, and they are few.
+        else show = list.Prefix.Length >= 2 || list.Prefix == "@";
         return (model with { Completion = show ? list : null }, cmd);
     }
 }

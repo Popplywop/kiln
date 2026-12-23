@@ -486,6 +486,46 @@ public class KilnModelCompletionTests
         Assert.Equal("Autocomplete off", off.Notice);
         Assert.True(Send(off, new ToggleAutocompleteMsg()).StoredSettings.Autocomplete);
     }
+
+    // ── Variables ────────────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void An_at_sign_opens_the_list_of_variables_and_tab_takes_one(bool vim)
+    {
+        var m = Type(Model("DECLARE @total int, @from date; SELECT ", vim), "@");
+        Assert.Equal(["@total", "@from"], Labels(m));
+        m = Send(Type(m, "f"), Tab);
+        Assert.EndsWith("SELECT @from", m.Editor.FullText);
+        Assert.Null(m.ActiveCompletion);
+    }
+
+    [Fact]
+    public void Naming_a_variable_opens_nothing_so_enter_and_tab_stay_the_editors()
+    {
+        var m = Type(Model("DECLARE @total int, "), "@to");
+        Assert.Null(m.ActiveCompletion);
+        Assert.EndsWith("@to\n", Send(m, Enter).Editor.FullText);
+    }
+
+    [Fact]
+    public void Enter_after_a_whole_name_is_a_new_line_and_not_a_longer_name()
+    {
+        var m = Type(Model("DECLARE @i int, @id int; SELECT "), "@i");
+        Assert.Equal(["@i", "@id"], Labels(m));
+        Assert.EndsWith("SELECT @i\n", Send(m, Enter).Editor.FullText);
+        // Unless the longer one was chosen.
+        Assert.EndsWith("SELECT @id", Send(Send(m, Down), Enter).Editor.FullText);
+    }
+
+    [Fact]
+    public void Enter_after_a_whole_column_name_is_a_new_line_too()
+    {
+        var m = Type(Model("SELECT * FROM Sales.SalesOrderHeader soh WHERE soh."), "OrderDate");
+        Assert.Equal("OrderDate", Labels(m)[0]);
+        Assert.EndsWith("soh.OrderDate\n", Send(m, Enter).Editor.FullText);
+    }
 }
 
 internal static class ModelCompletionExtensions
