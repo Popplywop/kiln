@@ -410,8 +410,34 @@ public class DebuggerModelTests
         Assert.NotEqual(Kiln.Views.Theming.Theme.CurrentSearchMatchStyle.Bg, Kiln.Views.DebugView.Current.Bg);
         Assert.Null(screen.StyleAt(col, row - 1).Bg);
         Assert.False(screen.AnyReverse);
-        // It is drawn in the lines, not passed as search highlights.
-        Assert.Null(Frame.Focusable<ConsoleForge.Widgets.TextArea>(m.View()).Single().Highlights);
+        // It is a mark of the text area's, not passed as search highlights.
+        var area = Frame.Focusable<ConsoleForge.Widgets.TextArea>(m.View()).Single();
+        Assert.Null(area.Highlights);
+        var mark = Assert.Single(area.Marks!);
+        Assert.Equal(new ConsoleForge.Widgets.TextMark(1, 0, "SET @i = @i + 1;".Length, Kiln.Views.DebugView.Current), mark);
+    }
+
+    [Fact]
+    public void A_statement_over_several_lines_is_marked_on_each_from_its_indent_to_its_end()
+    {
+        const string script = "DECLARE @i int =\n    1 +\n    2;\nSELECT @i AS i;";
+        var m = Send(On(script), AltF5);
+        Assert.Equal(1, PausedLine(m));
+        var marks = Frame.Focusable<ConsoleForge.Widgets.TextArea>(m.View()).Single().Marks!;
+        Assert.Equal([0, 1, 2], marks.Select(k => k.Row));
+        Assert.Equal([0, 4, 4], marks.Select(k => k.StartCol));
+        Assert.Equal(["DECLARE @i int =".Length, "    1 +".Length], marks.Take(2).Select(k => k.EndCol));
+        Assert.All(marks, k => Assert.Equal(Kiln.Views.DebugView.Current, k.Style));
+
+        var screen = TextScreen.Paint(m.View(), m.Width, m.Height, Kiln.Views.Theming.Theme);
+        var first = Array.FindIndex(screen.Lines, l => l.Contains("DECLARE @i int ="));
+        var declare = screen.Lines[first].IndexOf("DECLARE", StringComparison.Ordinal);
+        Assert.Equal(Kiln.Views.DebugView.Current.Bg, screen.StyleAt(declare, first).Bg);
+        Assert.Equal(Kiln.Views.DebugView.Current.Bg, screen.StyleAt(declare + 4, first + 1).Bg); // "1"
+        Assert.Equal(Kiln.Views.DebugView.Current.Bg, screen.StyleAt(declare + 4, first + 2).Bg); // "2"
+        Assert.Null(screen.StyleAt(declare, first + 1).Bg); // the indent is not the statement's
+        Assert.Null(screen.StyleAt(declare, first + 3).Bg); // nor is the next statement
+        Assert.False(screen.AnyReverse);
     }
 
     [Fact]
@@ -423,6 +449,7 @@ public class DebuggerModelTests
         Assert.NotNull(m.Find);
         var area = Frame.Focusable<ConsoleForge.Widgets.TextArea>(m.View()).Single();
         Assert.NotNull(area.Highlights);
+        Assert.Single(area.Marks!); // the statement is still marked under the matches
         var screen = TextScreen.Paint(m.View(), m.Width, m.Height, Kiln.Views.Theming.Theme);
         var row = Array.FindIndex(screen.Lines, l => l.Contains("SET @i = @i + 1;"));
         var line = screen.Lines[row];
@@ -445,5 +472,16 @@ public class DebuggerModelTests
         Assert.Equal(Kiln.Views.Theming.Theme.SelectedRowInactiveStyle.Bg, idle.StyleAt(col, row).Bg);
         Assert.Equal(Kiln.Views.Theming.Accent.Fg, focused.StyleAt(col, row).Fg); // the name keeps its colour
         Assert.False(focused.AnyReverse);
+    }
+
+    [Fact]
+    public void Under_sixteen_colours_the_locals_cursor_row_is_reverse_video_as_a_lists_is()
+    {
+        var m = Answer(Send(Send(On(), AltF5), Key(ConsoleKey.F10)), ("@i", 1)) with { Focus = Pane.Results };
+        var screen = TextScreen.Paint(m.View(), m.Width, m.Height, Kiln.Views.Theming.Theme, ConsoleForge.Styling.ColorProfile.Ansi);
+        var row = Array.FindLastIndex(screen.Lines, l => l.Contains(" @i ") && l.Contains("int"));
+        var col = screen.Lines[row].IndexOf("@i", StringComparison.Ordinal);
+        Assert.True(screen.StyleAt(col, row).IsReverse);
+        Assert.Null(screen.StyleAt(col, row).Bg);
     }
 }

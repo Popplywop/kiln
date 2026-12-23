@@ -80,6 +80,32 @@ public class DebugFramesModelTests
     }
 
     [Fact]
+    public void The_statement_paused_on_in_the_procedure_is_marked_in_its_text()
+    {
+        var m = InProc();
+        var area = Frame.Focusable<ConsoleForge.Widgets.TextArea>(m.View()).Single();
+        var mark = Assert.Single(area.Marks!);
+        Assert.Equal(new ConsoleForge.Widgets.TextMark(3, 4, "    SET @b = @a + @b;".Length, Kiln.Views.DebugView.Current), mark);
+
+        var screen = TextScreen.Paint(m.View(), m.Width, m.Height, Kiln.Views.Theming.Theme);
+        var row = Array.FindIndex(screen.Lines, l => l.Contains("SET @b = @a + @b;"));
+        var set = screen.Lines[row].IndexOf("SET", StringComparison.Ordinal);
+        Assert.Equal(Kiln.Views.DebugView.Current.Bg, screen.StyleAt(set, row).Bg);
+        Assert.Null(screen.StyleAt(set, row + 1).Bg); // RETURN 7 is not current
+        Assert.False(screen.AnyReverse);
+    }
+
+    [Fact]
+    public void A_statement_that_failed_is_marked_where_the_debugger_stopped_on_it()
+    {
+        var m = Press(Press(On("PRINT 1;\nPRINT 1/0;\nPRINT 2;"), Key(ConsoleKey.F10)), Key(ConsoleKey.F5));
+        Assert.Equal(2, PausedLine(m));
+        Assert.NotNull(m.Debugger.Session!.State.Error);
+        var mark = Assert.Single(Frame.Focusable<ConsoleForge.Widgets.TextArea>(m.View()).Single().Marks!);
+        Assert.Equal(new ConsoleForge.Widgets.TextMark(1, 0, "PRINT 1/0;".Length, Kiln.Views.DebugView.Current), mark);
+    }
+
+    [Fact]
     public void Shift_F11_returns_to_the_script_with_the_output_handed_back()
     {
         var m = Press(InProc(), ShiftF11);

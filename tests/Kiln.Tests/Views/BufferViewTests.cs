@@ -47,7 +47,7 @@ public class BufferViewTests
         Assert.Equal(Theming.Accent.Fg, active.Style.Bg);
         Assert.NotNull(active.Style.Fg);
         Assert.NotEqual(Theming.Accent.Fg, active.Style.Fg);
-        Assert.False(TextScreen.IsReverse(active.Style));
+        Assert.False(active.Style.IsReverse);
         Assert.Null(idle.Style.Bg);
         Assert.Equal(Theming.Warning, strip.Spans.First(s => s.Text == " ●").Style);
     }

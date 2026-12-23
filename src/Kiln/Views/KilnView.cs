@@ -85,7 +85,9 @@ internal static class KilnView
             // DisplayText keeps the real cursor and puts only the far end of a Visual selection in the
             // anchor; the highlight runs on past the cursor to this end, so it covers the cursor's character.
             SelectionEnd = vim?.HighlightEnd,
-            StyledLines = Styled(m),
+            StyledLines = e.Highlight,
+            // The statement the debugger is paused on: a background of its own, under the find matches and the selection.
+            Marks = DebugView.Marks(m),
             // Find matches are the framework's search highlights: the theme's Search and CurSearch backgrounds over the
             // syntax colours, drawn whether or not the editor has the keys (the find bar has them while it is open).
             Highlights = matches,
@@ -119,16 +121,6 @@ internal static class KilnView
         var (budget, right) = BufferStrip.Budget(m);
         return box with { Title = "", StyledTitle = BufferStrip.Build(m.Tabs, budget), StyledTitleRight = right };
     }
-
-    /// <summary>The lines as the editor draws them: syntax colours, with the statement the debugger is paused on laid over.</summary>
-    /// <remarks>
-    /// The paused statement is a background of Kiln's own (<see cref="DebugView.Current"/>) rather than a search highlight: it
-    /// can cover several lines, and <c>TextArea</c> marks only one highlight as current, so the rest would read as find matches.
-    /// </remarks>
-    internal static IReadOnlyList<StyledText>? Styled(KilnModel m) =>
-        DebugView.PausedOn(m) is { } span
-            ? new MatchHighlight(m.Editor.Text.Lines, m.Editor.Highlight, DebugView.StatementMatches(span, m.Editor.Text.Lines), -1, DebugView.Current, DebugView.Current)
-            : m.Editor.Highlight;
 
     /// <summary>The find bar's matches when they are for this text, else null.</summary>
     internal static IReadOnlyList<ConsoleForge.Widgets.TextHighlight>? Matches(KilnModel m) =>
@@ -247,7 +239,7 @@ internal static class KilnView
         if (r.Log.Count == 0) return new TextBlock("No messages.", Theming.Muted);
         var first = Math.Min(r.LogScroll.ScrollOffset, Math.Max(0, r.Log.Count - 1));
         var count = Math.Min(Math.Max(1, r.LogScroll.ViewportHeight), r.Log.Count - first);
-        var spans = new List<StyledSpan>(count);
+        var lines = new List<StyledText>(count);
         for (var i = 0; i < count; i++)
         {
             var line = r.Log[first + i];
@@ -257,11 +249,10 @@ internal static class KilnView
                 LogKind.Rows or LogKind.Meta or LogKind.Stats => Theming.Muted,
                 _ => Style.Default,
             };
-            // The line Enter would go to from, dimmer while the pane does not have the keys, as the grid's cursor is.
-            if (first + i == r.LogScroll.SelectedIndex) style = Theming.SelectedRow(focused).Inherit(style);
-            spans.Add(new StyledSpan(line.Text, style));
-            if (i < count - 1) spans.Add(new StyledSpan("\n"));
+            lines.Add(new StyledText([new StyledSpan(line.Text, style)]));
         }
-        return new TextBlock(new StyledText(spans)) { Wrap = false };
+        // The line Enter would go to from, dimmer while the pane does not have the keys, as the grid's cursor is.
+        var selected = r.LogScroll.SelectedIndex - first;
+        return new RowBlock(lines, selected >= 0 && selected < count ? selected : -1, focused);
     }
 }

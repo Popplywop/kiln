@@ -30,7 +30,7 @@ internal sealed partial record KilnModel
             case KeyMsg { Key: ConsoleKey.Tab }:
                 return Typed(o, Completed(o), keepPick: false);
             case KeyMsg { Key: ConsoleKey.UpArrow or ConsoleKey.DownArrow or ConsoleKey.PageUp or ConsoleKey.PageDown } k:
-                return this with { Overlay = o with { Selection = (o.Selection ?? new ListState()).HandleKey(k), Picked = true } };
+                return this with { Overlay = o with { Selection = (o.Selection ?? new ListState(o.Matches.Count, -1, 0, OpenFileOverlay.Rows)).HandleKey(k) } };
             case KeyMsg k:
                 return Typed(o, o.Path.HandleKey(k));
             case PasteMsg p:

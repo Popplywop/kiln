@@ -70,8 +70,10 @@ internal sealed record SaveProfileOverlay(TextInputState Name, string? Error = n
 /// <param name="ListedDirectory">The directory <paramref name="Entries"/> belong to, or null before the first listing arrives.</param>
 /// <param name="Requested">The directory a listing is being read for, or null when none is in flight.</param>
 /// <param name="Entries">Everything in <paramref name="ListedDirectory"/>.</param>
-/// <param name="Selection">The highlighted match.</param>
-/// <param name="Picked">Whether the user moved the highlight, so Enter takes it rather than the typed text.</param>
+/// <param name="Selection">
+/// The highlighted match. No row (-1) until the user moves the highlight: until then Enter opens the typed text, so no row
+/// looks chosen.
+/// </param>
 /// <param name="Error">Why the last attempt to open failed, shown in the prompt.</param>
 /// <param name="ListError">Why the directory could not be listed (it may just not exist yet while a path is half typed).</param>
 /// <param name="Reading">The path being read once Enter was pressed, or null.</param>
@@ -84,7 +86,6 @@ internal sealed record OpenFileOverlay(
     string? Requested = null,
     IReadOnlyList<DirEntry>? Entries = null,
     ListState? Selection = null,
-    bool Picked = false,
     string? Error = null,
     string? ListError = null,
     string? Reading = null,
@@ -97,13 +98,15 @@ internal sealed record OpenFileOverlay(
     /// <summary>The entries that start with the typed name.</summary>
     public IReadOnlyList<DirEntry> Matches => Entries is null ? [] : PathPrompt.Matches(Entries, Path.Value);
 
-    /// <summary>The highlighted match, if any.</summary>
-    public DirEntry? Highlighted => Matches is { Count: > 0 } m ? m[Math.Clamp((Selection ?? new ListState()).SelectedIndex, 0, m.Count - 1)] : null;
+    /// <summary>Whether the user moved the highlight, so Enter takes it rather than the typed text.</summary>
+    public bool Picked => Selection is { HasSelection: true };
 
-    /// <summary>The selection fitted to the current matches.</summary>
+    /// <summary>The highlighted match, or the first while none is: what Tab completes to.</summary>
+    public DirEntry? Highlighted => Matches is { Count: > 0 } m ? m[Math.Clamp(Selection?.SelectedIndex ?? 0, 0, m.Count - 1)] : null;
+
+    /// <summary>The selection fitted to the current matches: on the first once picked, else on none.</summary>
     public OpenFileOverlay Refitted(bool resetPick) => this with
     {
-        Selection = new ListState(Matches.Count, 0, 0, Rows),
-        Picked = !resetPick && Picked,
+        Selection = new ListState(Matches.Count, !resetPick && Picked ? 0 : -1, 0, Rows),
     };
 }

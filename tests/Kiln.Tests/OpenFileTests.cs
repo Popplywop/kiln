@@ -108,15 +108,19 @@ public class OpenFileTests
     public void Arrow_keys_pick_an_entry_and_enter_opens_it_or_descends_into_a_directory()
     {
         var m = Opened(InMain());
-        m = Send(m, Key(ConsoleKey.DownArrow));
+        Assert.False(Prompt(m).Picked);
+        Assert.Equal(-1, Prompt(m).Selection!.SelectedIndex);
+        m = Send(m, Key(ConsoleKey.DownArrow)); // the first Down marks the first entry
         Assert.True(Prompt(m).Picked);
+        Assert.Equal("sub", Prompt(m).Highlighted?.Name);
+        m = Send(m, Key(ConsoleKey.DownArrow));
         Assert.Equal("a.sql", Prompt(m).Highlighted?.Name);
 
         var (reading, cmd) = Step(m, Key(ConsoleKey.Enter, '\r'));
         Assert.Equal("/work/a.sql", Prompt(reading).Reading);
         Assert.NotNull(cmd);
 
-        var up = Send(Opened(InMain()), Key(ConsoleKey.DownArrow));
+        var up = Send(Send(Opened(InMain()), Key(ConsoleKey.DownArrow)), Key(ConsoleKey.DownArrow));
         up = Send(up, Key(ConsoleKey.UpArrow)); // back on "sub"
         var (entered, listing) = Step(up, Key(ConsoleKey.Enter, '\r'));
         Assert.Equal("sub/", Prompt(entered).Path.Value);

@@ -209,7 +209,7 @@ internal sealed partial record KilnModel
         var col = Editor.Text.CursorCol;
         var start = col - (offset - result.Start);
         return new CompletionState(ActiveId, Editor.Version, row, start, start + (result.End - result.Start), col, result.Prefix, result.Items,
-            new ListState(result.Items.Count, 0, 0, Math.Min(result.Items.Count, CompletionState.Rows)), result.Needs);
+            CompletionState.PickFor(result.Items), result.Needs);
     }
 
     // Ctrl+Space: the list at the cursor whatever the setting, or a word to say why not.

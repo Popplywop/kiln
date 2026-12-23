@@ -12,8 +12,9 @@ internal sealed class TextScreen : IRenderContext
     private readonly char[][] _cells;
     private readonly Style[][] _styles;
 
-    public TextScreen(int width, int height, Theme? theme = null, ResolvedLayout? layout = null)
+    public TextScreen(int width, int height, Theme? theme = null, ResolvedLayout? layout = null, ColorProfile profile = ColorProfile.TrueColor)
     {
+        ColorProfile = profile;
         Layout = layout ?? new ResolvedLayout();
         Theme = theme ?? Theme.Default;
         Region = new Region(0, 0, width, height);
@@ -23,7 +24,7 @@ internal sealed class TextScreen : IRenderContext
 
     public Region Region { get; }
     public Theme Theme { get; }
-    public ColorProfile ColorProfile => ColorProfile.TrueColor;
+    public ColorProfile ColorProfile { get; }
     public ResolvedLayout Layout { get; }
     public CursorDescriptor? Cursor { get; private set; }
 
@@ -48,22 +49,7 @@ internal sealed class TextScreen : IRenderContext
     public Style StyleAt(int col, int row) => _styles[row][col];
 
     /// <summary>Whether any cell was written in reverse video.</summary>
-    public bool AnyReverse => _styles.Any(row => row.Any(IsReverse));
-
-    /// <summary>
-    /// Whether <paramref name="style"/> draws in reverse video. <c>Style</c> has no public read-back for it, so this reads
-    /// the SGR codes it renders with (attributes only), where 7 is reverse.
-    /// </summary>
-    public static bool IsReverse(Style style)
-    {
-        var sgr = style.Render("x", ColorProfile.NoColor);
-        for (var at = sgr.IndexOf("\e[", StringComparison.Ordinal); at >= 0; at = sgr.IndexOf("\e[", at + 2, StringComparison.Ordinal))
-        {
-            var end = sgr.IndexOf('m', at);
-            if (end > at && sgr[(at + 2)..end].Split(';').Contains("7")) return true;
-        }
-        return false;
-    }
+    public bool AnyReverse => _styles.Any(row => row.Any(s => s.IsReverse));
 
     public string[] Lines => [.. _cells.Select(r => new string(r).TrimEnd())];
 
@@ -76,9 +62,9 @@ internal sealed class TextScreen : IRenderContext
     }
 
     /// <summary>Draws <paramref name="widget"/> and returns the screen itself, for tests that look at styles.</summary>
-    public static TextScreen Paint(IWidget widget, int width, int height, Theme? theme = null)
+    public static TextScreen Paint(IWidget widget, int width, int height, Theme? theme = null, ColorProfile profile = ColorProfile.TrueColor)
     {
-        var screen = new TextScreen(width, height, theme);
+        var screen = new TextScreen(width, height, theme, profile: profile);
         widget.Render(screen);
         return screen;
     }
