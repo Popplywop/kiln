@@ -85,7 +85,9 @@ internal static class KilnView
             // DisplayText keeps the real cursor and puts only the far end of a Visual selection in the
             // anchor; the highlight runs on past the cursor to this end, so it covers the cursor's character.
             SelectionEnd = vim?.HighlightEnd,
-            StyledLines = Styled(m),
+            StyledLines = e.Highlight,
+            // The statement the debugger is paused on: a background of its own, under the find matches and the selection.
+            Marks = DebugView.Marks(m),
             // Find matches are the framework's search highlights: the theme's Search and CurSearch backgrounds over the
             // syntax colours, drawn whether or not the editor has the keys (the find bar has them while it is open).
             Highlights = matches,
@@ -119,16 +121,6 @@ internal static class KilnView
         var (budget, right) = BufferStrip.Budget(m);
         return box with { Title = "", StyledTitle = BufferStrip.Build(m.Tabs, budget), StyledTitleRight = right };
     }
-
-    /// <summary>The lines as the editor draws them: syntax colours, with the statement the debugger is paused on laid over.</summary>
-    /// <remarks>
-    /// The paused statement is a background of Kiln's own (<see cref="DebugView.Current"/>) rather than a search highlight: it
-    /// can cover several lines, and <c>TextArea</c> marks only one highlight as current, so the rest would read as find matches.
-    /// </remarks>
-    internal static IReadOnlyList<StyledText>? Styled(KilnModel m) =>
-        DebugView.PausedOn(m) is { } span
-            ? new MatchHighlight(m.Editor.Text.Lines, m.Editor.Highlight, DebugView.StatementMatches(span, m.Editor.Text.Lines), -1, DebugView.Current, DebugView.Current)
-            : m.Editor.Highlight;
 
     /// <summary>The find bar's matches when they are for this text, else null.</summary>
     internal static IReadOnlyList<ConsoleForge.Widgets.TextHighlight>? Matches(KilnModel m) =>

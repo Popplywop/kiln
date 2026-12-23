@@ -31,21 +31,26 @@ internal static class DebugView
     public static DebugFrame? ShownFrame(KilnModel m) => m.ShownDebugFrame;
 
     /// <summary>
-    /// The current statement as find-style matches, one per line it covers, so <see cref="MatchHighlight"/> can lay a background
-    /// over the syntax colours. Only the lines in <paramref name="from"/>..<paramref name="to"/> (0-based rows) are built.
+    /// The statement the editor is paused on as text marks, one per line it covers, from its first column on its first line
+    /// to its last column on its last, and from the indent on the lines between: the statement's own text, as Visual Studio
+    /// marks it, rather than whole rows. Null when not paused. Find matches and the selection draw over them.
     /// </summary>
-    public static IReadOnlyList<Match> StatementMatches(SourceSpan span, IReadOnlyList<string> lines)
+    public static IReadOnlyList<TextMark>? Marks(KilnModel m) =>
+        PausedOn(m) is { } span ? StatementMarks(span, m.Editor.Text.Lines) : null;
+
+    /// <summary>The marks of <paramref name="span"/> over <paramref name="lines"/>, in row order as <c>TextArea.Marks</c> wants.</summary>
+    public static IReadOnlyList<TextMark> StatementMarks(SourceSpan span, IReadOnlyList<string> lines)
     {
-        var matches = new List<Match>();
+        var marks = new List<TextMark>();
         for (var line = span.StartLine; line <= span.EndLine && line <= lines.Count; line++)
         {
             var row = line - 1;
             var text = lines[row];
             var start = line == span.StartLine ? Math.Min(span.StartColumn, text.Length) : Indent(text);
             var end = line == span.EndLine ? Math.Min(span.EndColumn, text.Length) : text.Length;
-            if (end > start) matches.Add(new Match(row, start, end - start));
+            if (end > start) marks.Add(new TextMark(row, start, end, Current));
         }
-        return matches;
+        return marks;
     }
 
     private static int Indent(string text)
