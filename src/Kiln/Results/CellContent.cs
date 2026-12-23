@@ -129,7 +129,7 @@ internal sealed record CellContent(CellKind Kind, string Text, string Raw, strin
         }
     }
 
-    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private static readonly JsonWriterOptions Indented = new() { Indented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary><paramref name="json"/> indented, or null when it is not valid JSON.</summary>
     public static string? PrettyJson(string json)
@@ -137,7 +137,9 @@ internal sealed record CellContent(CellKind Kind, string Text, string Raw, strin
         try
         {
             using var doc = JsonDocument.Parse(json);
-            return JsonSerializer.Serialize(doc.RootElement, Indented);
+            using var text = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(text, Indented)) doc.RootElement.WriteTo(writer);
+            return Encoding.UTF8.GetString(text.GetBuffer(), 0, (int)text.Length);
         }
         catch (JsonException)
         {

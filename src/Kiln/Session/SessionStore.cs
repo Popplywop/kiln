@@ -1,6 +1,9 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
+
+using Kiln.Data.Connections;
 
 namespace Kiln.Session;
 
@@ -11,16 +14,25 @@ namespace Kiln.Session;
 /// a crash leaves the old session or the new one, never half of one; the autosave files are written before the file
 /// that names them for the same reason.
 /// </summary>
-internal sealed class SessionStore
+internal sealed partial class SessionStore
 {
-    private static readonly JsonSerializerOptions Json = new()
+    // Generated, not reflection: an ahead-of-time compiled Kiln has none.
+    private static readonly JsonTypeInfo<SessionFile> Json = new SessionJson(new JsonSerializerOptions
     {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.Never,
-        Converters = { new JsonStringEnumConverter() },
+        Converters =
+        {
+            new JsonStringEnumConverter<AuthenticationKind>(),
+            new JsonStringEnumConverter<EncryptMode>(),
+            new JsonStringEnumConverter<ConnectionEnvironment>(),
+        },
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
+    }).SessionFile;
+
+    [JsonSerializable(typeof(SessionFile))]
+    private sealed partial class SessionJson : JsonSerializerContext;
 
     // What is on disk for each autosaved buffer, by id: writing is skipped while the version stands and the file is there.
     private readonly Dictionary<int, int> _written = [];
@@ -59,7 +71,7 @@ internal sealed class SessionStore
         try
         {
             using var stream = File.OpenRead(SessionPath);
-            var file = JsonSerializer.Deserialize<SessionFile>(stream, Json);
+            var file = JsonSerializer.Deserialize(stream, Json);
             if (file is null || file.Buffers is null) { problem = "Ignoring session.json: it is empty."; return null; }
             if (file.Version > SessionFile.CurrentVersion) { problem = "Ignoring session.json: it is from a newer Kiln."; return null; }
             return file;

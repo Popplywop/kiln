@@ -161,4 +161,18 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(Kiln.Data.Scripting.KeywordCase.Upper, settings.Format.KeywordCase);
         Assert.Equal(8, settings.Format.ToOptions().EffectiveIndentSize);
     }
+
+    // The generated JSON reader ignores the initializer of an init-only property the file leaves out, so a setting added
+    // with init would load as false, 0 or null. Every level that has settings is here, empty.
+    [Fact]
+    public void Everything_the_file_leaves_out_loads_as_its_default()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory("kiln-settings-").FullName, "settings.json");
+        File.WriteAllText(path, """{ "explorer": {}, "format": {}, "snippets": { "x": {} } }""");
+        var loaded = new SettingsStore(path).Load(out var problem);
+        Assert.Null(problem);
+        Assert.Equal(new SnippetSetting(), Assert.Single(loaded.Snippets).Value);
+        var defaults = new KilnSettings();
+        Assert.Equal(defaults, loaded with { Snippets = defaults.Snippets });
+    }
 }

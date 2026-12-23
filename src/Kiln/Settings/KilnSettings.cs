@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 using Kiln.Data.Scripting;
 
@@ -9,79 +10,84 @@ namespace Kiln.Settings;
 /// What the user has chosen to keep between runs. A plain value with no passwords or paths worth
 /// protecting; the file is read once at launch and rewritten by a command when a setting changes.
 /// </summary>
+/// <remarks>
+/// The properties here and in the records below have <c>set</c> only for the generated JSON reader: it gives an
+/// <c>init</c> property the file leaves out the type's default, not the one written here, which would turn off everything
+/// that is on by default. Kiln itself changes settings with <c>with</c>, never by assigning.
+/// </remarks>
 internal sealed record KilnSettings
 {
     /// <summary>Whether the editor takes Vim keys.</summary>
-    public bool Vim { get; init; }
+    public bool Vim { get; set; }
 
     /// <summary>
     /// Whether Vim's yanks and deletes also go to the system clipboard (Neovim's
     /// <c>clipboard=unnamedplus</c>). On when the file does not say, since copying out of an editor
     /// into the rest of the desktop is what people expect first.
     /// </summary>
-    public bool VimClipboard { get; init; } = true;
+    public bool VimClipboard { get; set; } = true;
 
     /// <summary>
     /// Whether the completion list opens by itself while typing (after a <c>.</c> and after two letters of a
     /// word). Ctrl+Space opens it either way. On when the file does not say.
     /// </summary>
-    public bool Autocomplete { get; init; } = true;
+    public bool Autocomplete { get; set; } = true;
 
     /// <summary>
     /// Whether every run is appended to the history file. On when the file does not say, as a shell's history
     /// is; <c>"history": false</c> stops Kiln writing scripts to disk.
     /// </summary>
-    public bool History { get; init; } = true;
+    public bool History { get; set; } = true;
 
     /// <summary>
     /// Whether the terminal reports the mouse to Kiln (click to place the cursor or pick a cell, tab or buffer; wheel to
     /// scroll). On when the file does not say. While it is on, the terminal's own text selection needs Shift held
     /// (Option on macOS); <c>"mouse": false</c> gives that back.
     /// </summary>
-    public bool Mouse { get; init; } = true;
+    public bool Mouse { get; set; } = true;
 
     /// <summary>
     /// Whether the open buffers, their cursors and connections, and the text that is not saved to a file come back at the next
     /// launch (written to <c>session.json</c> and <c>autosave/</c> beside this file; never a password). On when the file does
     /// not say. <c>kiln --no-restore</c> skips reading it once.
     /// </summary>
-    public bool RestoreSession { get; init; } = true;
+    public bool RestoreSession { get; set; } = true;
 
     /// <summary>
     /// Whether the editor tints the cursor's line (Vim's <c>cursorline</c>), across the pane and its line number, while it has
     /// the keys. On when the file does not say, as most Vim users <c>set cursorline</c>; <c>"cursorLine": false</c> turns it off.
     /// </summary>
-    public bool CursorLine { get; init; } = true;
+    public bool CursorLine { get; set; } = true;
 
     /// <summary>
     /// When to ask before running an <c>UPDATE</c> or <c>DELETE</c> with no <c>WHERE</c>, a <c>DROP</c>, a <c>TRUNCATE</c> or an
     /// <c>ALTER TABLE ... DROP</c>: <c>"prod"</c> (only on a connection tagged prod, the default), <c>"always"</c> or <c>"never"</c>.
     /// </summary>
     [JsonConverter(typeof(DangerGuardConverter))]
-    public DangerGuard ConfirmDangerous { get; init; } = DangerGuard.Prod;
+    public DangerGuard ConfirmDangerous { get; set; } = DangerGuard.Prod;
 
     /// <summary>
     /// Seconds a batch may run before it is stopped with "Query timed out"; 0 (the default, as in SSMS) for no limit. A saved
     /// connection's own value, and <c>:set timeout=N</c> for one buffer, come before this. Reads of the schema have their own.
     /// </summary>
-    public int QueryTimeoutSeconds { get; init; }
+    public int QueryTimeoutSeconds { get; set; }
 
     /// <summary>
     /// Most rows kept of each result set; 0 (the default, as in SSMS) for no limit. Rows past it are read and dropped, not
     /// shown, and the Messages tab says so. A saved connection's own value, and <c>:set maxrows=N</c> for one buffer, come before this.
     /// </summary>
-    public int MaxRows { get; init; }
+    public int MaxRows { get; set; }
 
     /// <summary>
     /// The user's snippets by name, over the built-in ones (a name that is a built-in's replaces it; an empty body removes it).
     /// </summary>
-    public IReadOnlyDictionary<string, SnippetSetting?> Snippets { get; init; } = new Dictionary<string, SnippetSetting?>();
+    public IReadOnlyDictionary<string, SnippetSetting?> Snippets { get; set; } = new Dictionary<string, SnippetSetting?>();
 
     /// <summary>The object explorer's visibility and width.</summary>
-    public ExplorerSettings Explorer { get; init; } = new();
+    public ExplorerSettings Explorer { get; set; } = new();
 
     /// <summary>How "format document" and "format selection" lay out T-SQL.</summary>
-    public FormatSettings Format { get; init; } = new();
+    public FormatSettings Format { get; set; } = new();
 }
 
 /// <summary>
@@ -92,10 +98,10 @@ internal sealed record SnippetSetting
 {
     /// <summary>The text, in the placeholder syntax of <see cref="Data.Snippets.SnippetParser"/>; a JSON array of strings is joined with newlines.</summary>
     [JsonConverter(typeof(SnippetBodyConverter))]
-    public string Body { get; init; } = "";
+    public string Body { get; set; } = "";
 
     /// <summary>A line for the completion list; the name is shown when it is left out.</summary>
-    public string? Description { get; init; }
+    public string? Description { get; set; }
 }
 
 /// <summary>Reads a snippet body written as one string or as an array of lines.</summary>
@@ -131,10 +137,10 @@ internal sealed record ExplorerSettings
     /// <c>true</c> or <c>false</c> once the user has chosen with Ctrl+B or F2; null (the file says nothing) means
     /// automatic: shown in windows of <see cref="Kiln.KilnModel.AutoShowWidth"/> columns or more.
     /// </summary>
-    public bool? Visible { get; init; }
+    public bool? Visible { get; set; }
 
     /// <summary>Width in columns including the border; brought into range when the window is drawn.</summary>
-    public int Width { get; init; } = DefaultWidth;
+    public int Width { get; set; } = DefaultWidth;
 }
 
 /// <summary>
@@ -146,16 +152,16 @@ internal sealed record FormatSettings
 {
     /// <summary><c>"upper"</c> (default), <c>"lower"</c> or <c>"pascal"</c>; anything else means upper.</summary>
     [JsonConverter(typeof(KeywordCaseConverter))]
-    public KeywordCase KeywordCase { get; init; } = KeywordCase.Upper;
+    public KeywordCase KeywordCase { get; set; } = KeywordCase.Upper;
 
     /// <summary>Spaces per indent level, 1 to 8; 4 when left out.</summary>
-    public int Indent { get; init; } = 4;
+    public int Indent { get; set; } = 4;
 
     /// <summary>Line the bodies of clauses up in one column; off when left out.</summary>
-    public bool AlignClauseBodies { get; init; }
+    public bool AlignClauseBodies { get; set; }
 
     /// <summary>Put each AND/OR predicate of a WHERE or HAVING on its own line; on when left out.</summary>
-    public bool PredicatePerLine { get; init; } = true;
+    public bool PredicatePerLine { get; set; } = true;
 
     /// <summary>The options the formatter takes.</summary>
     public FormatOptions ToOptions() => new()
@@ -179,14 +185,18 @@ internal sealed class KeywordCaseConverter : JsonConverter<KeywordCase>
 }
 
 /// <summary>Reads and writes <see cref="KilnSettings"/> as <c>settings.json</c>, next to the saved connections.</summary>
-internal sealed class SettingsStore
+internal sealed partial class SettingsStore
 {
-    private static readonly JsonSerializerOptions Json = new()
+    // Generated, not reflection: an ahead-of-time compiled Kiln has none.
+    private static readonly JsonTypeInfo<KilnSettings> Json = new SettingsJson(new JsonSerializerOptions
     {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.Never,
-    };
+    }).KilnSettings;
+
+    [JsonSerializable(typeof(KilnSettings))]
+    private sealed partial class SettingsJson : JsonSerializerContext;
 
     /// <summary>A store over <paramref name="path"/>.</summary>
     public SettingsStore(string path)
@@ -214,7 +224,7 @@ internal sealed class SettingsStore
         try
         {
             using var stream = File.OpenRead(Path);
-            return JsonSerializer.Deserialize<KilnSettings>(stream, Json) ?? new KilnSettings();
+            return JsonSerializer.Deserialize(stream, Json) ?? new KilnSettings();
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
         {

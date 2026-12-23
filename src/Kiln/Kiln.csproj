@@ -12,6 +12,17 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/Popplywop/kiln</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- Reports code that needs reflection or run-time code generation in every build, not only when the release binaries are published. -->
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <!--
+    The release binaries: dotnet publish src/Kiln -c Release -r <rid> -p:PublishAot=true. Only on request, so the dotnet
+    tool and everyday builds stay ordinary .NET. Kiln's own code is held to it in every build (IsAotCompatible); what the
+    compiler still reports is inside SqlClient, ScriptDom and ConsoleForge (Entra sign-in, .NET types stored in the server, a
+    few rare options, the inspector), so there it only warns. "kiln" with its check option tests the result.
+  -->
+  <PropertyGroup Condition="'$(PublishAot)' == 'true'">
+    <IlcTreatWarningsAsErrors>false</IlcTreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />

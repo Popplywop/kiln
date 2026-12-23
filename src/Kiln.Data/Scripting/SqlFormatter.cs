@@ -34,6 +34,11 @@ namespace Kiln.Data.Scripting;
 /// </summary>
 public static class SqlFormatter
 {
+    // ScriptDom writes SET STATISTICS from Enum.GetValues(typeof(SetStatisticsOptions)), which an ahead-of-time compiler cannot
+    // see needs the enum's array type; without it the statement cannot be formatted in the release binaries. Asking for the
+    // values here keeps the type. It is the only such enum in ScriptDom's generator; SelfCheck formats one to be sure.
+    static SqlFormatter() => GC.KeepAlive(Enum.GetValues<SetStatisticsOptions>());
+
     /// <summary>Formats <paramref name="script"/> with <paramref name="options"/> (the defaults when null).</summary>
     public static FormatResult Format(string script, FormatOptions? options = null)
     {
