@@ -46,6 +46,10 @@ The release binaries are compiled ahead of time (`-p:PublishAot=true`), where no
 To release: set `<Version>` in `src/Kiln/Kiln.csproj`, merge, then push the tag `vX.Y.Z` (**only with the maintainer's
 go-ahead**, it publishes). `release.yml` builds, checks and attaches the binaries to a GitHub release.
 
+`install.sh` and `install.ps1` download from the latest release and are served from `main`, so a merge changes them for
+everyone at once. They rely on the archives' names, the files inside them and `SHA256SUMS`; `install.yml` runs them against
+the published release.
+
 ## Architecture rules
 
 Same rules as ConsoleForge, applied to an app:
