@@ -183,7 +183,6 @@ internal sealed partial record KilnModel
         if (Debugger.Session is not { } session) return this;
         var state = advance.State;
         var results = Results;
-        var editor = Editor;
         foreach (var note in state.Notes) results = results.Apply(new InfoMessage { BatchIndex = 0, Message = note });
         if (state is { Status: DebugStatus.Paused, Error: { } kilns, ErrorFromKiln: true })
         {
@@ -192,7 +191,6 @@ internal sealed partial record KilnModel
                 BatchIndex = 0, Message = kilns.Message, Number = kilns.Number, Severity = kilns.Severity, State = kilns.State,
                 ScriptLine = kilns.ScriptLine, LineNumber = kilns.Line ?? 0,
             });
-            if (kilns.ScriptLine is { } line) editor = editor with { RunErrorLines = editor.RunErrorLines.Add(line) };
             state = state with { ErrorFromKiln = false };
         }
         if (state is { Status: DebugStatus.Paused, Error: not null }) results = results.WithTab(ResultsTab.Messages);
@@ -201,11 +199,13 @@ internal sealed partial record KilnModel
         var model = (this with
         {
             Results = results,
-            Editor = editor,
             Debugger = Debugger with { Session = session, CallStack = Debugger.CallStack.WithCount(state.Frames.Count).MoveTo(0) },
             OpenTransactions = state.System.TranCount,
         }).WithFrameShown();
         session = model.Debugger.Session!;
+        // Marked once the editor shows the frame the error is in: its line is that frame's.
+        if (advance.State is { Status: DebugStatus.Paused, Error: { ScriptLine: { } errorLine }, ErrorFromKiln: true })
+            model = model with { Editor = model.Editor with { RunErrorLines = model.Editor.RunErrorLines.Add(errorLine) } };
 
         if (advance.Request is { } request)
             return session.StopRequested ? model.OpenEnd(finished: false) : model.StartDebugRun(new DebugStepWork(request, Results.Sets.Count + Results.PlanSets.Count), request.StartLine);
