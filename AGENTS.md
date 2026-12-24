@@ -43,12 +43,26 @@ The release binaries are compiled ahead of time (`-p:PublishAot=true`), where no
 - `native.yml` builds and checks both binaries on every pull request: Linux against SQL Server, Windows against LocalDB with
   integrated security.
 
+To build one locally, on the system it is for (needs clang on Linux, the Visual Studio C++ build tools on Windows):
+
+```bash
+dotnet publish src/Kiln -c Release -r linux-x64 -p:PublishAot=true -o out     # or win-x64
+out/Kiln --check
+```
+
 To release: set `<Version>` in `src/Kiln/Kiln.csproj`, merge, then push the tag `vX.Y.Z` (**only with the maintainer's
 go-ahead**, it publishes). `release.yml` builds, checks and attaches the binaries to a GitHub release.
 
 `install.sh` and `install.ps1` download from the latest release and are served from `main`, so a merge changes them for
 everyone at once. They rely on the archives' names, the files inside them and `SHA256SUMS`; `install.yml` runs them against
 the published release.
+
+## User docs
+
+The README is the front page: what Kiln is, how to install it, the few keys to know. Everything else is in `docs/`, one
+page per area, and changes with the behaviour it describes. Write for someone using Kiln: short sentences, tables and
+lists over paragraphs, no implementation detail. A new key also goes in `docs/keys.md`, a new setting in
+`docs/settings.md`, a new `:` command in `docs/vim.md`. `docs/demo.tape` records the README's demo.
 
 ## Architecture rules
 
