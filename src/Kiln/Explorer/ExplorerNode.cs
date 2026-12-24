@@ -5,6 +5,7 @@ using ConsoleForge.Core;
 using ConsoleForge.Styling;
 
 using Kiln.Data.Catalog;
+using Kiln.Data.Completion;
 using Kiln.Views;
 
 namespace Kiln.Explorer;
@@ -65,6 +66,42 @@ internal enum ExplorerKind
 
     /// <summary>A parameter.</summary>
     Parameter,
+
+    /// <summary>The triggers of a table or view.</summary>
+    Triggers,
+
+    /// <summary>The DDL triggers of a database.</summary>
+    DatabaseTriggers,
+
+    /// <summary>The triggers of the server itself: DDL and logon.</summary>
+    ServerTriggers,
+
+    /// <summary>A trigger, wherever it is; one of the server has no database.</summary>
+    Trigger,
+
+    /// <summary>The linked servers of the server.</summary>
+    LinkedServers,
+
+    /// <summary>A linked server, whose children are its databases.</summary>
+    LinkedServer,
+
+    /// <summary>A database of a linked server.</summary>
+    LinkedDatabase,
+
+    /// <summary>The tables of a linked server's database.</summary>
+    LinkedTables,
+
+    /// <summary>The views of a linked server's database.</summary>
+    LinkedViews,
+
+    /// <summary>A table of a linked server.</summary>
+    LinkedTable,
+
+    /// <summary>A view of a linked server.</summary>
+    LinkedView,
+
+    /// <summary>The columns of a linked server's table or view.</summary>
+    LinkedColumns,
 }
 
 /// <summary>
@@ -88,6 +125,15 @@ internal sealed record ExplorerNodeInfo(string Id, ExplorerKind Kind, string Lab
     /// <summary>The database it belongs to, or null above the databases.</summary>
     public string? Database { get; init; }
 
+    /// <summary>
+    /// The linked server it is on, or null. <see cref="Database"/> is null then: that is a database of the server itself, which a linked
+    /// server's is not (nothing can <c>USE</c> it).
+    /// </summary>
+    public string? LinkedServer { get; init; }
+
+    /// <summary>The database (catalog) of <see cref="LinkedServer"/> it belongs to, or null.</summary>
+    public string? LinkedCatalog { get; init; }
+
     /// <summary>The schema of an object, or null.</summary>
     public string? Schema { get; init; }
 
@@ -109,12 +155,20 @@ internal sealed record ExplorerNodeInfo(string Id, ExplorerKind Kind, string Lab
     /// <summary>A column that is part of the primary key.</summary>
     public bool IsKey { get; init; }
 
-    /// <summary>Whether this is a table, view, procedure or function.</summary>
-    public bool IsObject => Kind is ExplorerKind.Table or ExplorerKind.View or ExplorerKind.Procedure or ExplorerKind.Function;
+    /// <summary>A trigger that is switched off.</summary>
+    public bool IsDisabled { get; init; }
+
+    /// <summary>Whether this is a table, view, procedure, function or trigger of the server: something with a definition to read.</summary>
+    public bool IsObject => Kind is ExplorerKind.Table or ExplorerKind.View or ExplorerKind.Procedure or ExplorerKind.Function or ExplorerKind.Trigger;
+
+    /// <summary>Whether this only groups what is below it, so its row says how many there are.</summary>
+    public bool IsFolder => Kind is ExplorerKind.Databases or ExplorerKind.Tables or ExplorerKind.Views or ExplorerKind.Programmability
+        or ExplorerKind.Procedures or ExplorerKind.Functions or ExplorerKind.Columns or ExplorerKind.Indexes or ExplorerKind.Parameters
+        or ExplorerKind.Triggers or ExplorerKind.DatabaseTriggers or ExplorerKind.ServerTriggers
+        or ExplorerKind.LinkedServers or ExplorerKind.LinkedTables or ExplorerKind.LinkedViews or ExplorerKind.LinkedColumns;
 
     /// <summary>Whether the children are read from the server when the node is first opened.</summary>
-    public bool IsLazy => Kind is ExplorerKind.Databases or ExplorerKind.Tables or ExplorerKind.Views or ExplorerKind.Procedures
-        or ExplorerKind.Functions or ExplorerKind.Columns or ExplorerKind.Indexes or ExplorerKind.Parameters;
+    public bool IsLazy => Kind is ExplorerKind.LinkedServer || (IsFolder && Kind is not ExplorerKind.Programmability);
 
     /// <summary>The object kind the catalog lists for a folder or object node, or null.</summary>
     public ObjectKind? CatalogKind => Kind switch
@@ -133,14 +187,22 @@ internal sealed record ExplorerNodeInfo(string Id, ExplorerKind Kind, string Lab
     /// <summary>The nodes that are there without asking the server, or none.</summary>
     public IReadOnlyList<ExplorerNodeInfo> StaticChildren() => Kind switch
     {
-        ExplorerKind.Server => [Folder(ExplorerKind.Databases, "Databases")],
+        ExplorerKind.Server => 
+        [
+            Folder(ExplorerKind.Databases, "Databases"), Folder(ExplorerKind.LinkedServers, "Linked Servers"), Folder(ExplorerKind.ServerTriggers, "Server Triggers"),
+        ],
         ExplorerKind.Database when !Unavailable =>
         [
             Folder(ExplorerKind.Tables, "Tables"), Folder(ExplorerKind.Views, "Views"), Folder(ExplorerKind.Programmability, "Programmability"),
         ],
-        ExplorerKind.Programmability => [Folder(ExplorerKind.Procedures, "Stored Procedures"), Folder(ExplorerKind.Functions, "Functions")],
-        ExplorerKind.Table => [Folder(ExplorerKind.Columns, "Columns"), Folder(ExplorerKind.Indexes, "Indexes")],
-        ExplorerKind.View => [Folder(ExplorerKind.Columns, "Columns")],
+        ExplorerKind.Programmability => 
+        [
+            Folder(ExplorerKind.Procedures, "Stored Procedures"), Folder(ExplorerKind.Functions, "Functions"), Folder(ExplorerKind.DatabaseTriggers, "Database Triggers"),
+        ],
+        ExplorerKind.Table => [Folder(ExplorerKind.Columns, "Columns"), Folder(ExplorerKind.Indexes, "Indexes"), Folder(ExplorerKind.Triggers, "Triggers")],
+        ExplorerKind.View => [Folder(ExplorerKind.Columns, "Columns"), Folder(ExplorerKind.Triggers, "Triggers")],
+        ExplorerKind.LinkedDatabase => [Folder(ExplorerKind.LinkedTables, "Tables"), Folder(ExplorerKind.LinkedViews, "Views")],
+        ExplorerKind.LinkedTable or ExplorerKind.LinkedView => [Folder(ExplorerKind.LinkedColumns, "Columns")],
         ExplorerKind.Procedure or ExplorerKind.Function => [Folder(ExplorerKind.Parameters, "Parameters")],
         _ => [],
     };
@@ -149,6 +211,8 @@ internal sealed record ExplorerNodeInfo(string Id, ExplorerKind Kind, string Lab
     {
         ServerKey = ServerKey,
         Database = Database,
+        LinkedServer = LinkedServer,
+        LinkedCatalog = LinkedCatalog,
         ObjectId = ObjectId,
         Schema = Schema,
         Name = Name,
@@ -244,6 +308,84 @@ internal sealed record ExplorerNodeInfo(string Id, ExplorerKind Kind, string Lab
         }),
     ];
 
+    /// <summary>The triggers of a table, a view, a database or the server. One on a table is named without its schema, which is the table's.</summary>
+    public IReadOnlyList<ExplorerNodeInfo> FromTriggers(IEnumerable<CatalogTrigger> triggers) =>
+    [
+        .. triggers.Select(t => new ExplorerNodeInfo(Child("trigger", t.ObjectId.ToString(CultureInfo.InvariantCulture)), ExplorerKind.Trigger, t.Name)
+        {
+            ServerKey = ServerKey,
+            Database = Database,
+            Schema = t.Schema,
+            Name = t.Name,
+            ObjectId = t.ObjectId,
+            IsDisabled = t.IsDisabled,
+            Detail = t.IsDisabled ? "off" : (t.IsInsteadOf ? "instead of " : "") + Events(t.Events),
+        }),
+    ];
+
+    // INSERT, UPDATE as "insert, update"; the group DDL_DATABASE_LEVEL_EVENTS as "database". Short, since what is said here is taken
+    // from the room for the name.
+    private static string Events(IReadOnlyList<string> events) => events.Count > 3
+        ? events.Count.ToString(CultureInfo.InvariantCulture) + " events"
+        : string.Join(", ", events.Select(e =>
+            (e.StartsWith("DDL_", StringComparison.Ordinal) ? e[4..].Replace("_LEVEL", "", StringComparison.Ordinal).Replace("_EVENTS", "", StringComparison.Ordinal) : e).Replace('_', ' ').ToLowerInvariant()));
+
+    /// <summary>The linked servers, each with what it connects to when its name does not say it.</summary>
+    public IReadOnlyList<ExplorerNodeInfo> FromLinkedServers(IEnumerable<CatalogLinkedServer> servers) =>
+    [
+        .. servers.Select(s => new ExplorerNodeInfo(Child("linked", s.Name), ExplorerKind.LinkedServer, s.Name)
+        {
+            ServerKey = ServerKey,
+            LinkedServer = s.Name,
+            Name = s.Name,
+            Detail = s.DataSource is { Length: > 0 } source && !source.Equals(s.Name, StringComparison.OrdinalIgnoreCase) ? source : s.Product.Length > 0 ? s.Product : s.Provider,
+        }),
+    ];
+
+    /// <summary>The databases of a linked server.</summary>
+    public IReadOnlyList<ExplorerNodeInfo> FromLinkedDatabases(IEnumerable<string> databases) =>
+    [
+        .. databases.Select(d => new ExplorerNodeInfo(Child("db", d), ExplorerKind.LinkedDatabase, d)
+        {
+            ServerKey = ServerKey,
+            LinkedServer = LinkedServer,
+            LinkedCatalog = d,
+            Name = d,
+        }),
+    ];
+
+    /// <summary>The tables or the views (whichever this folder holds) among those of a linked server's database.</summary>
+    public IReadOnlyList<ExplorerNodeInfo> FromLinkedTables(IEnumerable<RemoteTable> tables)
+    {
+        var views = Kind == ExplorerKind.LinkedViews;
+        return
+        [
+            .. tables.Where(t => t.Kind == SchemaObjectKind.View == views)
+                .Select(t => new ExplorerNodeInfo(Child("object", t.Schema + Separator + t.Name), views ? ExplorerKind.LinkedView : ExplorerKind.LinkedTable, t.Schema.Length > 0 ? t.Schema + "." + t.Name : t.Name)
+                {
+                    ServerKey = ServerKey,
+                    LinkedServer = LinkedServer,
+                    LinkedCatalog = LinkedCatalog,
+                    Schema = t.Schema,
+                    Name = t.Name,
+                }),
+        ];
+    }
+
+    /// <summary>The columns of a linked server's table or view.</summary>
+    public IReadOnlyList<ExplorerNodeInfo> FromLinkedColumns(IEnumerable<SchemaColumn> columns) =>
+    [
+        .. columns.Select(c => new ExplorerNodeInfo(Child("column", c.Name), ExplorerKind.Column, c.Name)
+        {
+            ServerKey = ServerKey,
+            LinkedServer = LinkedServer,
+            LinkedCatalog = LinkedCatalog,
+            Schema = Schema,
+            Name = c.Name,
+            Detail = c.Type + (c.Nullable ? "?" : ""),
+        }),
+    ];
+
     // ── As a tree node ───────────────────────────────────────────────────────
 
     /// <summary>
@@ -269,9 +411,11 @@ internal sealed record ExplorerNodeInfo(string Id, ExplorerKind Kind, string Lab
     private string? IconFor() => Kind switch
     {
         ExplorerKind.Server => "▣",
-        ExplorerKind.Database => "◉",
-        ExplorerKind.Table => "▤",
-        ExplorerKind.View => "◫",
+        ExplorerKind.LinkedServer => "⇄",
+        ExplorerKind.Database or ExplorerKind.LinkedDatabase => "◉",
+        ExplorerKind.Table or ExplorerKind.LinkedTable => "▤",
+        ExplorerKind.View or ExplorerKind.LinkedView => "◫",
+        ExplorerKind.Trigger => "↯",
         ExplorerKind.Procedure => "▶",
         ExplorerKind.Function => "ƒ",
         ExplorerKind.Column => IsKey ? "◆" : "·",
@@ -288,8 +432,8 @@ internal sealed record ExplorerNodeInfo(string Id, ExplorerKind Kind, string Lab
     {
         ExplorerKind.Database when string.Equals(Name, current, StringComparison.OrdinalIgnoreCase) && ServerKey == currentServer => Theming.Accent,
         ExplorerKind.Database when Unavailable || IsSystem => Theming.Muted,
-        ExplorerKind.Databases or ExplorerKind.Tables or ExplorerKind.Views or ExplorerKind.Programmability or ExplorerKind.Procedures
-            or ExplorerKind.Functions or ExplorerKind.Columns or ExplorerKind.Indexes or ExplorerKind.Parameters => Theming.Muted,
+        ExplorerKind.Trigger when IsDisabled => Theming.Muted,
+        _ when IsFolder => Theming.Muted,
         _ => null,
     };
 }

@@ -44,13 +44,14 @@ internal enum Pane
 /// <param name="OnGrid">The Results tab (the grid) is in front of the results pane, so the grid's letter keys and Enter are its.</param>
 /// <param name="GridFiltered">The result grid in view has a filter set, which Esc takes off.</param>
 /// <param name="Debugging">A debug session is open, so F5 continues and Shift+F5 stops.</param>
+/// <param name="NodeOffDatabase">The explorer's cursor is on something in no database of the server (a linked server, a trigger of the server), so there is nothing to <c>USE</c>.</param>
 internal readonly record struct KeyContext(
     Pane Focus, bool Running, bool HasSelection, bool HasRows, bool CanUndo = false, bool CanRedo = false,
     bool Finding = false, bool Replacing = false, VimMode? Vim = null, bool VimBusy = false,
     bool ExplorerShown = false, Explorer.ExplorerKind? Node = null, bool ExplorerFiltering = false,
     bool HasPlan = false, bool OnPlan = false, bool MissingIndex = false, bool ActualPlan = false, bool Completing = false,
     bool ExplorerAvailable = false, bool Errors = false, bool ErrorSelected = false, bool GridFiltered = false, bool OnGrid = false,
-    bool Statistics = false, bool HasStats = false, bool Debugging = false)
+    bool Statistics = false, bool HasStats = false, bool Debugging = false, bool NodeOffDatabase = false)
 {
     /// <summary>The editor has the keyboard and Vim reads its keys.</summary>
     public bool VimEditing => Vim is not null && Focus == Pane.Editor && !Finding;
@@ -276,10 +277,18 @@ internal static partial class KilnKeys
     private static readonly KeyBinding ExplorerFilter = new("/", "explorer: filter", KeyPattern.OfChar('/'));
 
     private static bool CanName(ExplorerKind? node) => node is ExplorerKind.Database or ExplorerKind.Table or ExplorerKind.View or ExplorerKind.Procedure
-        or ExplorerKind.Function or ExplorerKind.Column or ExplorerKind.Index or ExplorerKind.Parameter;
+        or ExplorerKind.Function or ExplorerKind.Column or ExplorerKind.Index or ExplorerKind.Parameter or ExplorerKind.Trigger
+        or ExplorerKind.LinkedServer or ExplorerKind.LinkedDatabase or ExplorerKind.LinkedTable or ExplorerKind.LinkedView;
 
-    // Everything below the databases belongs to one; the server and the folder of databases do not.
-    private static bool CanUse(ExplorerKind? node) => node is not null and not (ExplorerKind.Server or ExplorerKind.Databases);
+    private static bool CanSelect(ExplorerKind? node) => node is ExplorerKind.Table or ExplorerKind.View or ExplorerKind.LinkedTable or ExplorerKind.LinkedView;
+
+    private static bool CanScript(ExplorerKind? node) => node is ExplorerKind.Table || CanModify(node);
+
+    // A table's definition is a CREATE TABLE, which there is no altering with.
+    private static bool CanModify(ExplorerKind? node) => node is ExplorerKind.View or ExplorerKind.Procedure or ExplorerKind.Function or ExplorerKind.Trigger;
+
+    // Everything below the databases belongs to one; the server, its folders and what is on a linked server do not.
+    private static bool CanUse(KeyContext c) => c.Node is not null and not (ExplorerKind.Server or ExplorerKind.Databases) && !c.NodeOffDatabase;
 
     // An explorer action: in the palette whenever the explorer is on screen and the node allows it, and
     // on its letter only while the explorer has the keys.
@@ -363,13 +372,13 @@ internal static partial class KilnKeys
             .On(c.VimPaging ? ToggleExplorer with { Patterns = [KeyPattern.Of(ConsoleKey.F2)], HelpKey = "F2" } : ToggleExplorer, () => new ToggleExplorerMsg())
             .On(NarrowExplorer with { Enabled = c.Focus == Pane.Explorer }, () => new ResizeExplorerMsg(-ExplorerResizeStep))
             .On(WidenExplorer with { Enabled = c.Focus == Pane.Explorer }, () => new ResizeExplorerMsg(ExplorerResizeStep))
-            .On(InExplorer(ExplorerSelect, c, c.Node is ExplorerKind.Table or ExplorerKind.View), () => new ExplorerSelectMsg(false))
-            .On(InExplorer(ExplorerSelectRun, c, c.Node is ExplorerKind.Table or ExplorerKind.View), () => new ExplorerSelectMsg(true))
-            .On(InExplorer(ExplorerScript, c, c.Node is ExplorerKind.Table or ExplorerKind.View or ExplorerKind.Procedure or ExplorerKind.Function), () => new ExplorerScriptMsg())
-            .On(InExplorer(ExplorerModify, c, c.Node is ExplorerKind.Procedure or ExplorerKind.Function or ExplorerKind.View), () => new ExplorerModifyMsg())
+            .On(InExplorer(ExplorerSelect, c, CanSelect(c.Node)), () => new ExplorerSelectMsg(false))
+            .On(InExplorer(ExplorerSelectRun, c, CanSelect(c.Node)), () => new ExplorerSelectMsg(true))
+            .On(InExplorer(ExplorerScript, c, CanScript(c.Node)), () => new ExplorerScriptMsg())
+            .On(InExplorer(ExplorerModify, c, CanModify(c.Node)), () => new ExplorerModifyMsg())
             .On(InExplorer(ExplorerNewQuery, c, c.Node is not null), () => new ExplorerNewQueryMsg())
             .On(InExplorer(ExplorerInsert, c, CanName(c.Node)), () => new ExplorerInsertNameMsg())
-            .On(InExplorer(ExplorerUse, c, CanUse(c.Node)), () => new ExplorerUseMsg())
+            .On(InExplorer(ExplorerUse, c, CanUse(c)), () => new ExplorerUseMsg())
             .On(InExplorer(ExplorerRefresh, c, c.Node is not null), () => new ExplorerRefreshMsg())
             .On(InExplorer(ExplorerFilter, c, true), () => new ExplorerFilterMsg())
             .On(Maximize with { Enabled = c.Focus != Pane.Explorer }, () => new ToggleMaximizeMsg())
@@ -479,20 +488,18 @@ internal static partial class KilnKeys
 
     private static IReadOnlyList<KeyBinding> ExplorerHelp(KeyContext c)
     {
-        var table = c.Node is ExplorerKind.Table or ExplorerKind.View;
-        var scriptable = table || c.Node is ExplorerKind.Procedure or ExplorerKind.Function;
         return
         [
             .. new[]
             {
                 Cancel with { Enabled = c.Running, HelpDescription = "cancel" },
-                InExplorer(ExplorerSelect, c, table) with { HelpDescription = "select" },
-                InExplorer(ExplorerSelectRun, c, table) with { HelpDescription = "select + run" },
-                InExplorer(ExplorerScript, c, scriptable) with { HelpDescription = "script" },
-                InExplorer(ExplorerModify, c, c.Node is ExplorerKind.Procedure or ExplorerKind.Function or ExplorerKind.View) with { HelpDescription = "modify" },
+                InExplorer(ExplorerSelect, c, CanSelect(c.Node)) with { HelpDescription = "select" },
+                InExplorer(ExplorerSelectRun, c, CanSelect(c.Node)) with { HelpDescription = "select + run" },
+                InExplorer(ExplorerScript, c, CanScript(c.Node)) with { HelpDescription = "script" },
+                InExplorer(ExplorerModify, c, CanModify(c.Node)) with { HelpDescription = "modify" },
                 InExplorer(ExplorerNewQuery, c, c.Node is not null) with { HelpDescription = "new query" },
                 InExplorer(ExplorerInsert, c, CanName(c.Node)) with { HelpDescription = "insert name" },
-                InExplorer(ExplorerUse, c, CanUse(c.Node)) with { HelpDescription = "use" },
+                InExplorer(ExplorerUse, c, CanUse(c)) with { HelpDescription = "use" },
                 InExplorer(ExplorerRefresh, c, c.Node is not null) with { HelpDescription = "refresh" },
                 InExplorer(ExplorerFilter, c, true) with { HelpDescription = "filter" },
                 SwitchFocus with { HelpDescription = "pane" },

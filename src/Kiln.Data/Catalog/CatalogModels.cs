@@ -52,3 +52,19 @@ public sealed record CatalogIndex(string Name, string Type, bool IsUnique, bool 
 /// <param name="IsOutput">Whether it is an OUTPUT parameter.</param>
 /// <param name="HasDefault">Whether it has a default value.</param>
 public sealed record CatalogParameter(string Name, string Type, bool IsOutput, bool HasDefault);
+
+/// <summary>A trigger: on a table or view, on a database, or on the server.</summary>
+/// <param name="ObjectId">Its <c>object_id</c>, valid in its database (or, for one of the server, on the server).</param>
+/// <param name="Schema">The schema of a trigger on a table or view; null for a database's or the server's, which have none.</param>
+/// <param name="Name">Trigger name.</param>
+/// <param name="Events">What fires it, as the server names it: <c>INSERT</c>, <c>CREATE_TABLE</c>, <c>LOGON</c>, or an event group such as <c>DDL_DATABASE_LEVEL_EVENTS</c>.</param>
+/// <param name="IsInsteadOf">Whether it runs instead of the statement, not after it.</param>
+/// <param name="IsDisabled">Whether it is switched off.</param>
+public sealed record CatalogTrigger(int ObjectId, string? Schema, string Name, IReadOnlyList<string> Events, bool IsInsteadOf, bool IsDisabled);
+
+/// <summary>A linked server.</summary>
+/// <param name="Name">Its name, the first part of a four-part name.</param>
+/// <param name="Product">The product it was added as; may be empty.</param>
+/// <param name="Provider">The OLE DB provider that reaches it.</param>
+/// <param name="DataSource">What the provider connects to (for SQL Server, the host), or null.</param>
+public sealed record CatalogLinkedServer(string Name, string Product, string Provider, string? DataSource);

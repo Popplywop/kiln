@@ -411,11 +411,14 @@ while it is focused, and the width is remembered.
 
 ```
 Server            (one root for each server a buffer is on, see Connections per buffer)
-└ Databases
-  └ AdventureWorks2022            (accent colour: the editor's current database)
-    ├ Tables  ─ Sales.SalesOrderHeader (31k rows) ─ Columns, Indexes
-    ├ Views   ─ Columns
-    └ Programmability ─ Stored Procedures, Functions ─ Parameters
+├ Databases
+│ └ AdventureWorks2022            (accent colour: the editor's current database)
+│   ├ Tables  ─ Sales.SalesOrderHeader (31k rows) ─ Columns, Indexes, Triggers
+│   ├ Views   ─ Columns, Triggers
+│   └ Programmability ─ Stored Procedures, Functions ─ Parameters
+│                     └ Database Triggers             (ON DATABASE)
+├ Linked Servers ─ REPORTS (what it connects to) ─ its databases ─ Tables, Views ─ Columns
+└ Server Triggers                                     (ON ALL SERVER, logon included)
 ```
 
 Arrows, Enter, Space, Home/End and PageUp/PageDown work as in any tree. Opening a folder reads it from the server on
@@ -423,16 +426,18 @@ connections of its own (the editor's session is never used, so a query can run w
 temp tables and transaction are untouched); a "loading…" row shows meanwhile. If the server refuses (no permission,
 database offline), the node closes and the status bar says why. Columns show their type on the right, `?` when nullable,
 and `◆` for primary key columns; tables show a row count (9,876, 31k, 1.2M: the server's figure from `sys.partitions`).
+Triggers show what fires them (`insert, update`, `instead of delete`); one that is disabled is dimmed and says `off`.
+A linked server is only contacted when you open it; one that is down or slow closes again after about ten seconds with the reason in the status bar.
 
 | Key | Does |
 |---|---|
-| `s` | Put `SELECT TOP 1000 * FROM [schema].[table];` for the table or view in the editor |
+| `s` | Put `SELECT TOP 1000 * FROM [schema].[table];` for the table or view in the editor (a linked server's with its four-part name) |
 | `S` | The same, and run just that statement |
-| `c` | Put a `CREATE` script for the table, view, procedure or function in the editor |
+| `c` | Put a `CREATE` script for the table, view, procedure, function or trigger in the editor |
 | `n` | A new, empty buffer on the node's server and database (a server or Databases node: that server, in the database of a buffer on it) |
-| `m` | Modify: open the view, procedure or function as `CREATE OR ALTER` in a new buffer on that server and database |
-| `i` | Put the node's name at the editor's cursor (`[Sales].[Order]`, a column, `@parameter`, a database) |
-| `u` | `USE` the node's database for the editor's session (refused while a query runs) |
+| `m` | Modify: open the view, procedure, function or trigger as `CREATE OR ALTER` in a new buffer on that server and database |
+| `i` | Put the node's name at the editor's cursor (`[Sales].[Order]`, a column, `@parameter`, a database, `[linked].[db].[dbo].[table]`) |
+| `u` | `USE` the node's database for the editor's session (refused while a query runs, and not for a linked server's databases, which `USE` cannot reach) |
 | `r` | Read the node's folder again; whatever was open below it is reopened |
 | `/` | Filter by name: contains, ignoring case, as you type; Enter keeps it, Esc drops it. Only what has been loaded is searched |
 
@@ -443,11 +448,12 @@ The same actions are in the palette ("explorer: ...") whenever the explorer is o
 - **Names** are always bracket-quoted (`]` doubled), so `a]b` or a reserved word is safe. An object in a database other than
   the editor's gets a three-part name (`SELECT`, insert) or a `USE [db]` and `GO` first (`CREATE` script). Catalog queries
   take names as parameters and switch database with `ChangeDatabase`; no name is ever pasted into SQL.
-- **CREATE scripts** (after other text, a view, procedure or function gets a `GO` line first so it starts its own batch) for views, procedures and functions are the stored text (`OBJECT_DEFINITION`); encrypted ones and ones
+- **CREATE scripts** (after other text, a view, procedure or function gets a `GO` line first so it starts its own batch) for views, procedures, functions and triggers are the stored text; encrypted ones and ones
   you cannot see say so. A table's script is generated from the catalog: columns with types, nullability, identity,
   defaults and computed columns, the primary key and unique constraints. Indexes, foreign keys, check constraints,
   collations, partitioning and filegroups are not included.
-- Not there yet: synonyms, user types, triggers, schemas as a grouping level, mouse selection, and filtering folders that
+- Not there yet: Agent jobs, synonyms, user types, definitions of a linked server's objects, linked servers whose source has no
+  databases (some non-SQL Server providers), schemas as a grouping level, mouse selection, and filtering folders that
   have not been opened.
 
 ## Execution plans

@@ -120,7 +120,9 @@ internal static class Commands
     {
         try
         {
-            return new ScriptReadyMsg(node, await catalog.ScriptAsync(node.Database!, node.ObjectId, ct).ConfigureAwait(false));
+            return new ScriptReadyMsg(node, node.Kind == Explorer.ExplorerKind.Trigger
+                ? await catalog.TriggerScriptAsync(node.Database, node.ObjectId, ct).ConfigureAwait(false)
+                : await catalog.ScriptAsync(node.Database!, node.ObjectId, ct).ConfigureAwait(false));
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

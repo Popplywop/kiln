@@ -121,13 +121,18 @@ internal sealed partial record KilnModel
     private Step RequestDefinition(string? database, string? schema, string name, string? serverKey, int bufferId, DefinitionMode mode, string title)
     {
         if (CatalogFor(serverKey) is not { } catalog || database is null) return Say("Not connected.", error: true);
+        return RequestDefinition(ct => catalog.FindDefinitionAsync(database, schema, name, ct), serverKey, bufferId, mode, title);
+    }
+
+    private Step RequestDefinition(Func<CancellationToken, Task<ObjectDefinition>> read, string? serverKey, int bufferId, DefinitionMode mode, string title)
+    {
         var id = AssistRequestId + 1;
         var model = this with { AssistRequestId = id };
         var cmd = Cmd.Run(async ct =>
         {
             try
             {
-                var definition = await catalog.FindDefinitionAsync(database, schema, name, ct).ConfigureAwait(false);
+                var definition = await read(ct).ConfigureAwait(false);
                 // Coloured here, off the loop: a procedure can be thousands of lines.
                 var lines = mode == DefinitionMode.Peek ? Highlighting.Compute(definition.Text.Replace("\t", "    ").ReplaceLineEndings("\n")) : null;
                 return (IMsg)new DefinitionReadMsg(id, mode, serverKey, bufferId, definition, lines);
@@ -181,9 +186,15 @@ internal sealed partial record KilnModel
     // The explorer's "modify": the same read as F12, for the object under the explorer's cursor.
     private Step ExplorerModify()
     {
-        if (Explorer.Selected is not { IsObject: true } node || node.Database is null || node.Name is null)
-            return Say("Select a view, procedure or function in the explorer first.");
+        if (Explorer.Selected is not { IsObject: true, Name: not null } node || (node.Database is null && node.Kind != ExplorerKind.Trigger))
+            return Say("Select a view, procedure, function or trigger in the explorer first.");
         var source = BufferOn(node.ServerKey);
+        if (node.Kind == ExplorerKind.Trigger)
+        {
+            // By id: a trigger of a database or the server cannot be found by schema and name as the others are.
+            if (CatalogFor(node.ServerKey) is not { } catalog) return Say("Not connected.", error: true);
+            return RequestDefinition(ct => catalog.TriggerDefinitionAsync(node.Database, node.ObjectId, ct), node.ServerKey, source?.Id ?? 0, DefinitionMode.Open, node.Label);
+        }
         return RequestDefinition(node.Database, node.Schema, node.Name, node.ServerKey, source?.Id ?? 0, DefinitionMode.Open, node.Label);
     }
 
