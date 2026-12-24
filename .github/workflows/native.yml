@@ -79,6 +79,16 @@ jobs:
           Copy-Item out/Microsoft.Data.SqlClient.SNI.dll, LICENSE, THIRD-PARTY-NOTICES.md kiln-win-x64/ -ErrorAction Stop
           Compress-Archive kiln-win-x64 kiln-win-x64.zip
           Get-ChildItem kiln-win-x64, kiln-win-x64.zip
+      # The native compiler has to carry the icon over from the managed program; without it Windows shows a blank window.
+      - name: Check the icon
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $exe = (Resolve-Path kiln-win-x64/kiln.exe).Path
+          foreach ($size in 16, 32, 256) {
+            $icon = [System.Drawing.Icon]::ExtractIcon($exe, 0, $size)
+            if (-not $icon) { throw "kiln.exe has no icon" }
+            "$size -> $($icon.Width)x$($icon.Height)"
+          }
       # LocalDB with the runner's own Windows account: integrated security, which no Linux job can cover.
       - name: Check
         run: |

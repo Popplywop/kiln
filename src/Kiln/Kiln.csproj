@@ -11,6 +11,8 @@
     <Description>A terminal IDE for SQL Server and T-SQL.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/Popplywop/kiln</RepositoryUrl>
+    <!-- Drawn from docs/images/logo.svg, cropped to the picture so it fills the small sizes. -->
+    <ApplicationIcon>kiln.ico</ApplicationIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <!-- Reports code that needs reflection or run-time code generation in every build, not only when the release binaries are published. -->
     <IsAotCompatible>true</IsAotCompatible>
