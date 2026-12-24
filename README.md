@@ -1,9 +1,15 @@
+<div align="center">
+
+<img src="https://raw.githubusercontent.com/Popplywop/kiln/main/docs/images/logo.png" alt="Kiln logo: a smoking bottle kiln with a fire in its door" width="160">
+
 # Kiln
 
 **A SQL Server IDE in your terminal.** Autocomplete, execution plans, an object explorer and a step-through T-SQL debugger, in one small program.
 
 [![Release](https://img.shields.io/github/v/release/Popplywop/kiln)](https://github.com/Popplywop/kiln/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/Popplywop/kiln/blob/main/LICENSE)
+
+</div>
 
 ![Kiln completing a query, running it and stepping through a script](https://raw.githubusercontent.com/Popplywop/kiln/main/docs/images/demo.gif)
 
