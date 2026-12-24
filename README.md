@@ -115,7 +115,7 @@ is used when no option names a server.
 | Ctrl+Z | Undo in the editor (a run of typing is one step, up to 100 steps; undoing back to the saved text clears the `[+]` marker) |
 | Ctrl+Y, Ctrl+Shift+Z | Redo (Ctrl+Shift+Z needs a terminal with the Kitty keyboard protocol) |
 | Ctrl+Space, Alt+/ | Open the completion list at the cursor (see [Autocomplete](#autocomplete)); while it is open Up/Down/PgUp/PgDn choose, Enter or Tab accept, Esc closes it. Terminals that send Ctrl+Space as NUL work too; Alt+/ is for terminals, input methods and multiplexers that swallow Ctrl+Space |
-| Tab, Shift+Tab | In the editor: expand a snippet name typed in full (`sel` Tab); inside a snippet, next / previous tab stop (see [Snippets](#snippets)). Otherwise Tab indents. "insert snippet…", "set query timeout…" and "set max rows…" are in the palette |
+| Tab, Shift+Tab | In the editor: expand a snippet name typed in full (`sel` Tab); inside a snippet, next / previous tab stop (see [Snippets](#snippets)). Otherwise Tab fills with spaces up to the next tab stop (every four columns), and Backspace over spaces goes back to the previous one. "insert snippet…", "set query timeout…" and "set max rows…" are in the palette |
 | F6 | Cycle explorer (when shown), editor, results (Tab also leaves the results and the explorer for the editor; in the editor Tab indents) |
 | F2, Ctrl+B | Show or hide the object explorer; the help bar at the bottom lists it as `F2 explorer` (or `F2 hide explorer`) whenever the window is wide enough for it, and the palette lists it as "toggle object explorer". With Vim keys on, Ctrl+B is Vim's page-up in Normal and Visual mode: use F2 there; see [Object explorer](#object-explorer) |
 | Ctrl+F9, Alt+Z | Maximize the focused pane, or restore the split |
