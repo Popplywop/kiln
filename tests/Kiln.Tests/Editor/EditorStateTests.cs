@@ -48,11 +48,13 @@ public class EditorStateTests
     }
 
     [Fact]
-    public void Backspace_after_fewer_spaces_than_a_tab_takes_one()
+    public void Tab_and_backspace_move_by_tab_stops()
     {
-        var e = EditorState.Open(null, "   a");
-        e = e.With(new TextAreaState(e.Text.Lines, 0, 3), out _);
-        Assert.Equal("  a", Press(e, new KeyMsg(ConsoleKey.Backspace, null)).Text.CurrentLine);
+        var e = EditorState.Open(null, "ab");
+        e = e.With(new TextAreaState(e.Text.Lines, 0, 2), out _);
+        e = Press(e, new KeyMsg(ConsoleKey.Tab, '\t'));
+        Assert.Equal("ab  ", e.Text.CurrentLine);
+        Assert.Equal("ab", Press(e, new KeyMsg(ConsoleKey.Backspace, null)).Text.CurrentLine);
     }
 
     [Fact]

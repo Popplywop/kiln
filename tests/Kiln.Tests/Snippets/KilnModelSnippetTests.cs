@@ -183,7 +183,7 @@ public class KilnModelSnippetTests
     public void A_name_that_is_not_where_a_statement_starts_is_just_text()
     {
         var m = Send(Type(Model(), "SELECT del"), Tab);
-        Assert.Equal("SELECT del    ", Text(m));
+        Assert.Equal("SELECT del  ", Text(m));
         Assert.Null(m.Editor.Snippet);
     }
 
@@ -195,7 +195,7 @@ public class KilnModelSnippetTests
     public void A_name_after_a_dot_or_a_sigil_is_not_a_snippet(string typed)
     {
         var m = Send(Type(Model(), typed), Tab);
-        Assert.Equal(typed + "    ", Text(m));
+        Assert.Equal(typed.PadRight((typed.Length / 4 + 1) * 4), Text(m));
     }
 
     [Fact]
@@ -204,14 +204,14 @@ public class KilnModelSnippetTests
         Assert.Equal("selx    ", Text(Send(Type(Model(), "selx"), Tab)));
         var m = Model("sel");
         m = m with { Editor = m.Editor.WithCursorAt(2) };
-        Assert.Equal("se    l", Text(Send(m, Tab)));
+        Assert.Equal("se  l", Text(Send(m, Tab)));
     }
 
     [Fact]
     public void A_name_inside_a_comment_or_a_string_is_not_one()
     {
-        Assert.Equal("-- sel    ", Text(Send(Type(Model(), "-- sel"), Tab)));
-        Assert.Equal("SELECT 'sel    ", Text(Send(Type(Model(), "SELECT 'sel"), Tab)));
+        Assert.Equal("-- sel  ", Text(Send(Type(Model(), "-- sel"), Tab)));
+        Assert.Equal("SELECT 'sel ", Text(Send(Type(Model(), "SELECT 'sel"), Tab)));
     }
 
     [Fact]
@@ -289,7 +289,7 @@ public class KilnModelSnippetTests
     public void An_empty_user_body_switches_a_built_in_snippet_off()
     {
         var m = Model("", settings: WithSnippets(("sel", "")) with { Autocomplete = false });
-        Assert.Equal("sel    ", Text(Send(Type(m, "sel"), Tab)));
+        Assert.Equal("sel ", Text(Send(Type(m, "sel"), Tab)));
         Assert.DoesNotContain(Type(Model("", settings: WithSnippets(("sel", "")) with { Autocomplete = true }), "se").ActiveCompletion!.Items, i => i.SnippetName == "sel");
     }
 

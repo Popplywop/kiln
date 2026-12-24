@@ -14,11 +14,8 @@ namespace Kiln.Editor;
 /// </summary>
 internal sealed record EditorState
 {
-    /// <summary>Spaces a Tab key inserts.</summary>
+    /// <summary>Columns between tab stops: Tab fills up to the next with spaces, Backspace takes spaces back to the previous.</summary>
     public const int TabWidth = 4;
-
-    /// <summary>What Tab types, and what Backspace takes back when it is right before the cursor.</summary>
-    private static readonly string Indent = new(' ', TabWidth);
 
     /// <summary>Text, cursor and selection.</summary>
     public TextAreaState Text { get; init; } = new();
@@ -232,10 +229,10 @@ internal sealed record EditorState
                 next = Moved(Text, Text.Lines.Count - 1, key.Shift, col: int.MaxValue);
                 break;
             case { Key: ConsoleKey.Tab }:
-                next = Text.Insert(Indent);
+                next = Text.InsertTab(TabWidth);
                 break;
             case { Key: ConsoleKey.Backspace, Ctrl: false, Alt: false }:
-                next = Text.Backspace(Indent);
+                next = Text.Backspace(TabWidth);
                 break;
             case { Key: ConsoleKey.Enter, Ctrl: false, Alt: false }:
                 next = NewLine();
@@ -371,7 +368,7 @@ internal sealed record EditorState
         // What the plain editor does for Enter and Tab, so the two modes indent alike.
         AutoIndent = true,
         ExpandTab = true,
-        IndentUnit = Indent,
+        IndentUnit = new string(' ', TabWidth),
         Register = previous?.Register ?? VimRegister.Empty,
         YankRegister = previous?.YankRegister ?? VimRegister.Empty,
         LastSearch = previous?.LastSearch,
