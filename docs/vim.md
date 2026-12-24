@@ -1,0 +1,86 @@
+# Vim keys
+
+Off by default. Turn them on with "toggle Vim mode" in the palette (Ctrl+P), or for one run with `kiln --vim`. They apply to the editor only.
+
+## What works
+
+| | |
+|---|---|
+| **Motions** | `h j k l` `w b e` `W B E` `0 ^ $` `gg G` `f F t T` `; ,` `n N` `%` `{ }`, with counts |
+| **Operators** | `d c y > <` with motions, objects and selections; `x X D C s S Y` |
+| **Text objects** | Words, quotes, brackets, paragraphs: `ciw` `di'` `ci(` `yap` |
+| **Other** | `v V` `p P` `u` Ctrl+R `.` `r` `J` `/ ?` |
+| **Paging** | Ctrl+D/U/F/B/E/Y, `H M L`, `zz zt zb` |
+| **SQL** | `gd` goes to the definition, `K` says what a name is |
+
+`ci(` works across the lines of a long `IN (` list.
+
+**Not there:** named registers, macros, marks, Visual block, regular expressions.
+
+## Where Vim and Kiln share a key
+
+In Normal and Visual mode, Vim wins:
+
+| Key | Is Vim's | For Kiln's, use |
+|---|---|---|
+| Ctrl+F | Page down | F3 to find |
+| Ctrl+E | Scroll | F5 to run |
+| Ctrl+B | Page up | F2 for the explorer |
+| Ctrl+R | Redo | Ctrl+H to replace |
+| Ctrl+U | Half a page up | `:use`, or the palette, to switch database |
+
+**Esc** leaves Insert first. A second Esc cancels a running query; Ctrl+C cancels at once.
+
+## Commands
+
+**Files and buffers**
+
+| Command | Does |
+|---|---|
+| `:w`, `:w path`, `:w! path` | Save; to a path; replacing a file |
+| `:q`, `:q!`, `:wq`, `:x` | Close the buffer, or quit from the last one |
+| `:qa`, `:wa`, `:wqa` | The same for all |
+| `:e path`, `:e!` | Open in this buffer; reload the file |
+| `:enew`, `:tabnew` | New buffer |
+| `:bn` `:bp` `:b 2` `:b name` `:b#` | Move between buffers |
+| `:bd`, `:ls` | Close one, list them |
+
+**Running**
+
+| Command | Does |
+|---|---|
+| `:run`, `:stats` | Run; include statistics |
+| `:cn` `:cp` `:cc` `:copen` | Next, previous, current error; show Messages |
+| `:commit`, `:rollback` | End the open transaction |
+| `:sort` `:nosort` `:filter text` `:nofilter` | Sort and filter the grid |
+| `:cell` | View the cell |
+
+**Connections and tools**
+
+| Command | Does |
+|---|---|
+| `:connect name`, `:use db` | Change server, change database |
+| `:env prod` | Tag the connection |
+| `:def name`, `:peek name` | Open or peek at a definition |
+| `:fmt`, `:snippet name` | Format, insert a snippet |
+| `:activity` | Activity monitor |
+
+**Debugging**
+
+| Command | Does |
+|---|---|
+| `:debug` | Start |
+| `:break`, `:break 12`, `:break clear` | Breakpoints |
+| `:step` `:stepin` `:stepout` `:continue` `:stop` | Step |
+| `:watch expr`, `:unwatch 1`, `:frame 2` | Watches and call stack |
+
+**Options**
+
+| Command | Does |
+|---|---|
+| `:set vim`, `:set novim` | Vim keys |
+| `:set cursorline`, `:set nocursorline` | Tint the cursor's line |
+| `:set clipboard=unnamedplus`, `:set noclipboard` | Share the system clipboard (on by default) |
+| `:set timeout=30`, `:set maxrows=1000` | Limits for this buffer; `?` shows them, `&` resets them |
+| `:set confirmdangerous=always` | `prod`, `always` or `never` |
+| `:set restore`, `:set norestore` | Bring buffers back next time |

@@ -1,0 +1,90 @@
+# Editing
+
+## Autocomplete
+
+The list opens after two letters, a `.` or an `@`. Ctrl+Space or Alt+/ opens it any time.
+
+| Key | Does |
+|---|---|
+| Up, Down | Choose |
+| Tab, Enter | Accept |
+| Esc | Close |
+
+It reads the whole statement around the cursor, so it knows:
+
+- **Your tables:** aliases, CTEs, subqueries, `PIVOT`, `#temp` tables and table variables from earlier in the script.
+- **Your variables:** everything declared above in the same batch, and the parameters of a procedure you are writing.
+- **Procedures and functions:** names after `EXEC`, then their parameters.
+- **Other places:** `database.schema.table` and `linkedserver.database.schema.table`, one part at a time.
+
+Letters can match the start of a word inside a name: `order` finds `SalesOrderHeader`. Names that need brackets get them.
+
+**Something missing?** Names are read once per database, and again after you run a `CREATE`, `ALTER` or `DROP`. If someone else changed the database, use "Refresh IntelliSense cache" in the palette.
+
+## Look things up
+
+| Key | Does |
+|---|---|
+| **F12**, Alt+G | Open the definition in a new buffer, ready to change and run |
+| **Alt+F12**, Alt+P | Peek at it without leaving |
+| **Alt+K** | Type, nullability, row count or parameters of the name under the cursor |
+| **Alt+X** | Replace `*` with the columns it stands for |
+
+While you type a call to one of your procedures or functions, its parameters show above the line.
+
+Objects on linked servers have no definition to open.
+
+## Snippets
+
+Type a name, press Tab. Tab then moves between the blanks, Shift+Tab goes back.
+
+`sel` `selc` `ift` `ifo` `cte` `tran` `tc` `proc` `fn` `cur` `ins` `upd` `del` `tmp` `decl`
+
+"Insert snippet…" in the palette shows what each one does. Add your own in [`settings.json`](settings.md#your-own-snippets).
+
+## Formatting
+
+**F4** or Shift+Alt+F formats the selection, or the whole script. It uses Microsoft's own T-SQL parser.
+
+- It is one undo step, and comments are kept.
+- `GO` lines stay as they are.
+- A script with a syntax error isn't touched; the status bar says where the error is.
+
+A few [options](settings.md#formatting) cover keyword case, indent and clause layout.
+
+## Find and replace
+
+| Key | Does |
+|---|---|
+| Ctrl+F, F3 | Find; Enter and Shift+Enter move between matches |
+| Ctrl+R, Ctrl+H | Replace |
+| Alt+C, Alt+W | Match case, whole word |
+| Alt+A | Replace all, as one undo step |
+
+## Tab and Backspace
+
+Tab fills with spaces to the next multiple of four. Backspace over spaces goes back to the previous one.
+
+## Buffers
+
+A buffer is like a query tab in SSMS: its own file, undo, results and [connection](connections.md#every-buffer-has-its-own).
+
+| Key | Does |
+|---|---|
+| Ctrl+N | New |
+| Ctrl+O | Open a file, with path completion |
+| Ctrl+S | Save |
+| Ctrl+W | Close |
+| Ctrl+PageDown, Ctrl+PageUp | Next, previous |
+| Alt+1 to Alt+9, Alt+B | Go to one, or list them |
+
+In the tabs, `●` means unsaved and `▶` means running.
+
+## Your work comes back
+
+Close Kiln, or lose it to a crash, and your buffers return next time: text, cursor and connection, unsaved changes included. So Ctrl+Q doesn't ask about saving.
+
+- Your files are never touched until you save. Unsaved text is kept in `autosave`, in the [settings folder](settings.md).
+- No passwords are kept.
+- Turn it off with `"restoreSession": false`, which also deletes what was kept.
+- Two Kilns open at once share one session; the last to write wins.
