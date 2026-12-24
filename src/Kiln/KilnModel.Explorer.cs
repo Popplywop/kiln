@@ -159,7 +159,7 @@ internal sealed partial record KilnModel
 
     private Step ExplorerScript()
     {
-        if (Explorer.Selected is not { IsObject: true } node) return Say("Select a table, view, procedure or function in the explorer first.");
+        if (Explorer.Selected is not { IsObject: true } node) return Say("Select a table, view, procedure, function or trigger in the explorer first.");
         if (CatalogFor(node.ServerKey) is not { } catalog) return Say("Not connected.", error: true);
         return (Say($"Reading {node.Label}…"), Commands.ReadDefinition(catalog, node));
     }
@@ -175,6 +175,7 @@ internal sealed partial record KilnModel
 
     private Step ExplorerUse()
     {
+        if (Explorer.Selected is { LinkedServer: { } linked }) return Say($"That is on the linked server {linked}: USE only reaches databases of the server itself.", error: true);
         if (Explorer.Selected?.Database is not { } database) return Say("Select a database, or something inside one, first.");
         if (!OnThisServer(Explorer.Selected)) return Say($"That is on {ServerLabel(Explorer.Selected)}, not this buffer's server (n opens a query there).", error: true);
         if (Run is not null) return Say("A query is running; cancel it or wait before changing database.", error: true);

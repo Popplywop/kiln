@@ -189,7 +189,7 @@ internal sealed record ExplorerState
     public ExplorerStep Loaded(string id, IReadOnlyList<ExplorerNodeInfo> children)
     {
         // A late answer for a node that was closed, refreshed or is gone: Loading says whether anyone waits for it.
-        if (!Nav.IsLoading(id) || Info(id) is null) return ExplorerStep.Of(this);
+        if (!Nav.IsLoading(id) || Info(id) is not { } info) return ExplorerStep.Of(this);
 
         var infos = Infos.ToBuilder();
         var nodes = children.Select(c => c.ToNode(infos, Current, CurrentServer)).ToList();
@@ -197,7 +197,8 @@ internal sealed record ExplorerState
         {
             Children = nodes,
             HasChildren = nodes.Count > 0,
-            Detail = nodes.Count == 0 ? "empty" : nodes.Count.ToString("N0", CultureInfo.InvariantCulture),
+            // Only a folder has no more to say than a count: a linked server keeps what it connects to.
+            Detail = nodes.Count == 0 ? "empty" : info.IsFolder ? nodes.Count.ToString("N0", CultureInfo.InvariantCulture) : info.Detail,
         });
         var next = Reshown(this with { Infos = infos.ToImmutable() }, roots);
         return (next with { Nav = next.Nav.Loaded(id, next.Shown) }).Reopened(nodes);
@@ -213,8 +214,8 @@ internal sealed record ExplorerState
     public ExplorerStep Refresh(string id)
     {
         if (Info(id) is not { } info) return ExplorerStep.Of(this);
-        // A column, index or parameter has nothing of its own to reload: its folder is what refreshes.
-        var target = info.Kind is ExplorerKind.Column or ExplorerKind.Index or ExplorerKind.Parameter && ParentOf(Roots, id) is { } parent ? parent : id;
+        // A column, index, parameter or trigger has nothing of its own to reload: its folder is what refreshes.
+        var target = info.Kind is ExplorerKind.Column or ExplorerKind.Index or ExplorerKind.Parameter or ExplorerKind.Trigger && ParentOf(Roots, id) is { } parent ? parent : id;
         if (Info(target) is not { } targetInfo) return ExplorerStep.Of(this);
 
         var infos = Infos.ToBuilder();

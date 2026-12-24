@@ -147,6 +147,7 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         VimBusy: Editor.Vim is { } vim && (vim.Mode != ConsoleForge.Core.VimMode.Normal || vim.PendingKeys.Length > 0),
         ExplorerShown: ExplorerShown,
         Node: Explorer.Selected?.Kind,
+        NodeOffDatabase: Explorer.Selected is { Database: null },
         ExplorerFiltering: Explorer.Filtering && Focus == Pane.Explorer,
         HasPlan: Results.Plan.HasPlan,
         OnPlan: Results.Tab == ResultsTab.Plan,

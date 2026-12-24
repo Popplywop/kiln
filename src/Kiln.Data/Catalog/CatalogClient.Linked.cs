@@ -13,8 +13,21 @@ public sealed partial class CatalogClient
     // calls are short-fused; the caller decides when to try again.
     private const int LinkedTimeoutSeconds = 10;
 
-    private Task<List<T>> CallAsync<T>(string procedure, Func<SqlDataReader, T> read, CancellationToken ct, params (string Name, SqlDbType Type, object Value)[] parameters) =>
-        RetryOnDeadlockAsync(token => CallOnceAsync(procedure, read, token, parameters), ct);
+    // What SqlClient numbers its own command timeout.
+    private const int TimeoutError = -2;
+
+    private async Task<List<T>> CallAsync<T>(string linkedServer, string procedure, Func<SqlDataReader, T> read, CancellationToken ct, params (string Name, SqlDbType Type, object Value)[] parameters)
+    {
+        try
+        {
+            return await RetryOnDeadlockAsync(token => CallOnceAsync(procedure, read, token, parameters), ct).ConfigureAwait(false);
+        }
+        catch (SqlException e) when (e.Number == TimeoutError)
+        {
+            // The client's own words are about an operation or a server "not responding", which reads as if the server Kiln is on were at fault.
+            throw new TimeoutException($"The linked server {linkedServer} did not answer within {LinkedTimeoutSeconds} seconds.", e);
+        }
+    }
 
     private async Task<List<T>> CallOnceAsync<T>(string procedure, Func<SqlDataReader, T> read, CancellationToken ct, (string Name, SqlDbType Type, object Value)[] parameters)
     {
@@ -27,10 +40,15 @@ public sealed partial class CatalogClient
         return rows;
     }
 
+    /// <summary>The linked servers, by name.</summary>
+    public Task<List<CatalogLinkedServer>> ListLinkedServersAsync(CancellationToken ct = default) => QueryAsync(null,
+        "SELECT name, ISNULL(product, N''), provider, data_source FROM sys.servers WHERE is_linked = 1 ORDER BY name",
+        r => new CatalogLinkedServer(r.GetString(0), r.GetString(1), r.GetString(2), r.IsDBNull(3) ? null : r.GetString(3)), ct);
+
     /// <summary>The databases (catalogs) of the linked server <paramref name="linkedServer"/>, by <c>sp_catalogs</c>.</summary>
     public async Task<IReadOnlyList<string>> ListLinkedCatalogsAsync(string linkedServer, CancellationToken ct = default)
     {
-        var rows = await CallAsync("sp_catalogs", r => r.GetString(0), ct, ("@server_name", SqlDbType.NVarChar, linkedServer)).ConfigureAwait(false);
+        var rows = await CallAsync(linkedServer, "sp_catalogs", r => r.GetString(0), ct, ("@server_name", SqlDbType.NVarChar, linkedServer)).ConfigureAwait(false);
         return [.. rows.Order(StringComparer.OrdinalIgnoreCase)];
     }
 
@@ -40,7 +58,7 @@ public sealed partial class CatalogClient
     /// </summary>
     public async Task<IReadOnlyList<RemoteTable>> ListLinkedTablesAsync(string linkedServer, string catalog, CancellationToken ct = default)
     {
-        var rows = await CallAsync("sp_tables_ex",
+        var rows = await CallAsync(linkedServer, "sp_tables_ex",
             r => (Schema: r.IsDBNull(1) ? "" : r.GetString(1), Name: r.GetString(2), Type: r.GetString(3)),
             ct,
             ("@table_server", SqlDbType.NVarChar, linkedServer),
@@ -54,7 +72,7 @@ public sealed partial class CatalogClient
     /// <summary>The columns of one table of a linked server, in order, by <c>sp_columns_ex</c> (names matched exactly, not as patterns).</summary>
     public async Task<IReadOnlyList<SchemaColumn>> ListLinkedColumnsAsync(string linkedServer, string catalog, string schema, string table, CancellationToken ct = default)
     {
-        var rows = await CallAsync("sp_columns_ex",
+        var rows = await CallAsync(linkedServer, "sp_columns_ex",
             r => (Schema: r.IsDBNull(1) ? "" : r.GetString(1), Table: r.GetString(2), Column: r.GetString(3), Type: r.GetString(5),
                   Size: Number(r, 6), Scale: Number(r, 8),
                   Nullable: !r.IsDBNull(17) && string.Equals(r.GetString(17), "YES", StringComparison.OrdinalIgnoreCase), Position: Number(r, 16) ?? 0),

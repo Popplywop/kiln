@@ -143,7 +143,7 @@ public class ExplorerStateTests
     }
 
     [Fact]
-    public void ATableHasColumnsAndIndexesAndAViewOnlyColumns()
+    public void ATableHasColumnsIndexesAndTriggersAndAViewNoIndexes()
     {
         var state = WithDatabases(out _);
         state = Opened(state, Node(state, ExplorerKind.Database, "AdventureWorks"), out _);
@@ -152,7 +152,7 @@ public class ExplorerStateTests
         state = state.Loaded(tables.Id, tables.FromObjects([new CatalogObject(7, "Sales", "Order", ObjectKind.Table, 3)])).State;
         var table = Node(state, ExplorerKind.Table);
 
-        Assert.Equal(["Columns", "Indexes"], TreeNode.Find(state.Roots, table.Id)!.Children!.Select(c => c.Text));
+        Assert.Equal(["Columns", "Indexes", "Triggers"], TreeNode.Find(state.Roots, table.Id)!.Children!.Select(c => c.Text));
         Assert.Equal(7, table.ObjectId);
         Assert.Equal("AdventureWorks", table.Database);
 

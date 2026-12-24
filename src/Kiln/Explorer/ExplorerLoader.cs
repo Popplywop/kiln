@@ -21,6 +21,20 @@ internal static class ExplorerLoader
                 return node.FromIndexes(await client.ListIndexesAsync(db, node.ObjectId, ct).ConfigureAwait(false));
             case ExplorerKind.Parameters when db is not null:
                 return node.FromParameters(await client.ListParametersAsync(db, node.ObjectId, ct).ConfigureAwait(false));
+            case ExplorerKind.Triggers when db is not null:
+                return node.FromTriggers(await client.ListTriggersAsync(db, node.ObjectId, ct).ConfigureAwait(false));
+            case ExplorerKind.DatabaseTriggers when db is not null:
+                return node.FromTriggers(await client.ListDatabaseTriggersAsync(db, ct).ConfigureAwait(false));
+            case ExplorerKind.ServerTriggers:
+                return node.FromTriggers(await client.ListServerTriggersAsync(ct).ConfigureAwait(false));
+            case ExplorerKind.LinkedServers:
+                return node.FromLinkedServers(await client.ListLinkedServersAsync(ct).ConfigureAwait(false));
+            case ExplorerKind.LinkedServer when node.LinkedServer is { } server:
+                return node.FromLinkedDatabases(await client.ListLinkedCatalogsAsync(server, ct).ConfigureAwait(false));
+            case ExplorerKind.LinkedTables or ExplorerKind.LinkedViews when node is { LinkedServer: { } server, LinkedCatalog: { } catalog }:
+                return node.FromLinkedTables(await client.ListLinkedTablesAsync(server, catalog, ct).ConfigureAwait(false));
+            case ExplorerKind.LinkedColumns when node is { LinkedServer: { } server, LinkedCatalog: { } catalog, Name: { } name }:
+                return node.FromLinkedColumns(await client.ListLinkedColumnsAsync(server, catalog, node.Schema ?? "", name, ct).ConfigureAwait(false));
         }
         return [];
     }
