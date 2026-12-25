@@ -101,13 +101,13 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
-    public void Unknown_keys_are_ignored()
+    public void Unknown_keys_are_ignored_and_reported()
     {
         var store = Store();
         Directory.CreateDirectory(Path.GetDirectoryName(store.Path)!);
         File.WriteAllText(store.Path, "{\"vim\": true, \"somethingNew\": 3}");
         Assert.True(store.Load(out var problem).Vim);
-        Assert.Null(problem);
+        Assert.Equal("settings.json, line 1: \"somethingNew\" is not a setting; it is ignored.", problem);
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public sealed class SettingsStoreTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(store.Path)!);
         File.WriteAllText(store.Path, "{\"vim\": true, \"format\": {\"keywordCase\": \"shout\", \"indent\": 99}}");
         var settings = store.Load(out var problem);
-        Assert.Null(problem);
+        Assert.Contains("\"upper\", \"lower\" or \"pascal\", not \"shout\"", problem);
         Assert.True(settings.Vim);
         Assert.Equal(Kiln.Data.Scripting.KeywordCase.Upper, settings.Format.KeywordCase);
         Assert.Equal(8, settings.Format.ToOptions().EffectiveIndentSize);
