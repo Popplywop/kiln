@@ -50,7 +50,7 @@ internal static class KeyCommands
         new("plan.save", KilnKeys.SavePlan, new SavePlanMsg()) { Offered = c => c.HasPlan },
         new("plan.scrollDown", KilnKeys.PlanDetailsDown, new ScrollPlanDetailsMsg(1)) { Offered = OnPlan },
         new("plan.scrollUp", KilnKeys.PlanDetailsUp, new ScrollPlanDetailsMsg(-1)) { Offered = OnPlan },
-        new("plan.createMissingIndex", KilnKeys.MissingIndexScript, new MissingIndexMsg()) { Offered = c => c.MissingIndex, KeysIn = OnPlan },
+        new("plan.scriptMissingIndex", KilnKeys.MissingIndexScript, new MissingIndexMsg()) { Offered = c => c.MissingIndex, KeysIn = OnPlan },
         // Ahead of find: that one is Ctrl+F with Alt a wildcard, which F4 and Shift+Alt+F are not, but with the formatter
         // first no later pattern can shadow it.
         new("edit.format", KilnKeys.Format, new FormatMsg())
@@ -72,8 +72,8 @@ internal static class KeyCommands
         new("explorer.toggle", KilnKeys.ToggleExplorer, new ToggleExplorerMsg()) { Hinted = new KeyChord(ConsoleKey.F2) },
         new("explorer.narrow", KilnKeys.NarrowExplorer, new ResizeExplorerMsg(-KilnKeys.ExplorerResizeStep)) { Offered = c => c.Focus == Pane.Explorer },
         new("explorer.widen", KilnKeys.WidenExplorer, new ResizeExplorerMsg(KilnKeys.ExplorerResizeStep)) { Offered = c => c.Focus == Pane.Explorer },
-        InExplorer("explorer.select", KilnKeys.ExplorerSelect, new ExplorerSelectMsg(false), c => CanSelect(c.Node)),
-        InExplorer("explorer.selectAndRun", KilnKeys.ExplorerSelectRun, new ExplorerSelectMsg(true), c => CanSelect(c.Node)),
+        InExplorer("explorer.selectTop", KilnKeys.ExplorerSelect, new ExplorerSelectMsg(false), c => CanSelect(c.Node)),
+        InExplorer("explorer.selectTopAndRun", KilnKeys.ExplorerSelectRun, new ExplorerSelectMsg(true), c => CanSelect(c.Node)),
         InExplorer("explorer.scriptCreate", KilnKeys.ExplorerScript, new ExplorerScriptMsg(), c => CanScript(c.Node)),
         InExplorer("explorer.modify", KilnKeys.ExplorerModify, new ExplorerModifyMsg(), c => CanModify(c.Node)),
         InExplorer("explorer.newQuery", KilnKeys.ExplorerNewQuery, new ExplorerNewQueryMsg(), c => c.Node is not null),
@@ -126,7 +126,7 @@ internal static class KeyCommands
         new("settings.toggleVim", KilnKeys.ToggleVim, new ToggleVimMsg()),
         new("settings.toggleVimClipboard", KilnKeys.ToggleVimClipboard, new ToggleVimClipboardMsg()),
         new("palette.open", KilnKeys.Palette, new OpenPaletteMsg()) { About = "list every command (the palette)" },
-        new("help.keys", KilnKeys.ListKeys, new ListKeysMsg()) { About = "list every command and its keys in a new buffer" },
+        new("help.listKeys", KilnKeys.ListKeys, new ListKeysMsg()) { About = "list every command and its keys in a new buffer" },
         new("app.quit", KilnKeys.Quit, new QuitRequestedMsg()) { Elsewhere = c => c.Surface is KeySurface.Connections or KeySurface.Connect },
 
         InGrid("grid.copyCell", KilnKeys.CopyCell, new CopyCellMsg()),
@@ -210,7 +210,7 @@ internal static class KeyCommands
         RemoveWatch = Get("debug.removeWatch"), ShowWatchRows = Get("debug.showWatchRows"), ShowFrame = Get("debug.showFrame");
     public static readonly KeyCommand Copy = Get("edit.copy"), Cut = Get("edit.cut"), Undo = Get("edit.undo"), Save = Get("file.save"), NextPane = Get("pane.next"), Maximize = Get("pane.toggleMaximize"),
         NextTab = Get("results.nextTab"), PreviousSet = Get("results.previousSet"), NextSet = Get("results.nextSet"), ToggleExplorer = Get("explorer.toggle"),
-        MissingIndex = Get("plan.createMissingIndex"), GoToError = Get("error.goTo"), NextError = Get("error.next"), GoToDefinition = Get("edit.goToDefinition"), ExplorerNewQuery = Get("explorer.newQuery");
+        MissingIndex = Get("plan.scriptMissingIndex"), GoToError = Get("error.goTo"), NextError = Get("error.next"), GoToDefinition = Get("edit.goToDefinition"), ExplorerNewQuery = Get("explorer.newQuery");
     public static readonly KeyCommand MatchCase = Get("find.toggleMatchCase"), WholeWord = Get("find.toggleWholeWord"), ReplaceAll = Get("find.replaceAll"), CloseFind = Get("find.close");
     public static readonly KeyCommand ViewCell = Get("grid.viewCell"), Sort = Get("grid.sort"), FilterRows = Get("grid.filter"), CopyCell = Get("grid.copyCell"),
         CopyRowWithHeaders = Get("grid.copyRowWithHeaders"), CopyColumn = Get("grid.copyColumn"), CopyColumnWithHeader = Get("grid.copyColumnWithHeader");

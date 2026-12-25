@@ -462,8 +462,8 @@ public sealed class KeySettingsTests : IDisposable
 
     [Theory]
     [InlineData("explorer.refresh", "enter", "Enter no longer opens and closes what the cursor is on in the explorer;")]
-    [InlineData("explorer.select", "shift+space", "Shift+Space no longer opens and closes what the cursor is on in the explorer;")]
-    [InlineData("plan.createMissingIndex", "space", "Space no longer opens and closes what the cursor is on in the plan;")]
+    [InlineData("explorer.selectTop", "shift+space", "Shift+Space no longer opens and closes what the cursor is on in the explorer;")]
+    [InlineData("plan.scriptMissingIndex", "space", "Space no longer opens and closes what the cursor is on in the plan;")]
     [InlineData("pane.focusEditor", "enter", "Enter no longer opens and closes what the cursor is on in the explorer and the plan;")]
     [InlineData("grid.sort", "space", null)]
     [InlineData("explorer.refresh", "alt+enter", null)]

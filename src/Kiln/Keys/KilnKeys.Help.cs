@@ -111,7 +111,7 @@ internal static class KeyHints
     [
         .. new[]
         {
-            ("explorer.select", "select"), ("explorer.selectAndRun", "select + run"), ("explorer.scriptCreate", "script"), ("explorer.modify", "modify"),
+            ("explorer.selectTop", "select"), ("explorer.selectTopAndRun", "select + run"), ("explorer.scriptCreate", "script"), ("explorer.modify", "modify"),
             ("explorer.newQuery", "new query"), ("explorer.insertName", "insert name"), ("explorer.useDatabase", "use"), ("explorer.refresh", "refresh"), ("explorer.filter", "filter"),
         }.Select(h => (KeyCommands.Find(h.Item1)!, h.Item2)), // Each is in the list; the tests go through them.
     ];

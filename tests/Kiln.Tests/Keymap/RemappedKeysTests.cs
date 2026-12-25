@@ -181,7 +181,7 @@ public partial class RemappedKeysTests
     [Fact]
     public void The_plan_tab_takes_its_new_keys()
     {
-        var m = With(PlanModelTests.WithEstimatedPlan("missing-index-implicit-convert"), """{ "plan.createMissingIndex": "i", "plan.scrollDown": "j" }""") with { Focus = Pane.Results };
+        var m = With(PlanModelTests.WithEstimatedPlan("missing-index-implicit-convert"), """{ "plan.scriptMissingIndex": "i", "plan.scrollDown": "j" }""") with { Focus = Pane.Results };
         Assert.Equal(m.Buffers.Count, Press(m, "m").Buffers.Count);
         Assert.Equal(m.Buffers.Count + 1, Press(m, "i").Buffers.Count);
         Assert.IsType<ScrollPlanDetailsMsg>(KilnKeys.For(m.KeyContext, m.KeysInUse).Handle(new KeyMsg(ConsoleKey.J, 'j')));
@@ -426,8 +426,8 @@ public partial class RemappedKeysTests
     {
         var m = PlanModelTests.WithEstimatedPlan("missing-index-implicit-convert") with { Focus = Pane.Results };
         Assert.Contains("Press m to put it in a new buffer.", Screen(m));
-        Assert.Contains("Press i to put it in a new buffer.", Screen(With(m, """{ "plan.createMissingIndex": "i" }""")));
-        Assert.Equal("\"plan: missing index in new buffer\" in the palette puts it there.", With(m, """{ "plan.createMissingIndex": [] }""").MissingIndexHint);
+        Assert.Contains("Press i to put it in a new buffer.", Screen(With(m, """{ "plan.scriptMissingIndex": "i" }""")));
+        Assert.Equal("\"plan: missing index in new buffer\" in the palette puts it there.", With(m, """{ "plan.scriptMissingIndex": [] }""").MissingIndexHint);
     }
 
     // A chord or function key anywhere; a letter where one is said to do something: after "press", or at the start of an entry in a line of keys.

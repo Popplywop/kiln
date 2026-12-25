@@ -183,7 +183,7 @@ One without a key is in the palette.
 | | Show the execution plan | `plan.show` |
 | Ctrl+D | Scroll its details down | `plan.scrollDown` |
 | Ctrl+U | Scroll them up | `plan.scrollUp` |
-| `m` | Missing index in a new buffer | `plan.createMissingIndex` |
+| `m` | Missing index in a new buffer | `plan.scriptMissingIndex` |
 | | Copy the plan's XML | `plan.copyXml` |
 | | Save it as `.sqlplan` | `plan.save` |
 | | Show the statistics | `stats.show` |
@@ -195,8 +195,8 @@ One without a key is in the palette.
 | Ctrl+B, F2 | Show or hide it | `explorer.toggle` |
 | Ctrl+Left, Alt+Left | Narrower | `explorer.narrow` |
 | Ctrl+Right, Alt+Right | Wider | `explorer.widen` |
-| `s` | Write `SELECT TOP 1000` | `explorer.select` |
-| `S` | Write it and run it | `explorer.selectAndRun` |
+| `s` | Write `SELECT TOP 1000` | `explorer.selectTop` |
+| `S` | Write it and run it | `explorer.selectTopAndRun` |
 | `c` | Script its `CREATE` | `explorer.scriptCreate` |
 | `m` | Open it as `CREATE OR ALTER` | `explorer.modify` |
 | `n` | New query here | `explorer.newQuery` |
@@ -244,7 +244,7 @@ One without a key is in the palette.
 | Keys | Does | Name |
 |---|---|---|
 | Ctrl+P, F1 | List every command (the palette) | `palette.open` |
-| | List every key in a new buffer | `help.keys` |
+| | List every key in a new buffer | `help.listKeys` |
 | | Vim keys on or off | `settings.toggleVim` |
 | | Open `settings.json` | `settings.open` |
 | | Vim shares the clipboard, or not | `settings.toggleVimClipboard` |
