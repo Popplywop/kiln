@@ -156,6 +156,39 @@ public sealed class DebugCallIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_procedure_stepped_into_in_a_doomed_transaction_returns_and_leaves_it_doomed()
+    {
+        SkipWithoutServer();
+        var s = await Start($"""
+            BEGIN TRY
+                BEGIN TRAN;
+                SELECT CONVERT(int, 'x') AS x;
+            END TRY
+            BEGIN CATCH
+                DECLARE @x int = 1;
+                EXEC dbo.{Add} @a = 5, @b = @x OUTPUT;
+                SELECT @x AS x, @@TRANCOUNT AS trans, XACT_STATE() AS state;
+                SELECT 1 AS a INTO #kz_refused;
+                ROLLBACK;
+                SELECT @@TRANCOUNT AS trans, XACT_STATE() AS state;
+            END CATCH
+            """);
+        var deepest = 0;
+        var errors = new List<int>();
+        for (var i = 0; i < 40 && s.Status != DebugStatus.Finished; i++)
+        {
+            s = await Go(s, DebugMode.StepInto);
+            deepest = Math.Max(deepest, s.Frames.Count);
+            if (s.Error is { } e) errors.Add(e.Number);
+        }
+        Assert.Equal(DebugStatus.Finished, s.Status);
+        Assert.Equal(2, deepest);
+        Assert.Equal([3930], errors);
+        var rows = _events.OfType<RowsReceived>().SelectMany(r => r.Rows).Select(r => string.Join(',', r)).ToList();
+        Assert.Equal(["6,1,-1", "0,0"], rows);
+    }
+
+    [Fact]
     public async Task Nested_procedures_step_in_twice_and_out_twice_with_their_nesting_level()
     {
         SkipWithoutServer();

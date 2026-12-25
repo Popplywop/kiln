@@ -38,7 +38,8 @@ public sealed record SystemValues(long RowCount = 0, int Error = 0, object? Scop
     /// <summary>
     /// The transactions the script had open when an error doomed them (<c>XACT_STATE()</c> -1), or 0. The server rolls a doomed
     /// transaction back at the end of the batch, which here is one statement; in a real run it lives on, unusable, until the
-    /// script's ROLLBACK or the end of its batch. This is what the script is shown until then.
+    /// script's ROLLBACK or the end of its batch. Until then every statement is sent with a doomed transaction made for it
+    /// (<see cref="DebugBatch"/>), so the server refuses what it would refuse in a real run.
     /// </summary>
     public int Doomed { get; init; }
 
@@ -100,6 +101,9 @@ public sealed record DebugRequest(
 {
     /// <summary>For <see cref="DebugRequestKind.Resolve"/>: the call whose target is looked up.</summary>
     public CallInfo? Call { get; init; }
+
+    /// <summary>Runs outside the script's doomed transaction, when it has one (<see cref="SystemValues.Doomed"/>).</summary>
+    public bool OutsideDoomed { get; init; }
 
     /// <summary>For <see cref="DebugRequestKind.WatchRows"/>: the most rows to keep.</summary>
     public long MaxRows { get; init; }
