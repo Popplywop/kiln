@@ -46,13 +46,15 @@ internal sealed partial record KilnModel
         {
             case PasteMsg paste:
                 return FilterEdited(set, input.Insert(paste.Text.ReplaceLineEndings("")));
+            case KeyMsg given when IsGiven(given):
+                return null;
             // Esc ends the filtering altogether, as it does everywhere else a bar is open.
             case KeyMsg { Key: ConsoleKey.Escape }:
                 return ClearGridFilter();
             case KeyMsg { Key: ConsoleKey.Enter }:
                 return Shown(GridCommands.Filter(set, input.Value.Trim()));
             // Bare letters are the line's; the commands (palette, run, quit, the pane keys) still work.
-            case KeyMsg k when (k.Ctrl || k.Alt || k.Key is >= ConsoleKey.F1 and <= ConsoleKey.F12) && KilnKeys.For(KeyContext).Handle(k) is not null:
+            case KeyMsg k when (k.Ctrl || k.Alt || k.Key is >= ConsoleKey.F1 and <= ConsoleKey.F24) && CommandFor(k) is not null:
                 return null;
             case KeyMsg k:
                 return FilterEdited(set, input.HandleKey(k));

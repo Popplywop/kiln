@@ -80,6 +80,11 @@ A buffer is like a query tab in SSMS: its own file, undo, results and [connectio
 
 In the tabs, `●` means unsaved and `▶` means running.
 
+## JSON files
+
+A file ending in `.json` is edited as JSON: its own colours, and a mark at the line with a mistake. It isn't a script, so there is
+no autocomplete, formatting or running. Save it under another extension and it is a script again, and the other way round.
+
 ## Your work comes back
 
 Close Kiln, or lose it to a crash, and your buffers return next time: text, cursor and connection, unsaved changes included. So Ctrl+Q doesn't ask about saving.

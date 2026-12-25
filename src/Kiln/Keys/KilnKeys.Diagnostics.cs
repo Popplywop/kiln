@@ -20,11 +20,4 @@ internal static partial class KilnKeys
     /// does not deliver as one chord.
     /// </summary>
     public static readonly KeyBinding Activity = new("alt+t", "activity monitor…", KeyPattern.WithAlt(ConsoleKey.T));
-
-    private static void DiagnosticsBindings(KeyMap map, KeyContext c)
-    {
-        map.On(ToggleStatistics(c.Statistics), () => new ToggleStatisticsMsg());
-        map.On(Activity, () => new ActivityMsg());
-        map.On(ShowStats with { Enabled = c.HasStats }, () => new ShowStatsMsg());
-    }
 }

@@ -8,7 +8,7 @@ namespace Kiln.Cli;
 /// <param name="Exit">Text to print before exiting without starting the UI (help, version), or null.</param>
 internal sealed record ParseResult(LaunchOptions? Options, string? Error = null, string? Exit = null);
 
-/// <summary>Parses <c>kiln [file.sql] [-S server] [-d database] [-U user] [-E] [-C] [--env tag] [--vim | --no-vim] [--check] [--connection-string s | --profile name]</c>.</summary>
+/// <summary>Parses <c>kiln [file.sql] [-S server] [-d database] [-U user] [-E] [-C] [--env tag] [--vim | --no-vim] [--check] [--keys] [--connection-string s | --profile name]</c>.</summary>
 internal static class ArgumentParser
 {
     /// <summary>Environment variable holding a raw connection string.</summary>
@@ -32,6 +32,7 @@ internal static class ArgumentParser
               --vim                        Vim keys in the editor for this run (the setting is changed from the palette or :set)
               --no-vim                     plain editing for this run, whatever the setting says
               --no-restore                 start without the buffers of the last session (the new session replaces it)
+              --keys                       print every command, its keys and what it does, and exit
               --check                      test this build and the connection, print what works, and exit
           -h, --help                       this text
           -v, --version                    version
@@ -92,6 +93,9 @@ internal static class ArgumentParser
                     break;
                 case "--check":
                     o = o with { Check = true };
+                    break;
+                case "--keys":
+                    o = o with { ListKeys = true };
                     break;
                 case "--no-restore":
                     o = o with { NoRestore = true };

@@ -3,6 +3,7 @@ using ConsoleForge.Core;
 using Kiln.Data.Connections;
 using Kiln.Data.Execution;
 using Kiln.Data.Scripting;
+using Kiln.Keys;
 using Kiln.Settings;
 
 namespace Kiln;
@@ -107,7 +108,7 @@ internal sealed partial record KilnModel
     // The palette's and :commit's way: the active buffer, nothing to go on to afterwards.
     private Step EndTransactionsNow(bool commit)
     {
-        if (Debugging) return Say("Stop debugging first (Shift+F5).", error: true);
+        if (Debugging) return Say($"Stop debugging first ({Press(KeyCommands.StopDebugging)}).", error: true);
         if (OpenTransactions == 0) return Say("No open transaction.");
         if (Session is null) return Say("Not connected.", error: true);
         if (Run is not null || PendingRun is not null) return Say("A query is running; cancel it or wait.", error: true);
@@ -188,7 +189,7 @@ internal sealed partial record KilnModel
             DangerGuard.Never => "never",
             _ => "prod, only on connections tagged prod",
         };
-        return Remember(this, StoredSettings with { ConfirmDangerous = value }, "Confirm dangerous statements: " + text);
+        return Remember(this, StoredSettings with { ConfirmDangerous = value }, "Confirm dangerous statements: " + text, "confirmDangerous");
     }
 
     /// <summary><c>:set confirmdangerous=always</c> and its kin; null when <paramref name="option"/> is not about the guard.</summary>

@@ -5,6 +5,7 @@ using ConsoleForge.Layout;
 using ConsoleForge.Styling;
 using ConsoleForge.Widgets;
 
+using Kiln.Keys;
 using Kiln.Plans;
 
 namespace Kiln.Views;
@@ -48,17 +49,17 @@ internal static class PlanView
     }
 
     /// <summary>The lines of the details for <paramref name="node"/>, wrapped at spaces to <paramref name="width"/> columns.</summary>
-    public static IReadOnlyList<StyledText> DetailLines(PlanRef? node, int width)
+    public static IReadOnlyList<StyledText> DetailLines(PlanRef? node, int width, string missingIndexHint)
     {
         var lines = new List<StyledText>();
-        foreach (var line in PlanDetails.Lines(node)) lines.AddRange(Wrap(line, width));
+        foreach (var line in PlanDetails.Lines(node, missingIndexHint)) lines.AddRange(Wrap(line, width));
         return lines;
     }
 
     /// <summary>The tab's body for a pane <paramref name="paneWidth"/> columns wide and <paramref name="bodyRows"/> rows tall.</summary>
-    public static IWidget Body(PlanState plan, bool focused, int paneWidth, int bodyRows)
+    public static IWidget Body(KilnModel m, PlanState plan, bool focused, int paneWidth, int bodyRows)
     {
-        if (!plan.HasPlan) return new TextBlock("No plan. Ctrl+L shows the estimated plan; Alt+M includes the actual plan with every run.", Theming.Muted);
+        if (!plan.HasPlan) return new TextBlock($"No plan. {m.Press(KeyCommands.EstimatedPlan)} shows the estimated plan; {m.Press(KeyCommands.ToggleActualPlan)} includes the actual plan with every run.", Theming.Muted);
 
         var tree = new Tree(plan.Roots, plan.Nav)
         {
@@ -71,7 +72,7 @@ internal static class PlanView
         if (geometry.DetailsHeight == 0) return tree;
 
         var selected = plan.Selected;
-        var all = DetailLines(selected, geometry.InnerWidth);
+        var all = DetailLines(selected, geometry.InnerWidth, m.MissingIndexHint);
         var first = Math.Clamp(plan.DetailScroll, 0, Math.Max(0, all.Count - geometry.InnerRows));
         var shown = all.Skip(first).Take(geometry.InnerRows).ToList();
         var spans = new List<StyledSpan>();

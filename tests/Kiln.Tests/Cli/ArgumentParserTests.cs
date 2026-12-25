@@ -97,4 +97,12 @@ public class ArgumentParserTests
         Assert.False(Parse(["--vim", "--no-vim"]).Options!.Vim);
         Assert.Equal("a.sql", Parse(["--vim", "a.sql"]).Options!.File);
     }
+
+    [Fact]
+    public void The_keys_can_be_asked_for()
+    {
+        Assert.False(Parse([]).Options!.ListKeys);
+        Assert.True(Parse(["--keys"]).Options!.ListKeys);
+        Assert.Contains("--keys", ArgumentParser.Usage);
+    }
 }

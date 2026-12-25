@@ -134,9 +134,11 @@ internal sealed partial record KilnModel
     internal int IndexOfPath(string path)
     {
         var full = Path.GetFullPath(path);
+        // Kiln's settings are one file under whatever name it was opened.
+        var settings = Settings.SettingsDisk.SamePath(full, SettingsPath);
         var all = AllBuffers;
         for (var i = 0; i < all.Count; i++)
-            if (all[i].Editor.Path is { } p && string.Equals(Path.GetFullPath(p), full, StringComparison.Ordinal)) return i;
+            if (all[i].Editor.Path is { } p && (Settings.SettingsDisk.SamePath(p, full) || (settings && HoldsSettings(all[i].Editor)))) return i;
         return -1;
     }
 
@@ -193,6 +195,7 @@ internal sealed partial record KilnModel
             case Debugging.WatchesEvaluatedMsg m: index = IndexOfRun(m.RunId); break;
             case Debugging.DebugEndedMsg m: index = IndexOfBuffer(m.BufferId); break;
             case HighlightDueMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
+            case SettingsLinkMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
             case HighlightedMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
             case DiagnosticsMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
             case FormattedMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
@@ -282,7 +285,7 @@ internal sealed partial record KilnModel
         return new ScriptBuffer
         {
             Id = NextBufferId,
-            Editor = editor,
+            Editor = WithUnsavedSettings(editor),
             Results = new ResultsState().WithGridViewport(Results.Viewport, Results.ViewportWidth).WithLogRows(Layout.LogRows),
             // Opens in the database this buffer is in; SPID 0 marks that it has no session yet.
             Info = Info is null ? null : Info with { Database = Session?.Database ?? Info.Database, Spid = 0 },
@@ -357,10 +360,6 @@ internal sealed partial record KilnModel
         model = model.Relayout().Say("Closed " + gone.Editor.DisplayName);
         return (model, Commands.CloseSession(gone.Session, gone.Run?.Handle));
     }
-
-    // Applies a setting that belongs to the window (Vim on or off) to every buffer's editor.
-    private ImmutableList<ScriptBuffer> WithEditors(Func<EditorState, EditorState> change) =>
-        Buffers.Select(b => b with { Editor = change(b.Editor) }).ToImmutableList();
 }
 
 /// <summary>One buffer as the tab strip and picker show it.</summary>

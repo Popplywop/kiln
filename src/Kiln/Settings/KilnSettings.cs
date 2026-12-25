@@ -1,14 +1,15 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
 
 using Kiln.Data.Scripting;
+using Kiln.Keys;
 
 namespace Kiln.Settings;
 
 /// <summary>
 /// What the user has chosen to keep between runs. A plain value with no passwords or paths worth
-/// protecting; the file is read once at launch and rewritten by a command when a setting changes.
+/// protecting; the file is read at launch and when it is saved in the editor (<see cref="SettingsText"/>), and a setting Kiln
+/// changes itself is changed in its text by a command (<see cref="SettingsWriter"/>).
 /// </summary>
 /// <remarks>
 /// The properties here and in the records below have <c>set</c> only for the generated JSON reader: it gives an
@@ -88,6 +89,9 @@ internal sealed record KilnSettings
 
     /// <summary>How "format document" and "format selection" lay out T-SQL.</summary>
     public FormatSettings Format { get; set; } = new();
+
+    /// <summary>Keys by command name, over the default ones: <c>"run.script": ["f5", "ctrl+enter"]</c>. See <c>docs/keys.md</c>.</summary>
+    public KeyOverrides Keys { get; set; } = KeyOverrides.None;
 }
 
 /// <summary>
@@ -111,11 +115,11 @@ internal sealed class SnippetBodyConverter : JsonConverter<string>
     {
         if (reader.TokenType == JsonTokenType.String) return reader.GetString() ?? "";
         if (reader.TokenType == JsonTokenType.Null) return "";
-        if (reader.TokenType != JsonTokenType.StartArray) throw new JsonException("A snippet's body is a string or an array of strings.");
+        if (reader.TokenType != JsonTokenType.StartArray) throw new JsonException("a text or a list of lines");
         var lines = new List<string>();
         while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
         {
-            if (reader.TokenType != JsonTokenType.String) throw new JsonException("A snippet's body is a string or an array of strings.");
+            if (reader.TokenType != JsonTokenType.String) throw new JsonException("a text or a list of lines");
             lines.Add(reader.GetString() ?? "");
         }
         return string.Join('\n', lines);
@@ -150,7 +154,7 @@ internal sealed record ExplorerSettings
 /// </summary>
 internal sealed record FormatSettings
 {
-    /// <summary><c>"upper"</c> (default), <c>"lower"</c> or <c>"pascal"</c>; anything else means upper.</summary>
+    /// <summary><c>"upper"</c> (default), <c>"lower"</c> or <c>"pascal"</c>.</summary>
     [JsonConverter(typeof(KeywordCaseConverter))]
     public KeywordCase KeywordCase { get; set; } = KeywordCase.Upper;
 
@@ -173,31 +177,15 @@ internal sealed record FormatSettings
     };
 }
 
-/// <summary>Reads and writes <see cref="KeywordCase"/> as a camelCase word, and reads an unknown word as the default.</summary>
-internal sealed class KeywordCaseConverter : JsonConverter<KeywordCase>
+/// <summary>Reads and writes <see cref="KeywordCase"/> as a camelCase word.</summary>
+internal sealed class KeywordCaseConverter : WordConverter<KeywordCase>;
+
+/// <summary>
+/// <c>settings.json</c> as a whole: read at launch, and written out in full where nobody's text is at stake. A change of one
+/// setting goes through <see cref="SettingsWriter"/>, which keeps the rest of the file as it is.
+/// </summary>
+internal sealed class SettingsStore
 {
-    public override KeywordCase Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
-        reader.TokenType == JsonTokenType.String && Enum.TryParse<KeywordCase>(reader.GetString(), ignoreCase: true, out var value)
-            && Enum.IsDefined(value) ? value : KeywordCase.Upper;
-
-    public override void Write(Utf8JsonWriter writer, KeywordCase value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(JsonNamingPolicy.CamelCase.ConvertName(value.ToString()));
-}
-
-/// <summary>Reads and writes <see cref="KilnSettings"/> as <c>settings.json</c>, next to the saved connections.</summary>
-internal sealed partial class SettingsStore
-{
-    // Generated, not reflection: an ahead-of-time compiled Kiln has none.
-    private static readonly JsonTypeInfo<KilnSettings> Json = new SettingsJson(new JsonSerializerOptions
-    {
-        WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        DefaultIgnoreCondition = JsonIgnoreCondition.Never,
-    }).KilnSettings;
-
-    [JsonSerializable(typeof(KilnSettings))]
-    private sealed partial class SettingsJson : JsonSerializerContext;
-
     /// <summary>A store over <paramref name="path"/>.</summary>
     public SettingsStore(string path)
     {
@@ -213,36 +201,62 @@ internal sealed partial class SettingsStore
         System.IO.Path.GetDirectoryName(Data.Connections.ProfileStore.DefaultPath)!, "settings.json");
 
     /// <summary>
-    /// The settings in the file. A missing file gives the defaults; so does one that cannot be read or
-    /// parsed, with <paramref name="problem"/> saying why, because a preference file is not worth
-    /// refusing to start over.
+    /// The settings in the file. A missing file gives the defaults, and so does one that cannot be read, because a preference
+    /// file is not worth refusing to start over. <paramref name="problem"/> says what is wrong with it: the whole file, or the
+    /// first setting that was not taken as written.
     /// </summary>
-    public KilnSettings Load(out string? problem)
+    public KilnSettings Load(out string? problem) => Load(out problem, out _);
+
+    /// <inheritdoc cref="Load(out string?)"/>
+    /// <remarks>
+    /// When the file cannot be read (<paramref name="unread"/>), the settings that write scripts to disk are off, not at their
+    /// defaults, unless the text certainly has them on: whoever turned them off must not find them on over a missing comma.
+    /// </remarks>
+    public KilnSettings Load(out string? problem, out bool unread)
     {
         problem = null;
-        if (!File.Exists(Path)) return new KilnSettings();
+        unread = false;
+        var name = System.IO.Path.GetFileName(Path);
         try
         {
-            using var stream = File.OpenRead(Path);
-            return JsonSerializer.Deserialize(stream, Json) ?? new KilnSettings();
+            if (SettingsDisk.ReadSettled(Path) is not { } bytes) return new KilnSettings();
+            var text = SettingsDisk.Decoded(bytes).Text;
+            var reading = SettingsText.Read(text);
+            unread = reading.Fault is not null;
+            if (!unread)
+            {
+                if (reading.Summary is { } summary) problem = $"{name}, {summary}";
+                return reading.Settings;
+            }
+            var settings = Careful(SettingsText.Certain(text, "history"), SettingsText.Certain(text, "restoreSession"));
+            problem = $"{name}, line {reading.Errors[0].Line}: {Until(settings)} {reading.Errors[0].Message}";
+            return settings;
         }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            problem = $"Ignoring {System.IO.Path.GetFileName(Path)}: {e.Message}";
-            return new KilnSettings();
+            unread = true;
+            var settings = Careful(null, null);
+            problem = $"Ignoring {name}: {Until(settings)} {e.Message}";
+            return settings;
         }
     }
+
+    private static KilnSettings Careful(bool? history, bool? restoreSession) => new() { History = history ?? false, RestoreSession = restoreSession ?? false };
+
+    // First what it means, since the status bar may not have room for the rest.
+    private static string Until(KilnSettings settings) => settings switch
+    {
+        { History: false, RestoreSession: false } => "history and session are off, the rest at its default, until it is fixed.",
+        { History: false } => "history is off, the rest at its default, until it is fixed.",
+        { RestoreSession: false } => "the session is not kept, the rest at its default, until it is fixed.",
+        _ => "the defaults are used until it is fixed.",
+    };
 
     /// <summary>Replaces the file's contents with <paramref name="settings"/>, atomically.</summary>
     public void Save(KilnSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        var full = System.IO.Path.GetFullPath(Path);
-        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(full)!);
-
-        // A sibling then a rename, so a crash never leaves half a file.
-        var temp = full + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(settings, Json));
-        File.Move(temp, full, overwrite: true);
+        SettingsDisk.MakeFolderOf(Path);
+        SettingsDisk.Replace(Path, SettingsText.Write(settings), SettingsDisk.Utf8);
     }
 }

@@ -31,17 +31,26 @@ internal static class Commands
         return new RedrawMsg();
     });
 
+    /// <summary>Where a save can turn out to be of the settings file: its path, what writes it, the last of Kiln's own changes that are in the text, and those only just put in it.</summary>
+    internal sealed record SettingsTarget(string Path, Settings.SettingsWriter Writer, int UpTo, IReadOnlyList<string> Kept);
+
     /// <summary>
     /// Writes <paramref name="text"/> to <paramref name="path"/>; replies with <see cref="SavedMsg"/> or <see cref="SaveFailedMsg"/>
     /// for buffer <paramref name="bufferId"/>. Unless <paramref name="existing"/> says to replace it, a file that is there is
-    /// left alone, and the reply is <see cref="SaveExistsMsg"/>.
+    /// left alone, and the reply is <see cref="SaveExistsMsg"/>. A path that leads to the file of <paramref name="settings"/> is
+    /// written by its writer, and the reply says so.
     /// </summary>
-    public static ICmd Save(string path, string text, int version, int bufferId = 0, ExistingFile existing = ExistingFile.Replace) => Cmd.Run(async ct =>
+    public static ICmd Save(string path, string text, int version, int bufferId = 0, ExistingFile existing = ExistingFile.Replace, SettingsTarget? settings = null) => Cmd.Run(async ct =>
     {
         try
         {
             var full = Path.GetFullPath(path);
             if (existing != ExistingFile.Replace && File.Exists(full)) return new SaveExistsMsg(full, bufferId, Ask: existing == ExistingFile.Ask);
+            if (settings is not null && Settings.SettingsDisk.Same(full, settings.Path))
+            {
+                var written = await Task.Run(() => settings.Writer.Save(settings.Path, text, settings.UpTo, bufferId, version), ct).ConfigureAwait(false);
+                return new SavedMsg(full, written.Version, bufferId, new SettingsEditedMsg(written, settings.Kept));
+            }
             // No BOM: a UTF-8 file written by Kiln is the same bytes any other editor writes.
             await File.WriteAllTextAsync(full, text, new UTF8Encoding(false), ct).ConfigureAwait(false);
             return new SavedMsg(full, version, bufferId);
@@ -71,18 +80,41 @@ internal static class Commands
             }
         }, ct));
 
-    /// <summary>Writes the settings to <paramref name="path"/>; replies with <see cref="SettingsSavedMsg"/> or <see cref="SettingsSaveFailedMsg"/>.</summary>
-    public static ICmd SaveSettings(string path, Settings.KilnSettings settings) => Cmd.Run(ct =>
+    /// <summary>
+    /// Makes <paramref name="changes"/> in the settings file at <paramref name="path"/>, which starts from <paramref name="missing"/> when
+    /// it is gone; replies with <see cref="SettingsSavedMsg"/> or <see cref="SettingsSaveFailedMsg"/>.
+    /// </summary>
+    public static ICmd SaveSettings(string path, Settings.SettingsWriter writer, IReadOnlyList<Settings.SettingChange> changes, Func<string> missing) => Cmd.Run(ct =>
         Task.Run(() =>
         {
             try
             {
-                new Settings.SettingsStore(path).Save(settings);
-                return (IMsg)new SettingsSavedMsg();
+                return writer.Write(path, changes, missing, out var fault) is { } file
+                    ? (IMsg)new SettingsSavedMsg(file)
+                    : new SettingsSaveFailedMsg($"{Path.GetFileName(path)} has an error on line {fault?.Line}.");
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidOperationException)
+            {
+                return new SettingsSaveFailedMsg(e.Message);
+            }
+        }, ct));
+
+    /// <summary>Reads the settings file, making it first, with <paramref name="missing"/> in it, when there is none; replies with <see cref="SettingsOpenedMsg"/> or <see cref="SettingsOpenFailedMsg"/>.</summary>
+    public static ICmd OpenSettings(string path, Settings.SettingsWriter writer, Func<string> missing) => Cmd.Run(ct =>
+        Task.Run(() =>
+        {
+            try
+            {
+                var created = writer.Create(path, missing());
+                return Files.FileLoader.Read(path) switch
+                {
+                    ({ } text, _) => (IMsg)new SettingsOpenedMsg(path, text, created),
+                    (_, var error) => new SettingsOpenFailedMsg(error ?? "Cannot read " + path),
+                };
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
             {
-                return new SettingsSaveFailedMsg(e.Message);
+                return new SettingsOpenFailedMsg(e.Message);
             }
         }, ct));
 

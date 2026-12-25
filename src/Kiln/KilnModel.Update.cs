@@ -5,6 +5,7 @@ using Kiln.Data.Execution;
 using Kiln.Editor;
 using Kiln.Keys;
 using Kiln.Results;
+using Kiln.Settings;
 
 namespace Kiln;
 
@@ -14,7 +15,7 @@ internal sealed partial record KilnModel
     public override Step Update(IMsg msg)
     {
         // A notice lives until the next key, so it is read once and does not need its own timer.
-        var model = msg is KeyMsg && Notice is not null ? this with { Notice = null, NoticeIsError = false } : this;
+        var model = msg is KeyMsg && Notice is not null && NoticeCanGo ? this with { Notice = null, NoticeIsError = false } : this;
         // The hover box closes with the next key; Esc only closes it (it would otherwise cancel a query).
         if (msg is KeyMsg hoverKey && Hover is not null)
         {
@@ -45,11 +46,19 @@ internal sealed partial record KilnModel
             // Colouring starts at launch, while the connect screen is still up, so the file is
             // already highlighted when the editor appears.
             case HighlightDueMsg:
-                return (this, Highlighting.Run(Editor.FullText, Editor.Version, ActiveId));
-            case HighlightedMsg h:
+                return (this, Highlighting.Run(Editor, ActiveId, SettingsPath, HoldsSettings(Editor)));
+            case HighlightedMsg h when h.Language == Editor.Language:
                 return this with { Editor = Editor.WithHighlight(h.Version, h.Lines) };
-            case DiagnosticsMsg d when d.Version == Editor.Version:
+            case DiagnosticsMsg d when d.Version == Editor.Version && d.Language == Editor.Language:
                 return this with { Editor = Editor.WithErrors(d.Errors) };
+            case OneSettingsBufferMsg one:
+                return OneSettingsBuffer(one.Keep);
+            case SettingsLinkMsg link when link.Path == Editor.Path:
+                {
+                    var (known, recolour) = (this with { Editor = Editor with { IsSettingsFile = true } }).LanguageChanged();
+                    // Now that it is known to be the settings, another buffer may turn out to have them already.
+                    return (known, Cmd.Batch(recolour, Cmd.Msg(new OneSettingsBufferMsg())));
+                }
         }
 
         // Changing a buffer's connection borrows the connect screen's form; the rest of the window carries on
@@ -70,6 +79,7 @@ internal sealed partial record KilnModel
         if (UpdateSnippets(msg) is { } snippets) return snippets;
         if (UpdateDiagnostics(msg) is { } diagnostics) return diagnostics;
         if (UpdateHighlights(msg) is { } highlights) return highlights;
+        if (UpdateSettings(msg) is { } settings) return settings;
 
         if (Find is { } find && Focus == Pane.Editor && msg is KeyMsg or PasteMsg && FindInput(find, msg) is { } handled)
             return handled;
@@ -89,7 +99,8 @@ internal sealed partial record KilnModel
         switch (msg)
         {
             case KeyMsg key:
-                if (KilnKeys.For(KeyContext).Handle(key) is { } action) return Route(action);
+                if (CommandFor(key) is { } action) return Route(action);
+                if (IsTakenAway(key)) return this;
                 return Focus switch { Pane.Editor => EditorKey(key), Pane.Results => ResultsKey(key), _ => ExplorerKey(key) };
             case PasteMsg paste when Focus == Pane.Editor:
                 return Editor.Vim is null ? Edited(Editor.Insert(paste.Text, out var pasted), pasted) : VimPaste(paste.Text);
@@ -182,6 +193,8 @@ internal sealed partial record KilnModel
                 return (this with { Focus = Pane.Results }).Relayout();
             case SwitchFocusMsg:
                 return CycleFocus();
+            case ListKeysMsg:
+                return ListKeys();
             case FocusPaneMsg to:
                 return (this with { Focus = to.Pane, Maximized = null }).Relayout();
 
@@ -201,6 +214,8 @@ internal sealed partial record KilnModel
                 return ExplorerNewQuery();
             case ExplorerRefreshMsg:
                 return ExplorerRefresh();
+            case ClearExplorerFilterMsg:
+                return this with { Explorer = Explorer.ClearFilter() };
             case ExplorerFilterMsg:
                 return this with { Explorer = Explorer.BeginFilter(), Focus = Pane.Explorer };
             case ExplorerLoadedMsg loaded:
@@ -237,17 +252,15 @@ internal sealed partial record KilnModel
             case MoveResultSetMsg m:
                 return this with { Results = Results.MoveSet(m.Delta).WithTab(ResultsTab.Results) };
             case OpenPaletteMsg:
-                return this with { Overlay = new PaletteOverlay(CommandPaletteState.From(KilnKeys.For(KeyContext))) };
+                return this with { Overlay = new PaletteOverlay(CommandPaletteState.From(KilnKeys.For(KeyContext, KeysInUse))) };
             case QuitRequestedMsg:
                 return QuitRequested();
             case OpenFileMsg:
                 return OpenPrompt();
             case SaveConnectionMsg:
                 return SaveConnectionPrompt();
-            case ProfilesSavedMsg or SettingsSavedMsg:
+            case ProfilesSavedMsg:
                 return this;
-            case SettingsSaveFailedMsg bad:
-                return Say("Could not save settings: " + bad.Error, error: true);
             case ToggleVimMsg:
                 return SetVim(Editor.Vim is null);
             case ToggleVimClipboardMsg:
@@ -388,7 +401,7 @@ internal sealed partial record KilnModel
         if (Results.Tab == ResultsTab.Plan)
         {
             if (Results.Plan.Selected is not { } node) return this;
-            var text = string.Join('\n', Plans.PlanDetails.Lines(node).Select(l => l.PlainText));
+            var text = string.Join('\n', Plans.PlanDetails.Lines(node, MissingIndexHint).Select(l => l.PlainText));
             return (this.Say("Copied details"), Cmd.SetClipboard(Plans.PlanDetails.Title(node) + "\n" + text));
         }
         if (Results.CurrentSet is not { } set || set.ViewCount == 0) return this;
@@ -427,15 +440,16 @@ internal sealed partial record KilnModel
     }
 
     private Step RunStatement() =>
-        PlanStatement() is { } p ? StartRun(p.Script, p.StartLine, p.LastLine) : Say("No statement under the cursor.");
+        NotAScript() ?? (PlanStatement() is { } p ? StartRun(p.Script, p.StartLine, p.LastLine) : Say("No statement under the cursor."));
 
     private Step StartRun(string script, int startLine, int lastLine, PlanMode? plan = null, bool? statistics = null, bool confirmed = false)
     {
+        if (NotAScript() is { } refused) return refused;
         // Resolved here, once, so a run waiting for its session to open keeps what was asked when it was.
         var mode = plan ?? (IncludeActualPlan ? PlanMode.Actual : PlanMode.None);
         // An estimated plan executes nothing, so there is nothing to count.
         var counting = mode != PlanMode.Estimated && (statistics ?? IncludeStatistics);
-        if (Debugging) return Say("Debugging: F5 continues, Shift+F5 stops.");
+        if (Debugging) return Say($"Debugging: {Press(KeyCommands.Continue)} continues, {Press(KeyCommands.StopDebugging)} stops.");
         if (Session is null && Opener is null && Deferred is { } restored) return RunOnDeferred(restored, new RunRequest(script, startLine, lastLine, mode, counting));
         if (Session is null && Opener is null) return Say("Not connected.", error: true);
         if (Run is not null) return Say("A query is already running.", error: true);
@@ -518,7 +532,7 @@ internal sealed partial record KilnModel
         var model = (this with { Overlay = null }).SwitchTo(i);
         var next = new SaveAllAction(then);
         if (model.Editor.Path is null) return model.SavePrompt(next);
-        return (model with { AfterSave = next }, Commands.Save(model.Editor.Path, model.Editor.FileText, model.Editor.Version, model.ActiveId));
+        return (model with { AfterSave = next }).SaveTo(model.Editor.Path);
     }
 
     // ── Files ────────────────────────────────────────────────────────────────
@@ -527,13 +541,37 @@ internal sealed partial record KilnModel
     {
         if (ShowingModule) return Say(ModuleNotSaved, error: true);
         if (Editor.Path is null) return SavePrompt();
-        return (this, Commands.Save(Editor.Path, Editor.FileText, Editor.Version, ActiveId));
+        return SaveTo(Editor.Path);
     }
 
     private Step OnSaved(SavedMsg saved)
     {
-        var next = (this with { Editor = Editor.MarkSaved(saved.Path, saved.Version), AfterSave = null }).Say("Saved " + Path.GetFileName(saved.Path));
-        return AfterSave is { } then ? next.Perform(then) : next;
+        var next = (this with { Editor = Editor.MarkSaved(saved.Path, saved.Version) with { IsSettingsFile = saved.Settings is not null }, AfterSave = null, SettingsFileOrder = Math.Max(SettingsFileOrder, saved.Settings?.File.Order ?? 0) }).Say("Saved " + Path.GetFileName(saved.Path));
+        ICmd? recolour = null;
+        if (next.Editor.Language != Editor.Language)
+        {
+            var (changed, cmd) = next.LanguageChanged();
+            (next, recolour) = ((KilnModel)changed, cmd);
+        }
+        // Applied in a turn of its own: this one may be about a buffer that is not in front, and settings are the window's.
+        var also = Cmd.Batch(recolour, saved.Settings is { } settings ? Cmd.Msg(settings) : null, saved.Settings is null ? null : Cmd.Msg(new OneSettingsBufferMsg(ActiveId)));
+        if (AfterSave is not { } then) return (next, also);
+        var (done, more) = next.Perform(then);
+        return (done, Cmd.Batch(also, more));
+    }
+
+    /// <summary>Writes the buffer to <paramref name="path"/>.</summary>
+    private Step SaveTo(string path, ExistingFile existing = ExistingFile.Replace)
+    {
+        if (!HoldsSettings(Editor) && SettingsDisk.SamePath(path, SettingsPath) && AllBuffers.Exists(b => b.Id != ActiveId && HoldsSettings(b.Editor)))
+            return (this with { AfterSave = null }).Say("settings.json is open in another buffer; change it there.", error: true);
+        var editor = Editor;
+        IReadOnlyList<string> kept = [];
+        // The settings file saved as itself: with what Kiln changed while its text could not be read.
+        if (HoldsSettings(editor) && SettingsDisk.SamePath(path, editor.Path!)) editor = editor.WithUngiven(out kept); // it holds a file, so it has a path
+        return (this with { Editor = editor }, Cmd.Batch(
+            Commands.Save(path, editor.FileText, editor.Version, ActiveId, existing, new(SettingsPath, SettingsWriter, LastSettingChange, kept)),
+            kept.Count > 0 ? Highlighting.Schedule(editor.Version, ActiveId) : null));
     }
 
     /// <summary>Carries out what was waiting for the buffer to be saved or given up.</summary>
@@ -565,8 +603,8 @@ internal sealed partial record KilnModel
     /// </summary>
     private Step Replaced(string? path, string text, string notice)
     {
-        if (Debugging) return Say("Stop debugging first (Shift+F5).", error: true);
-        var editor = Editor.Replaced(path, text);
+        if (Debugging) return Say($"Stop debugging first ({Press(KeyCommands.StopDebugging)}).", error: true);
+        var editor = WithUnsavedSettings(Editor.Replaced(path, text));
         // The find bar's matches belong to the old text, so it closes.
         // Breakpoints belong to the old text's lines.
         var next = (this with { Editor = editor, Focus = Pane.Editor, Find = null, Debugger = Debugger with { Breakpoints = [] } }).Relayout().Say(notice);
@@ -590,7 +628,7 @@ internal sealed partial record KilnModel
                         // With several buffers to save each is switched to in turn, so one without a file can ask for a path.
                         if (confirm.Dirty is not null) return SaveAll(confirm.Then);
                         if (Editor.Path is null) return SavePrompt(confirm.Then);
-                        return (this with { Overlay = null, AfterSave = confirm.Then }, Commands.Save(Editor.Path, Editor.FileText, Editor.Version, ActiveId));
+                        return (this with { Overlay = null, AfterSave = confirm.Then }).SaveTo(Editor.Path);
                     case "d" or "n":
                         return Perform(confirm.Then);
                     case "c":
@@ -603,6 +641,9 @@ internal sealed partial record KilnModel
                 return k.Key == ConsoleKey.Escape || k.Character?.ToString().ToLowerInvariant() is "n" ? this with { Overlay = null } : this;
 
             case BuffersOverlay list when msg is KeyMsg k:
+                // The keys buffers were given go to them as they do from the window.
+                if (KeysInUse.FindGiven(k, KeyContext with { Surface = KeySurface.Buffers }, typing: false)?.Message(k) is SwitchBufferMsg buffer)
+                    return buffer.Index < Buffers.Count ? (this with { Overlay = null }).SwitchTo(buffer.Index) : this;
                 switch (k.Key)
                 {
                     case ConsoleKey.Escape:
@@ -610,8 +651,8 @@ internal sealed partial record KilnModel
                     case ConsoleKey.Enter:
                         return (this with { Overlay = null }).SwitchTo(list.Selection.SelectedIndex);
                 }
-                // A digit goes straight to that buffer, as Alt+digit does.
-                if (k.Character is { } digit and >= '1' and <= '9' && digit - '1' < Buffers.Count)
+                // A digit goes straight to that buffer with any modifier, but Alt+1 only while that is still its key.
+                if (!IsTakenAway(k, KeySurface.Buffers) && k.Character is { } digit and >= '1' and <= '9' && digit - '1' < Buffers.Count)
                     return (this with { Overlay = null }).SwitchTo(digit - '1');
                 return this with { Overlay = list with { Selection = list.Selection.HandleKey(k) } };
 

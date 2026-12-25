@@ -273,7 +273,7 @@ public class DangerGuardTests
             Assert.Equal(DangerGuard.Prod, store.Load(out _).ConfirmDangerous);
             File.WriteAllText(store.Path, """{ "confirmDangerous": "sometimes" }""");
             Assert.Equal(DangerGuard.Prod, store.Load(out var problem).ConfirmDangerous);
-            Assert.Null(problem);
+            Assert.Contains("\"prod\", \"always\" or \"never\", not \"sometimes\"; the default, \"prod\", is used", problem);
             File.WriteAllText(store.Path, """{ "confirmDangerous": "NEVER" }""");
             Assert.Equal(DangerGuard.Never, store.Load(out _).ConfirmDangerous);
         }

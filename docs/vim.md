@@ -29,6 +29,8 @@ In Normal and Visual mode, Vim wins:
 | Ctrl+R | Redo | Ctrl+H to replace |
 | Ctrl+U | Half a page up | `:use`, or the palette, to switch database |
 
+Keys you [set yourself](keys.md#change-a-key) follow the same rule: Vim's come first in the modes that read them.
+
 **Esc** leaves Insert first. A second Esc cancels a running query; Ctrl+C cancels at once.
 
 ## Commands
@@ -64,6 +66,8 @@ In Normal and Visual mode, Vim wins:
 | `:def name`, `:peek name` | Open or peek at a definition |
 | `:fmt`, `:snippet name` | Format, insert a snippet |
 | `:activity` | Activity monitor |
+| `:keys` | Every command and its keys |
+| `:settings` | Open [`settings.json`](settings.md) |
 
 **Debugging**
 

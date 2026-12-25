@@ -101,13 +101,13 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
-    public void Unknown_keys_are_ignored()
+    public void Unknown_keys_are_ignored_and_reported()
     {
         var store = Store();
         Directory.CreateDirectory(Path.GetDirectoryName(store.Path)!);
         File.WriteAllText(store.Path, "{\"vim\": true, \"somethingNew\": 3}");
         Assert.True(store.Load(out var problem).Vim);
-        Assert.Null(problem);
+        Assert.Equal("settings.json, line 1: \"somethingNew\" is not a setting; it is ignored.", problem);
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public sealed class SettingsStoreTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(store.Path)!);
         File.WriteAllText(store.Path, "{\"vim\": true, \"format\": {\"keywordCase\": \"shout\", \"indent\": 99}}");
         var settings = store.Load(out var problem);
-        Assert.Null(problem);
+        Assert.Contains("\"upper\", \"lower\" or \"pascal\", not \"shout\"", problem);
         Assert.True(settings.Vim);
         Assert.Equal(Kiln.Data.Scripting.KeywordCase.Upper, settings.Format.KeywordCase);
         Assert.Equal(8, settings.Format.ToOptions().EffectiveIndentSize);
@@ -174,5 +174,43 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(new SnippetSetting(), Assert.Single(loaded.Snippets).Value);
         var defaults = new KilnSettings();
         Assert.Equal(defaults, loaded with { Snippets = defaults.Snippets });
+    }
+
+    [Theory]
+    [InlineData("{ \"history\": false, \"restoreSession\": true, \"vim\" true }", false, true)]
+    [InlineData("{ \"history\": true, \"restoreSession\": true, \"vim\" true }", true, true)]
+    // After the mistake, twice, hidden by a comment that is not closed, spelled otherwise, or not there: that is not certain.
+    [InlineData("{ \"vim\" true, \"history\": true, \"restoreSession\": true }", false, false)]
+    [InlineData("{ \"history\": true, \"vim\" true, \"history\": false }", false, false)]
+    [InlineData("{ \"history\": true, /* \"history\": false }", false, false)]
+    [InlineData("{ \"history\": true, \"vim\" true, \"hist\\u006fry\": false }", false, false)]
+    [InlineData("{ \"explorer\": { \"history\": true }, \"vim\" true }", false, false)]
+    [InlineData("{ \"history\": \"true\", \"vim\" true }", false, false)]
+    [InlineData("{ \"histor", false, false)]
+    [InlineData("", false, false)]
+    [InlineData("[]", false, false)]
+    public void A_file_that_cannot_be_read_turns_nothing_on_that_writes_scripts_to_disk(string text, bool history, bool session)
+    {
+        var store = Store();
+        Directory.CreateDirectory(Path.GetDirectoryName(store.Path)!);
+        File.WriteAllText(store.Path, text);
+        var settings = store.Load(out var problem, out var unread);
+        Assert.True(unread);
+        Assert.Equal((history, session), (settings.History, settings.RestoreSession));
+        Assert.Equal(!history, problem!.Contains("history", StringComparison.Ordinal));
+        Assert.Equal(!session, problem.Contains("session", StringComparison.Ordinal));
+        Assert.True(settings.Mouse);
+    }
+
+    [Fact]
+    public void A_file_that_reads_or_is_not_there_has_history_and_the_session_as_it_says()
+    {
+        var store = Store();
+        Assert.Equal((true, true), (store.Load(out _, out var unread).History, store.Load(out _).RestoreSession));
+        Assert.False(unread);
+        Directory.CreateDirectory(Path.GetDirectoryName(store.Path)!);
+        File.WriteAllText(store.Path, "{ \"histroy\": false }");
+        Assert.True(store.Load(out _, out unread).History);
+        Assert.False(unread);
     }
 }

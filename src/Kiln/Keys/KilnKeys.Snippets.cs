@@ -8,7 +8,4 @@ internal static partial class KilnKeys
 {
     /// <summary>Pick a snippet to insert at the cursor; reachable from the palette (and <c>:snippet</c>), since typing its name and Tab does the same.</summary>
     public static readonly KeyBinding InsertSnippet = new("", "insert snippet…");
-
-    private static void SnippetBindings(KeyMap map, KeyContext c) =>
-        map.On(InsertSnippet with { Enabled = c.Focus == Pane.Editor && !c.Finding }, () => new OpenSnippetsMsg());
 }

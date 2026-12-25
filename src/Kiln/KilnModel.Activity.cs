@@ -2,6 +2,7 @@ using ConsoleForge.Core;
 
 using Kiln.Activity;
 using Kiln.Data.Activity;
+using Kiln.Keys;
 using Kiln.Views;
 
 namespace Kiln;
@@ -82,25 +83,17 @@ internal sealed partial record KilnModel
         // A KILL in flight is waited for; its answer is the next thing worth reading.
         if (a.Killing) return this;
 
-        switch (key.Key)
-        {
-            case ConsoleKey.Escape when a.Detail is not null:
-            case ConsoleKey.Backspace when a.Detail is not null:
-                return this with { Overlay = a with { Detail = null } };
-            case ConsoleKey.Escape:
-                return this with { Overlay = null };
-        }
-
-        switch (key.Character)
-        {
-            case 'r' or 'R':
-                return Refreshing(a);
-            case 'k' or 'K':
-                return AskKill(a);
-        }
+        var command = On(KeySurface.Activity, key);
+        if (command == KeyCommands.ActivityRefresh) return Refreshing(a);
+        if (command == KeyCommands.ActivityKill) return AskKill(a);
+        // Esc with any modifier, unless that is a command's.
+        var esc = command is null && key.Key == ConsoleKey.Escape;
+        if (a.Detail is not null && (esc || command == KeyCommands.ActivityBack)) return this with { Overlay = a with { Detail = null } };
+        if (esc) return this with { Overlay = null };
 
         if (a.Detail is { } detail)
         {
+            if (command is not null) return this with { Overlay = a };
             var lines = a.Selected is { } row ? ActivityView.DetailLines(a, row, ActivityView.Geometry(this).InnerWidth).Count : 0;
             var rows = ActivityView.Geometry(this).DetailRows;
             var step = key.Key switch
@@ -116,18 +109,10 @@ internal sealed partial record KilnModel
             return this with { Overlay = a with { Detail = detail with { Scroll = Math.Clamp(detail.Scroll + step, 0, Math.Max(0, lines - rows)) } } };
         }
 
-        switch (key.Key)
-        {
-            case ConsoleKey.Enter when a.Selected is { } row:
-                return (this with { Overlay = a with { Detail = new ActivityDetail(row.Spid) } }, ActivityCommands.LoadInput(a.Client, a.Key, row.Spid));
-        }
-        switch (key.Character)
-        {
-            case 's' or 'S':
-                return this with { Overlay = a.Filtered(a.Filter with { HideSleeping = !a.Filter.HideSleeping }) };
-            case 'x' or 'X':
-                return this with { Overlay = a.Filtered(a.Filter with { ShowSystem = !a.Filter.ShowSystem }) };
-        }
+        if (command == KeyCommands.ActivitySleeping) return this with { Overlay = a.Filtered(a.Filter with { HideSleeping = !a.Filter.HideSleeping }) };
+        if (command == KeyCommands.ActivitySystem) return this with { Overlay = a.Filtered(a.Filter with { ShowSystem = !a.Filter.ShowSystem }) };
+        if (key.Key == ConsoleKey.Enter && a.Selected is { } chosen)
+            return (this with { Overlay = a with { Detail = new ActivityDetail(chosen.Spid) } }, ActivityCommands.LoadInput(a.Client, a.Key, chosen.Spid));
         return this with { Overlay = a.Moved(key) };
     }
 

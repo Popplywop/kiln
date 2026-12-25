@@ -47,6 +47,9 @@ internal sealed record LaunchOptions
     /// <summary><c>--check</c>: test the build and the connection instead of starting (<see cref="SelfCheck"/>).</summary>
     public bool Check { get; init; }
 
+    /// <summary><c>--keys</c>: print every command with its keys instead of starting.</summary>
+    public bool ListKeys { get; init; }
+
     /// <summary>Whether anything names a server, so the connect screen need not offer a choice.</summary>
     public bool HasTarget => Server is not null || ConnectionString is not null || Profile is not null;
 

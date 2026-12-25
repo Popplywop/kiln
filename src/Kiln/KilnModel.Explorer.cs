@@ -36,18 +36,17 @@ internal sealed partial record KilnModel
             return Say($"The window is too small for the explorer (it needs {Settings.ExplorerSettings.MinWidth + MinMainWidth} columns).");
 
         var show = !ExplorerShown;
-        var settings = StoredSettings with { Explorer = StoredSettings.Explorer with { Visible = show } };
-        var next = this with { StoredSettings = settings, Focus = show ? Pane.Explorer : Focus == Pane.Explorer ? Pane.Editor : Focus };
+        var (changed, save) = WithSetting(StoredSettings with { Explorer = StoredSettings.Explorer with { Visible = show } }, "explorer", "visible");
+        var next = changed with { Focus = show ? Pane.Explorer : Focus == Pane.Explorer ? Pane.Editor : Focus };
         var (model, started) = next.StartedExplorer();
-        return (model, Cmd.Batch(started, Commands.SaveSettings(SettingsPath, settings)));
+        return (model, Cmd.Batch(started, save));
     }
 
     private Step ResizeExplorer(int columns)
     {
         var width = Math.Clamp(ExplorerWidth + columns, Settings.ExplorerSettings.MinWidth, Math.Max(Settings.ExplorerSettings.MinWidth, Width - MinMainWidth));
         if (width == ExplorerWidth) return this;
-        var settings = StoredSettings with { Explorer = StoredSettings.Explorer with { Width = width } };
-        return (this with { StoredSettings = settings }, Commands.SaveSettings(SettingsPath, settings));
+        return WithSetting(StoredSettings with { Explorer = StoredSettings.Explorer with { Width = width } }, "explorer", "width");
     }
 
     /// <summary>
@@ -132,7 +131,6 @@ internal sealed partial record KilnModel
 
     private Step ExplorerKey(KeyMsg key)
     {
-        if (key.Key == ConsoleKey.Escape && Explorer.FilterText.Length > 0) return this with { Explorer = Explorer.ClearFilter() };
         return Stepped(Explorer.HandleKey(key));
     }
 
@@ -140,7 +138,7 @@ internal sealed partial record KilnModel
     private Step? ExplorerFilterInput(IMsg msg)
     {
         if (msg is PasteMsg paste) return this with { Explorer = Explorer.FilterPaste(paste.Text) };
-        if (msg is KeyMsg key && Explorer.FilterKey(key) is { } step) return Stepped(step);
+        if (msg is KeyMsg key && !IsGiven(key) && Explorer.FilterKey(key) is { } step) return Stepped(step);
         return null;
     }
 
@@ -152,9 +150,11 @@ internal sealed partial record KilnModel
 
     private Step ExplorerSelect(bool run)
     {
-        if (Explorer.Selected is not { } node || ExplorerText.SelectTop(node, OnThisServer(node) ? Info?.Database : node.Database) is not { } sql)
+        // A statement does not belong at the end of a JSON file: it gets a buffer of its own.
+        bool Here(ExplorerNodeInfo node) => OnThisServer(node) && Editor.Language == Kiln.Editor.EditorLanguage.Sql;
+        if (Explorer.Selected is not { } node || ExplorerText.SelectTop(node, Here(node) ? Info?.Database : node.Database) is not { } sql)
             return Say("Select a table or view in the explorer first.");
-        return OnThisServer(node) ? PutInEditor(sql, run) : NewQueryOn(node, sql, run, "New query on " + ServerLabel(node));
+        return Here(node) ? PutInEditor(sql, run) : NewQueryOn(node, sql, run, "New query on " + ServerLabel(node));
     }
 
     private Step ExplorerScript()
@@ -168,7 +168,7 @@ internal sealed partial record KilnModel
     {
         if (Explorer.Selected is not { } node || ExplorerText.Name(node, Info?.Database) is not { } name)
             return Say("Select a database, object, column or parameter in the explorer first.");
-        if (!OnThisServer(node)) return Say($"That is on {ServerLabel(node)}, not this buffer's server (n opens a query there).", error: true);
+        if (!OnThisServer(node)) return Say($"That is on {ServerLabel(node)}, not this buffer's server ({Press(KeyCommands.ExplorerNewQuery)} opens a query there).", error: true);
         var (model, cmd) = EditedWith(Editor.Insert(name, out var changed), changed);
         return (model with { Focus = Pane.Editor, Maximized = model.Maximized == Pane.Results ? null : model.Maximized }, cmd);
     }
@@ -177,7 +177,7 @@ internal sealed partial record KilnModel
     {
         if (Explorer.Selected is { LinkedServer: { } linked }) return Say($"That is on the linked server {linked}: USE only reaches databases of the server itself.", error: true);
         if (Explorer.Selected?.Database is not { } database) return Say("Select a database, or something inside one, first.");
-        if (!OnThisServer(Explorer.Selected)) return Say($"That is on {ServerLabel(Explorer.Selected)}, not this buffer's server (n opens a query there).", error: true);
+        if (!OnThisServer(Explorer.Selected)) return Say($"That is on {ServerLabel(Explorer.Selected)}, not this buffer's server ({Press(KeyCommands.ExplorerNewQuery)} opens a query there).", error: true);
         if (Run is not null) return Say("A query is running; cancel it or wait before changing database.", error: true);
         // A buffer that has not connected yet opens in the database it is set to.
         if (Session is null && Opener is not null && Info is { } pending)

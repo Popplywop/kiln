@@ -1,5 +1,6 @@
 using ConsoleForge.Core;
 
+using Kiln.Keys;
 using Kiln.Results;
 
 namespace Kiln;
@@ -16,6 +17,6 @@ internal sealed partial record KilnModel
 
     private Step Copied(string text, string notice) =>
         text.Length > ClipboardLimit
-            ? Say($"Too much for the clipboard ({text.Length:N0} characters); export to a file with Alt+E.", error: true)
+            ? Say($"Too much for the clipboard ({text.Length:N0} characters); export to a file with {Press(KeyCommands.Export)}.", error: true)
             : (Say(notice), Cmd.SetClipboard(text));
 }

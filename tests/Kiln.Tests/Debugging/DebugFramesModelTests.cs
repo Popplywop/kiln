@@ -75,7 +75,7 @@ public class DebugFramesModelTests
 
         var typed = Send(m, Key(ConsoleKey.X, 'x'));
         Assert.Equal(Proc, typed.Editor.FullText);
-        Assert.Equal(KilnModel.ReadOnlyWhileDebugging, typed.Notice);
+        Assert.Equal(typed.ReadOnlyWhileDebugging, typed.Notice);
         Assert.Equal(KilnModel.ModuleNotSaved, Send(m, Key(ConsoleKey.S, 's', ctrl: true)).Notice);
     }
 

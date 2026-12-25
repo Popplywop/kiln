@@ -16,6 +16,7 @@ kiln [file.sql] [-S server] [-d database] [-U user | -E] [-C]
 | `--connection-string "…"` | A whole connection string |
 | `--env dev\|test\|prod\|none` | [Tag](#tag-your-servers) the connection |
 | `--vim`, `--no-vim` | Vim keys on or off for this run |
+| `--keys` | Print every command and its [keys](keys.md) |
 | `--no-restore` | Start without last session's buffers |
 | `--check` | [Test the build and connection](install.md#check-that-it-works) |
 

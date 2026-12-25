@@ -14,6 +14,7 @@ internal sealed partial record KilnModel
     internal Step Format(bool selection)
     {
         if (Focus != Pane.Editor) return this;
+        if (NotAScript() is { } refused) return refused;
         if (Debugging) return Say(ReadOnlyWhileDebugging);
         if (string.IsNullOrWhiteSpace(Editor.FullText)) return Say("Nothing to format.");
         return (this, Formatting.Run(PlanFormat(selection), ActiveId));
@@ -81,7 +82,7 @@ internal sealed partial record KilnModel
     // their identity (so the highlight, error gutter and undo diff stay small) and the cursor row is not lost.
     internal static TextAreaState Replaced(TextAreaState t, string text)
     {
-        var after = text.ReplaceLineEndings("\n").Split('\n');
+        var after = EditorState.WithNewlines(text).Split('\n');
         var before = t.Lines;
         var top = 0;
         while (top < before.Count && top < after.Length && string.Equals(before[top], after[top], StringComparison.Ordinal)) top++;

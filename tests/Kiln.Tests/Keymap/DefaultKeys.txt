@@ -1,0 +1,2395 @@
+# Editor
+SelectAllMsg { }: ctrl+a ctrl+alt+a ctrl+shift+a ctrl+alt+shift+a
+ToggleExplorerMsg { }: ctrl+b ctrl+shift+b F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
+BuffersMsg { }: alt+b ctrl+alt+b alt+shift+b ctrl+alt+shift+b
+ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+StartDebugMsg { Rollback =  }: alt+d ctrl+alt+d alt+shift+d ctrl+alt+shift+d alt+F5 ctrl+alt+F5 alt+shift+F5 ctrl+alt+shift+F5
+RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
+FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
+FormatMsg { }: alt+shift+f F4
+GoToDefinitionMsg { }: alt+g ctrl+alt+g alt+shift+g ctrl+alt+shift+g F12
+ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
+HistoryMsg { }: alt+h alt+shift+h
+DebugGoMsg { Mode = StepInto }: alt+i ctrl+alt+i alt+shift+i ctrl+alt+shift+i F11
+HoverMsg { }: alt+k ctrl+alt+k alt+shift+k ctrl+alt+shift+k
+EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+ToggleActualPlanMsg { }: alt+m ctrl+alt+m alt+shift+m ctrl+alt+shift+m
+NewBufferMsg { }: ctrl+n ctrl+shift+n ctrl+t ctrl+alt+t ctrl+shift+t ctrl+alt+shift+t
+DebugGoMsg { Mode = StepOver }: alt+n ctrl+alt+n alt+shift+n ctrl+alt+shift+n F10
+OpenFileMsg { }: ctrl+o ctrl+alt+o ctrl+shift+o ctrl+alt+shift+o
+OpenPaletteMsg { }: ctrl+p ctrl+alt+p ctrl+shift+p ctrl+alt+shift+p F1 ctrl+F1 alt+F1 ctrl+alt+F1 shift+F1 ctrl+shift+F1 alt+shift+F1 ctrl+alt+shift+F1
+PeekDefinitionMsg { }: alt+p alt+shift+p alt+F12 ctrl+alt+F12 alt+shift+F12 ctrl+alt+shift+F12
+QuitRequestedMsg { }: ctrl+q ctrl+alt+q ctrl+shift+q ctrl+alt+shift+q
+SaveMsg { }: ctrl+s ctrl+alt+s ctrl+shift+s ctrl+alt+shift+s
+ToggleStatisticsMsg { }: alt+s alt+shift+s
+ActivityMsg { }: alt+t alt+shift+t
+DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
+ExpandStarMsg { }: alt+x ctrl+alt+x alt+shift+x ctrl+alt+shift+x
+ToggleMaximizeMsg { }: alt+z ctrl+alt+z alt+shift+z ctrl+alt+shift+z ctrl+F9 ctrl+alt+F9 ctrl+shift+F9 ctrl+alt+shift+F9
+SwitchBufferMsg { Index = 0 }: alt+1
+CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
+SwitchBufferMsg { Index = 1 }: alt+2
+SwitchBufferMsg { Index = 2 }: alt+3
+SwitchBufferMsg { Index = 3 }: alt+4
+SwitchBufferMsg { Index = 4 }: alt+5
+SwitchBufferMsg { Index = 5 }: alt+6
+SwitchBufferMsg { Index = 6 }: alt+7
+SwitchBufferMsg { Index = 7 }: alt+8
+SwitchBufferMsg { Index = 8 }: alt+9
+FindNextMsg { }: F3 ctrl+F3 alt+F3 ctrl+alt+F3
+FindPreviousMsg { }: shift+F3 ctrl+shift+F3 alt+shift+F3 ctrl+alt+shift+F3
+SwitchFocusMsg { }: F6 ctrl+F6 alt+F6 ctrl+alt+F6 shift+F6 ctrl+shift+F6 alt+shift+F6 ctrl+alt+shift+F6
+ToggleResultsTabMsg { }: F7 ctrl+F7 alt+F7 ctrl+alt+F7 shift+F7 ctrl+shift+F7 alt+shift+F7 ctrl+alt+shift+F7
+RunStatementMsg { }: F8 ctrl+F8 alt+F8 ctrl+alt+F8 shift+F8 ctrl+shift+F8 alt+shift+F8 ctrl+alt+shift+F8 ctrl+enter ctrl+alt+enter ctrl+shift+enter ctrl+alt+shift+enter
+ToggleBreakpointMsg { Line =  }: F9
+AddWatchMsg { Expression =  }: shift+F9
+MoveBufferMsg { Delta = 1 }: ctrl+tab ctrl+pageDown ctrl+alt+pageDown ctrl+shift+pageDown ctrl+alt+shift+pageDown
+MoveBufferMsg { Delta = -1 }: ctrl+shift+tab ctrl+pageUp ctrl+alt+pageUp ctrl+shift+pageUp ctrl+alt+shift+pageUp
+ResizeSplitMsg { Rows = -2 }: ctrl+up alt+up ctrl+alt+up ctrl+shift+up alt+shift+up ctrl+alt+shift+up
+ResizeSplitMsg { Rows = 2 }: ctrl+down alt+down ctrl+alt+down ctrl+shift+down alt+shift+down ctrl+alt+shift+down
+MoveResultSetMsg { Delta = -1 }: alt+left ctrl+alt+left alt+shift+left ctrl+alt+shift+left
+MoveResultSetMsg { Delta = 1 }: alt+right ctrl+alt+right alt+shift+right ctrl+alt+shift+right
+palette: F5 | debug: continue | DebugGoMsg { Mode = Continue }
+palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
+palette:  | debug with rollback (dry run) | StartDebugMsg { Rollback = True }
+palette: F10/alt+n | debug: step over | DebugGoMsg { Mode = StepOver }
+palette: F11/alt+i | debug: step into | DebugGoMsg { Mode = StepInto }
+palette: F9 | toggle breakpoint | ToggleBreakpointMsg { Line =  }
+palette: shift+F9 | debug: add watch… | AddWatchMsg { Expression =  }
+palette:  | debug: clear all breakpoints | ClearBreakpointsMsg { }
+palette:  | debug: clear all watches | RemoveWatchMsg { Index =  }
+palette: F5 | run script or selection | RunScriptMsg { }
+palette: F8 | run statement | RunStatementMsg { }
+palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+palette: alt+m | include actual plan (off) | ToggleActualPlanMsg { }
+palette: shift+alt+f/F4 | format document | FormatMsg { }
+palette: ctrl+s | save | SaveMsg { }
+palette:  | save connection as profile | SaveConnectionMsg { }
+palette: ctrl+o | open file | OpenFileMsg { }
+palette: ctrl+n/ctrl+t | new buffer | NewBufferMsg { }
+palette: ctrl+w | close buffer | CloseBufferMsg { }
+palette: ctrl+pgdn | next buffer | MoveBufferMsg { Delta = 1 }
+palette: ctrl+pgup | previous buffer | MoveBufferMsg { Delta = -1 }
+palette: alt+b | buffers… | BuffersMsg { }
+palette: F6 | switch pane | SwitchFocusMsg { }
+palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
+palette: ctrl+F9/alt+z | maximize pane | ToggleMaximizeMsg { }
+palette: ctrl+↓ | taller editor | ResizeSplitMsg { Rows = 2 }
+palette: ctrl+↑ | taller results | ResizeSplitMsg { Rows = -2 }
+palette:  | reset pane sizes | ResetSplitMsg { }
+palette: F7 | results / messages | ToggleResultsTabMsg { }
+palette: alt+← | previous result set | MoveResultSetMsg { Delta = -1 }
+palette: alt+→ | next result set | MoveResultSetMsg { Delta = 1 }
+palette: ctrl+a | select all | SelectAllMsg { }
+palette: ctrl+f | find | FindMsg { }
+palette: ctrl+h | replace | ReplaceMsg { }
+palette: F3 | find next | FindNextMsg { }
+palette: shift+F3 | find previous | FindPreviousMsg { }
+palette: ctrl+space/alt+/ | complete | CompleteMsg { }
+palette:  | Refresh IntelliSense cache | RefreshSchemaMsg { }
+palette:  | toggle autocomplete | ToggleAutocompleteMsg { }
+palette:  | toggle Vim mode | ToggleVimMsg { }
+palette:  | toggle Vim clipboard | ToggleVimClipboardMsg { }
+palette: ctrl+p | commands | OpenPaletteMsg { }
+palette:  | list every key | ListKeysMsg { }
+palette: ctrl+q | quit | QuitRequestedMsg { }
+palette: alt+h | query history… | HistoryMsg { }
+palette: alt+c | change connection… | ConnectionsMsg { }
+palette: ctrl+u | switch database… | DatabasesMsg { }
+palette:  | commit open transaction | CommitMsg { }
+palette:  | roll back open transaction | RollbackMsg { }
+palette:  | tag connection environment… | EnvironmentMsg { }
+palette:  | cycle confirm dangerous statements (prod/always/never) | CycleDangerGuardMsg { }
+palette:  | toggle session restore | ToggleRestoreSessionMsg { }
+palette:  | set query timeout… | PromptTimeoutMsg { }
+palette:  | set max rows… | PromptMaxRowsMsg { }
+palette:  | insert snippet… | OpenSnippetsMsg { }
+palette: alt+s | include statistics IO/TIME (off) | ToggleStatisticsMsg { }
+palette: alt+t | activity monitor… | ActivityMsg { }
+palette: F12/alt+g | go to definition | GoToDefinitionMsg { }
+palette: alt+F12/alt+p | peek definition | PeekDefinitionMsg { }
+palette: alt+x | expand * to columns | ExpandStarMsg { }
+palette: alt+k | hover info | HoverMsg { }
+palette:  | toggle cursor line | ToggleCursorLineMsg { }
+palette:  | open settings (settings.json) | OpenSettingsMsg { }
+help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
+## Editor, running
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
++ ConnectionsMsg { }: alt+c alt+shift+c
++ palette: esc | cancel query | CancelRunMsg { }
++ help: esc cancel · F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
+## Editor, selection
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- ExpandStarMsg { }: alt+x ctrl+alt+x alt+shift+x ctrl+alt+shift+x
+- palette: shift+alt+f/F4 | format document | FormatMsg { }
++ CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
++ ConnectionsMsg { }: alt+c alt+shift+c
++ CutMsg { }: ctrl+x ctrl+alt+x ctrl+shift+x ctrl+alt+shift+x
++ ExpandStarMsg { }: alt+x alt+shift+x
++ palette: shift+alt+f/F4 | format selection | FormatMsg { }
++ palette:  | format document | FormatDocumentMsg { }
++ palette: ctrl+c | copy selection | CopyMsg { }
++ palette: ctrl+x | cut | CutMsg { }
+## Editor, rows
++ ExportMsg { }: alt+e alt+shift+e
++ palette:  | grid: copy cell | CopyCellMsg { }
++ palette:  | grid: copy row with headers | CopyRowMsg { WithHeaders = True }
++ palette:  | grid: copy column | CopyColumnMsg { WithHeader = False }
++ palette:  | grid: copy column with header | CopyColumnMsg { WithHeader = True }
++ palette:  | grid: view cell | ViewCellMsg { }
++ palette:  | grid: sort by column (ascending, descending, off) | SortGridMsg { }
++ palette:  | grid: clear sort | ClearSortMsg { }
++ palette:  | grid: filter rows… | FilterGridMsg { Text =  }
++ palette:  | grid: copy all rows with headers (TSV) | ExportChosenMsg { Format = Tsv, ToFile = False }
++ palette: alt+e | export results… | ExportMsg { }
+## Editor, can undo
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
++ UndoMsg { }: ctrl+z
++ palette: ctrl+z | undo | UndoMsg { }
++ help: F5 run · F8 run statement · ctrl+s save · ctrl+z undo · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
+## Editor, can redo
++ RedoMsg { }: ctrl+y ctrl+alt+y ctrl+shift+y ctrl+alt+shift+y ctrl+shift+z
++ palette: ctrl+y | redo | RedoMsg { }
+## Editor, finding
+- SelectAllMsg { }: ctrl+a ctrl+alt+a ctrl+shift+a ctrl+alt+shift+a
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- FormatMsg { }: alt+shift+f F4
+- GoToDefinitionMsg { }: alt+g ctrl+alt+g alt+shift+g ctrl+alt+shift+g F12
+- HoverMsg { }: alt+k ctrl+alt+k alt+shift+k ctrl+alt+shift+k
+- PeekDefinitionMsg { }: alt+p alt+shift+p alt+F12 ctrl+alt+F12 alt+shift+F12 ctrl+alt+shift+F12
+- ExpandStarMsg { }: alt+x ctrl+alt+x alt+shift+x ctrl+alt+shift+x
+- CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
+- palette: shift+alt+f/F4 | format document | FormatMsg { }
+- palette: ctrl+a | select all | SelectAllMsg { }
+- palette: ctrl+space/alt+/ | complete | CompleteMsg { }
+- palette: alt+c | change connection… | ConnectionsMsg { }
+- palette:  | insert snippet… | OpenSnippetsMsg { }
+- palette: F12/alt+g | go to definition | GoToDefinitionMsg { }
+- palette: alt+F12/alt+p | peek definition | PeekDefinitionMsg { }
+- palette: alt+x | expand * to columns | ExpandStarMsg { }
+- palette: alt+k | hover info | HoverMsg { }
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
++ ToggleMatchCaseMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
++ ToggleWholeWordMsg { }: alt+w alt+shift+w
++ palette: alt+c | match case | ToggleMatchCaseMsg { }
++ palette: alt+w | whole word | ToggleWholeWordMsg { }
++ palette: esc | close find bar | CloseFindMsg { }
++ palette:  | change connection… | ConnectionsMsg { }
++ help: enter next · shift+enter previous · alt+c case · alt+w word · esc close
+## Editor, replacing
+- SelectAllMsg { }: ctrl+a ctrl+alt+a ctrl+shift+a ctrl+alt+shift+a
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- FormatMsg { }: alt+shift+f F4
+- GoToDefinitionMsg { }: alt+g ctrl+alt+g alt+shift+g ctrl+alt+shift+g F12
+- HoverMsg { }: alt+k ctrl+alt+k alt+shift+k ctrl+alt+shift+k
+- PeekDefinitionMsg { }: alt+p alt+shift+p alt+F12 ctrl+alt+F12 alt+shift+F12 ctrl+alt+shift+F12
+- ExpandStarMsg { }: alt+x ctrl+alt+x alt+shift+x ctrl+alt+shift+x
+- CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
+- palette: shift+alt+f/F4 | format document | FormatMsg { }
+- palette: ctrl+a | select all | SelectAllMsg { }
+- palette: ctrl+space/alt+/ | complete | CompleteMsg { }
+- palette: alt+c | change connection… | ConnectionsMsg { }
+- palette:  | insert snippet… | OpenSnippetsMsg { }
+- palette: F12/alt+g | go to definition | GoToDefinitionMsg { }
+- palette: alt+F12/alt+p | peek definition | PeekDefinitionMsg { }
+- palette: alt+x | expand * to columns | ExpandStarMsg { }
+- palette: alt+k | hover info | HoverMsg { }
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
++ ReplaceAllMsg { }: alt+a ctrl+alt+a alt+shift+a ctrl+alt+shift+a
++ ToggleMatchCaseMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
++ ToggleWholeWordMsg { }: alt+w alt+shift+w
++ palette: alt+c | match case | ToggleMatchCaseMsg { }
++ palette: alt+w | whole word | ToggleWholeWordMsg { }
++ palette: alt+a | replace all | ReplaceAllMsg { }
++ palette: enter | replace match | ReplaceOneMsg { }
++ palette: esc | close find bar | CloseFindMsg { }
++ palette:  | change connection… | ConnectionsMsg { }
++ help: enter next · shift+enter previous · alt+c case · alt+w word · alt+a all · esc close
+## Editor, vim Normal
+- SelectAllMsg { }: ctrl+a ctrl+alt+a ctrl+shift+a ctrl+alt+shift+a
+- ToggleExplorerMsg { }: ctrl+b ctrl+shift+b F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
+- RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
+- ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
+- DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
+- palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
+- palette: ctrl+a | select all | SelectAllMsg { }
+- palette: ctrl+f | find | FindMsg { }
+- palette: ctrl+space/alt+/ | complete | CompleteMsg { }
+- palette: ctrl+u | switch database… | DatabasesMsg { }
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
++ ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
++ ToggleExplorerMsg { }: F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
++ RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
++ palette: F2 | toggle object explorer | ToggleExplorerMsg { }
++ palette:  | find | FindMsg { }
++ palette:  | switch database… | DatabasesMsg { }
++ help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor, vim Normal, running
+- SelectAllMsg { }: ctrl+a ctrl+alt+a ctrl+shift+a ctrl+alt+shift+a
+- ToggleExplorerMsg { }: ctrl+b ctrl+shift+b F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
+- ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
+- palette: ctrl+a | select all | SelectAllMsg { }
+- palette: ctrl+f | find | FindMsg { }
+- palette: ctrl+space/alt+/ | complete | CompleteMsg { }
+- palette: ctrl+u | switch database… | DatabasesMsg { }
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
++ ConnectionsMsg { }: alt+c alt+shift+c
++ ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
++ ToggleExplorerMsg { }: F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
++ RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
++ palette: esc | cancel query | CancelRunMsg { }
++ palette: F2 | toggle object explorer | ToggleExplorerMsg { }
++ palette:  | find | FindMsg { }
++ palette:  | switch database… | DatabasesMsg { }
++ help: esc cancel · i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor, vim Insert
+- SelectAllMsg { }: ctrl+a ctrl+alt+a ctrl+shift+a ctrl+alt+shift+a
+- DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- palette: ctrl+a | select all | SelectAllMsg { }
+- palette: ctrl+u | switch database… | DatabasesMsg { }
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
++ palette:  | switch database… | DatabasesMsg { }
++ help: esc normal · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor, vim Insert, running
+- SelectAllMsg { }: ctrl+a ctrl+alt+a ctrl+shift+a ctrl+alt+shift+a
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- palette: ctrl+a | select all | SelectAllMsg { }
+- palette: ctrl+u | switch database… | DatabasesMsg { }
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
++ ConnectionsMsg { }: alt+c alt+shift+c
++ palette: ctrl+c | cancel query | CancelRunMsg { }
++ palette:  | switch database… | DatabasesMsg { }
++ help: ctrl+c cancel · esc normal · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor, vim Visual
+- SelectAllMsg { }: ctrl+a ctrl+alt+a ctrl+shift+a ctrl+alt+shift+a
+- ToggleExplorerMsg { }: ctrl+b ctrl+shift+b F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
+- RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
+- ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
+- DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
+- palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
+- palette: ctrl+a | select all | SelectAllMsg { }
+- palette: ctrl+f | find | FindMsg { }
+- palette: ctrl+space/alt+/ | complete | CompleteMsg { }
+- palette: ctrl+u | switch database… | DatabasesMsg { }
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
++ ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
++ ToggleExplorerMsg { }: F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
++ RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
++ palette: F2 | toggle object explorer | ToggleExplorerMsg { }
++ palette:  | find | FindMsg { }
++ palette:  | switch database… | DatabasesMsg { }
++ help: esc normal · d delete · y yank · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor, vim Visual, running
+- SelectAllMsg { }: ctrl+a ctrl+alt+a ctrl+shift+a ctrl+alt+shift+a
+- ToggleExplorerMsg { }: ctrl+b ctrl+shift+b F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
+- ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
+- palette: ctrl+a | select all | SelectAllMsg { }
+- palette: ctrl+f | find | FindMsg { }
+- palette: ctrl+space/alt+/ | complete | CompleteMsg { }
+- palette: ctrl+u | switch database… | DatabasesMsg { }
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
++ ConnectionsMsg { }: alt+c alt+shift+c
++ ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
++ ToggleExplorerMsg { }: F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
++ RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
++ palette: ctrl+c | cancel query | CancelRunMsg { }
++ palette: F2 | toggle object explorer | ToggleExplorerMsg { }
++ palette:  | find | FindMsg { }
++ palette:  | switch database… | DatabasesMsg { }
++ help: ctrl+c cancel · esc normal · d delete · y yank · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor, vim VisualLine
+- SelectAllMsg { }: ctrl+a ctrl+alt+a ctrl+shift+a ctrl+alt+shift+a
+- ToggleExplorerMsg { }: ctrl+b ctrl+shift+b F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
+- RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
+- ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
+- DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
+- palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
+- palette: ctrl+a | select all | SelectAllMsg { }
+- palette: ctrl+f | find | FindMsg { }
+- palette: ctrl+space/alt+/ | complete | CompleteMsg { }
+- palette: ctrl+u | switch database… | DatabasesMsg { }
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
++ ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
++ ToggleExplorerMsg { }: F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
++ RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
++ palette: F2 | toggle object explorer | ToggleExplorerMsg { }
++ palette:  | find | FindMsg { }
++ palette:  | switch database… | DatabasesMsg { }
++ help: esc normal · d delete · y yank · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor, vim VisualLine, running
+- SelectAllMsg { }: ctrl+a ctrl+alt+a ctrl+shift+a ctrl+alt+shift+a
+- ToggleExplorerMsg { }: ctrl+b ctrl+shift+b F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
+- ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
+- palette: ctrl+a | select all | SelectAllMsg { }
+- palette: ctrl+f | find | FindMsg { }
+- palette: ctrl+space/alt+/ | complete | CompleteMsg { }
+- palette: ctrl+u | switch database… | DatabasesMsg { }
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
++ ConnectionsMsg { }: alt+c alt+shift+c
++ ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
++ ToggleExplorerMsg { }: F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
++ RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
++ palette: ctrl+c | cancel query | CancelRunMsg { }
++ palette: F2 | toggle object explorer | ToggleExplorerMsg { }
++ palette:  | find | FindMsg { }
++ palette:  | switch database… | DatabasesMsg { }
++ help: ctrl+c cancel · esc normal · d delete · y yank · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor, vim CommandLine
+- SelectAllMsg { }: ctrl+a ctrl+alt+a ctrl+shift+a ctrl+alt+shift+a
+- ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
+- DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
+- palette: ctrl+a | select all | SelectAllMsg { }
+- palette: ctrl+space/alt+/ | complete | CompleteMsg { }
+- palette: ctrl+u | switch database… | DatabasesMsg { }
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
++ ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
++ palette:  | switch database… | DatabasesMsg { }
++ help: esc normal · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor, vim CommandLine, running
+- SelectAllMsg { }: ctrl+a ctrl+alt+a ctrl+shift+a ctrl+alt+shift+a
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- palette: ctrl+a | select all | SelectAllMsg { }
+- palette: ctrl+space/alt+/ | complete | CompleteMsg { }
+- palette: ctrl+u | switch database… | DatabasesMsg { }
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
++ ConnectionsMsg { }: alt+c alt+shift+c
++ ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
++ palette: ctrl+c | cancel query | CancelRunMsg { }
++ palette:  | switch database… | DatabasesMsg { }
++ help: ctrl+c cancel · esc normal · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor, vim Search
+- SelectAllMsg { }: ctrl+a ctrl+alt+a ctrl+shift+a ctrl+alt+shift+a
+- ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
+- DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
+- palette: ctrl+a | select all | SelectAllMsg { }
+- palette: ctrl+space/alt+/ | complete | CompleteMsg { }
+- palette: ctrl+u | switch database… | DatabasesMsg { }
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
++ ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
++ palette:  | switch database… | DatabasesMsg { }
++ help: esc normal · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor, vim Search, running
+- SelectAllMsg { }: ctrl+a ctrl+alt+a ctrl+shift+a ctrl+alt+shift+a
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- palette: ctrl+a | select all | SelectAllMsg { }
+- palette: ctrl+space/alt+/ | complete | CompleteMsg { }
+- palette: ctrl+u | switch database… | DatabasesMsg { }
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
++ ConnectionsMsg { }: alt+c alt+shift+c
++ ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
++ palette: ctrl+c | cancel query | CancelRunMsg { }
++ palette:  | switch database… | DatabasesMsg { }
++ help: ctrl+c cancel · esc normal · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor, explorer shown
++ palette:  | explorer: filter | ExplorerFilterMsg { }
+## Editor, on a Table
++ palette:  | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
++ palette:  | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
++ palette:  | explorer: script CREATE | ExplorerScriptMsg { }
++ palette:  | explorer: new query here | ExplorerNewQueryMsg { }
++ palette:  | explorer: insert name | ExplorerInsertNameMsg { }
++ palette:  | explorer: USE database | ExplorerUseMsg { }
++ palette:  | explorer: refresh | ExplorerRefreshMsg { }
++ palette:  | explorer: filter | ExplorerFilterMsg { }
+## Editor, on nothing
++ palette:  | explorer: filter | ExplorerFilterMsg { }
+## Editor, in no database
++ palette:  | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
++ palette:  | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
++ palette:  | explorer: new query here | ExplorerNewQueryMsg { }
++ palette:  | explorer: insert name | ExplorerInsertNameMsg { }
++ palette:  | explorer: refresh | ExplorerRefreshMsg { }
++ palette:  | explorer: filter | ExplorerFilterMsg { }
+## Editor, has plan
++ palette:  | show execution plan | ShowPlanMsg { }
++ palette:  | copy plan XML | CopyPlanXmlMsg { }
++ palette:  | save plan as .sqlplan | SavePlanMsg { }
+## Editor, missing index
++ palette:  | plan: missing index in new buffer | MissingIndexMsg { }
+## Editor, actual plan
+- palette: alt+m | include actual plan (off) | ToggleActualPlanMsg { }
++ palette: alt+m | include actual plan (on) | ToggleActualPlanMsg { }
+## Editor, completing
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
++ help: ↑/↓ choose · enter/tab accept · esc close list
+## Editor, explorer available
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
++ help: F5 run · F8 run statement · ctrl+s save · F6 pane · F2 explorer · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
+## Editor, errors
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
++ StepErrorMsg { Delta = -1 }: alt+, ctrl+alt+, alt+shift+, ctrl+alt+shift+,
++ StepErrorMsg { Delta = 1 }: alt+. ctrl+alt+. alt+shift+. ctrl+alt+shift+.
++ palette:  | go to error | JumpToErrorMsg { }
++ palette: alt+. | next error | StepErrorMsg { Delta = 1 }
++ palette: alt+, | previous error | StepErrorMsg { Delta = -1 }
++ help: F5 run · F8 run statement · ctrl+s save · F6 pane · alt+. next error · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
+## Editor, error selected
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
++ JumpToErrorMsg { }: enter
++ StepErrorMsg { Delta = -1 }: alt+, ctrl+alt+, alt+shift+, ctrl+alt+shift+,
++ StepErrorMsg { Delta = 1 }: alt+. ctrl+alt+. alt+shift+. ctrl+alt+shift+.
++ palette: enter | go to error | JumpToErrorMsg { }
++ palette: alt+. | next error | StepErrorMsg { Delta = 1 }
++ palette: alt+, | previous error | StepErrorMsg { Delta = -1 }
++ help: F5 run · F8 run statement · ctrl+s save · F6 pane · alt+. next error · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
+## Editor, statistics
+- palette: alt+s | include statistics IO/TIME (off) | ToggleStatisticsMsg { }
++ palette: alt+s | include statistics IO/TIME (on) | ToggleStatisticsMsg { }
+## Editor, has stats
++ palette:  | show statistics | ShowStatsMsg { }
+## Editor, debugging
+- StartDebugMsg { Rollback =  }: alt+d ctrl+alt+d alt+shift+d ctrl+alt+shift+d alt+F5 ctrl+alt+F5 alt+shift+F5 ctrl+alt+shift+F5
+- RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- OpenFileMsg { }: ctrl+o ctrl+alt+o ctrl+shift+o ctrl+alt+shift+o
+- palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
+- palette:  | debug with rollback (dry run) | StartDebugMsg { Rollback = True }
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
++ RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e alt+F5 ctrl+alt+F5 ctrl+shift+F5 alt+shift+F5 ctrl+alt+shift+F5
++ OpenFileMsg { }: ctrl+o ctrl+shift+o
++ DebugGoMsg { Mode = StepOut }: alt+o ctrl+alt+o alt+shift+o ctrl+alt+shift+o shift+F11
++ DebugGoMsg { Mode = Continue }: F5 ctrl+F5
++ StopDebugMsg { }: shift+F5
++ palette: shift+F5 | debug: stop | StopDebugMsg { }
++ palette: shift+F11/alt+o | debug: step out | DebugGoMsg { Mode = StepOut }
++ palette:  | debug: call stack | ShowCallStackMsg { }
++ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · F9 breakpoint · shift+F9 watch · F6 pane · F7 tab
+## Editor, debugging, running
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- StartDebugMsg { Rollback =  }: alt+d ctrl+alt+d alt+shift+d ctrl+alt+shift+d alt+F5 ctrl+alt+F5 alt+shift+F5 ctrl+alt+shift+F5
+- RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- OpenFileMsg { }: ctrl+o ctrl+alt+o ctrl+shift+o ctrl+alt+shift+o
+- palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
+- palette:  | debug with rollback (dry run) | StartDebugMsg { Rollback = True }
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
++ ConnectionsMsg { }: alt+c alt+shift+c
++ RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e alt+F5 ctrl+alt+F5 ctrl+shift+F5 alt+shift+F5 ctrl+alt+shift+F5
++ OpenFileMsg { }: ctrl+o ctrl+shift+o
++ DebugGoMsg { Mode = StepOut }: alt+o ctrl+alt+o alt+shift+o ctrl+alt+shift+o shift+F11
++ DebugGoMsg { Mode = Continue }: F5 ctrl+F5
++ StopDebugMsg { }: shift+F5
++ palette: shift+F5 | debug: stop | StopDebugMsg { }
++ palette: shift+F11/alt+o | debug: step out | DebugGoMsg { Mode = StepOut }
++ palette:  | debug: call stack | ShowCallStackMsg { }
++ palette: esc | cancel query | CancelRunMsg { }
++ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · F9 breakpoint · shift+F9 watch · esc cancel step · F6 pane · F7 tab
+
+# Editor with Vim
+BuffersMsg { }: alt+b ctrl+alt+b alt+shift+b ctrl+alt+shift+b
+ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+StartDebugMsg { Rollback =  }: alt+d ctrl+alt+d alt+shift+d ctrl+alt+shift+d alt+F5 ctrl+alt+F5 alt+shift+F5 ctrl+alt+shift+F5
+FormatMsg { }: alt+shift+f F4
+GoToDefinitionMsg { }: alt+g ctrl+alt+g alt+shift+g ctrl+alt+shift+g F12
+ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
+HistoryMsg { }: alt+h alt+shift+h
+DebugGoMsg { Mode = StepInto }: alt+i ctrl+alt+i alt+shift+i ctrl+alt+shift+i F11
+HoverMsg { }: alt+k ctrl+alt+k alt+shift+k ctrl+alt+shift+k
+EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+ToggleActualPlanMsg { }: alt+m ctrl+alt+m alt+shift+m ctrl+alt+shift+m
+NewBufferMsg { }: ctrl+n ctrl+shift+n ctrl+t ctrl+alt+t ctrl+shift+t ctrl+alt+shift+t
+DebugGoMsg { Mode = StepOver }: alt+n ctrl+alt+n alt+shift+n ctrl+alt+shift+n F10
+OpenFileMsg { }: ctrl+o ctrl+alt+o ctrl+shift+o ctrl+alt+shift+o
+OpenPaletteMsg { }: ctrl+p ctrl+alt+p ctrl+shift+p ctrl+alt+shift+p F1 ctrl+F1 alt+F1 ctrl+alt+F1 shift+F1 ctrl+shift+F1 alt+shift+F1 ctrl+alt+shift+F1
+PeekDefinitionMsg { }: alt+p alt+shift+p alt+F12 ctrl+alt+F12 alt+shift+F12 ctrl+alt+shift+F12
+QuitRequestedMsg { }: ctrl+q ctrl+alt+q ctrl+shift+q ctrl+alt+shift+q
+SaveMsg { }: ctrl+s ctrl+alt+s ctrl+shift+s ctrl+alt+shift+s
+ToggleStatisticsMsg { }: alt+s alt+shift+s
+ActivityMsg { }: alt+t alt+shift+t
+CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
+ExpandStarMsg { }: alt+x ctrl+alt+x alt+shift+x ctrl+alt+shift+x
+ToggleMaximizeMsg { }: alt+z ctrl+alt+z alt+shift+z ctrl+alt+shift+z ctrl+F9 ctrl+alt+F9 ctrl+shift+F9 ctrl+alt+shift+F9
+SwitchBufferMsg { Index = 0 }: alt+1
+SwitchBufferMsg { Index = 1 }: alt+2
+SwitchBufferMsg { Index = 2 }: alt+3
+SwitchBufferMsg { Index = 3 }: alt+4
+SwitchBufferMsg { Index = 4 }: alt+5
+SwitchBufferMsg { Index = 5 }: alt+6
+SwitchBufferMsg { Index = 6 }: alt+7
+SwitchBufferMsg { Index = 7 }: alt+8
+SwitchBufferMsg { Index = 8 }: alt+9
+ToggleExplorerMsg { }: F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
+FindNextMsg { }: F3 ctrl+F3 alt+F3 ctrl+alt+F3
+FindPreviousMsg { }: shift+F3 ctrl+shift+F3 alt+shift+F3 ctrl+alt+shift+F3
+RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
+SwitchFocusMsg { }: F6 ctrl+F6 alt+F6 ctrl+alt+F6 shift+F6 ctrl+shift+F6 alt+shift+F6 ctrl+alt+shift+F6
+ToggleResultsTabMsg { }: F7 ctrl+F7 alt+F7 ctrl+alt+F7 shift+F7 ctrl+shift+F7 alt+shift+F7 ctrl+alt+shift+F7
+RunStatementMsg { }: F8 ctrl+F8 alt+F8 ctrl+alt+F8 shift+F8 ctrl+shift+F8 alt+shift+F8 ctrl+alt+shift+F8 ctrl+enter ctrl+alt+enter ctrl+shift+enter ctrl+alt+shift+enter
+ToggleBreakpointMsg { Line =  }: F9
+AddWatchMsg { Expression =  }: shift+F9
+MoveBufferMsg { Delta = 1 }: ctrl+tab ctrl+pageDown ctrl+alt+pageDown ctrl+shift+pageDown ctrl+alt+shift+pageDown
+MoveBufferMsg { Delta = -1 }: ctrl+shift+tab ctrl+pageUp ctrl+alt+pageUp ctrl+shift+pageUp ctrl+alt+shift+pageUp
+ResizeSplitMsg { Rows = -2 }: ctrl+up alt+up ctrl+alt+up ctrl+shift+up alt+shift+up ctrl+alt+shift+up
+ResizeSplitMsg { Rows = 2 }: ctrl+down alt+down ctrl+alt+down ctrl+shift+down alt+shift+down ctrl+alt+shift+down
+MoveResultSetMsg { Delta = -1 }: alt+left ctrl+alt+left alt+shift+left ctrl+alt+shift+left
+MoveResultSetMsg { Delta = 1 }: alt+right ctrl+alt+right alt+shift+right ctrl+alt+shift+right
+palette: F5 | debug: continue | DebugGoMsg { Mode = Continue }
+palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
+palette:  | debug with rollback (dry run) | StartDebugMsg { Rollback = True }
+palette: F10/alt+n | debug: step over | DebugGoMsg { Mode = StepOver }
+palette: F11/alt+i | debug: step into | DebugGoMsg { Mode = StepInto }
+palette: F9 | toggle breakpoint | ToggleBreakpointMsg { Line =  }
+palette: shift+F9 | debug: add watch… | AddWatchMsg { Expression =  }
+palette:  | debug: clear all breakpoints | ClearBreakpointsMsg { }
+palette:  | debug: clear all watches | RemoveWatchMsg { Index =  }
+palette: F5 | run script or selection | RunScriptMsg { }
+palette: F8 | run statement | RunStatementMsg { }
+palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+palette: alt+m | include actual plan (off) | ToggleActualPlanMsg { }
+palette: shift+alt+f/F4 | format document | FormatMsg { }
+palette: ctrl+s | save | SaveMsg { }
+palette:  | save connection as profile | SaveConnectionMsg { }
+palette: ctrl+o | open file | OpenFileMsg { }
+palette: ctrl+n/ctrl+t | new buffer | NewBufferMsg { }
+palette: ctrl+w | close buffer | CloseBufferMsg { }
+palette: ctrl+pgdn | next buffer | MoveBufferMsg { Delta = 1 }
+palette: ctrl+pgup | previous buffer | MoveBufferMsg { Delta = -1 }
+palette: alt+b | buffers… | BuffersMsg { }
+palette: F6 | switch pane | SwitchFocusMsg { }
+palette: F2 | toggle object explorer | ToggleExplorerMsg { }
+palette: ctrl+F9/alt+z | maximize pane | ToggleMaximizeMsg { }
+palette: ctrl+↓ | taller editor | ResizeSplitMsg { Rows = 2 }
+palette: ctrl+↑ | taller results | ResizeSplitMsg { Rows = -2 }
+palette:  | reset pane sizes | ResetSplitMsg { }
+palette: F7 | results / messages | ToggleResultsTabMsg { }
+palette: alt+← | previous result set | MoveResultSetMsg { Delta = -1 }
+palette: alt+→ | next result set | MoveResultSetMsg { Delta = 1 }
+palette:  | find | FindMsg { }
+palette: ctrl+h | replace | ReplaceMsg { }
+palette: F3 | find next | FindNextMsg { }
+palette: shift+F3 | find previous | FindPreviousMsg { }
+palette:  | Refresh IntelliSense cache | RefreshSchemaMsg { }
+palette:  | toggle autocomplete | ToggleAutocompleteMsg { }
+palette:  | toggle Vim mode | ToggleVimMsg { }
+palette:  | toggle Vim clipboard | ToggleVimClipboardMsg { }
+palette: ctrl+p | commands | OpenPaletteMsg { }
+palette:  | list every key | ListKeysMsg { }
+palette: ctrl+q | quit | QuitRequestedMsg { }
+palette: alt+h | query history… | HistoryMsg { }
+palette: alt+c | change connection… | ConnectionsMsg { }
+palette:  | switch database… | DatabasesMsg { }
+palette:  | commit open transaction | CommitMsg { }
+palette:  | roll back open transaction | RollbackMsg { }
+palette:  | tag connection environment… | EnvironmentMsg { }
+palette:  | cycle confirm dangerous statements (prod/always/never) | CycleDangerGuardMsg { }
+palette:  | toggle session restore | ToggleRestoreSessionMsg { }
+palette:  | set query timeout… | PromptTimeoutMsg { }
+palette:  | set max rows… | PromptMaxRowsMsg { }
+palette:  | insert snippet… | OpenSnippetsMsg { }
+palette: alt+s | include statistics IO/TIME (off) | ToggleStatisticsMsg { }
+palette: alt+t | activity monitor… | ActivityMsg { }
+palette: F12/alt+g | go to definition | GoToDefinitionMsg { }
+palette: alt+F12/alt+p | peek definition | PeekDefinitionMsg { }
+palette: alt+x | expand * to columns | ExpandStarMsg { }
+palette: alt+k | hover info | HoverMsg { }
+palette:  | toggle cursor line | ToggleCursorLineMsg { }
+palette:  | open settings (settings.json) | OpenSettingsMsg { }
+help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor with Vim, running
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
++ ConnectionsMsg { }: alt+c alt+shift+c
++ palette: esc | cancel query | CancelRunMsg { }
++ help: esc cancel · i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor with Vim, selection
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- ExpandStarMsg { }: alt+x ctrl+alt+x alt+shift+x ctrl+alt+shift+x
+- palette: shift+alt+f/F4 | format document | FormatMsg { }
++ CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
++ ConnectionsMsg { }: alt+c alt+shift+c
++ CutMsg { }: ctrl+x ctrl+alt+x ctrl+shift+x ctrl+alt+shift+x
++ ExpandStarMsg { }: alt+x alt+shift+x
++ palette: shift+alt+f/F4 | format selection | FormatMsg { }
++ palette:  | format document | FormatDocumentMsg { }
++ palette: ctrl+c | copy selection | CopyMsg { }
++ palette: ctrl+x | cut | CutMsg { }
+## Editor with Vim, rows
++ ExportMsg { }: alt+e ctrl+alt+e alt+shift+e ctrl+alt+shift+e
++ palette:  | grid: copy cell | CopyCellMsg { }
++ palette:  | grid: copy row with headers | CopyRowMsg { WithHeaders = True }
++ palette:  | grid: copy column | CopyColumnMsg { WithHeader = False }
++ palette:  | grid: copy column with header | CopyColumnMsg { WithHeader = True }
++ palette:  | grid: view cell | ViewCellMsg { }
++ palette:  | grid: sort by column (ascending, descending, off) | SortGridMsg { }
++ palette:  | grid: clear sort | ClearSortMsg { }
++ palette:  | grid: filter rows… | FilterGridMsg { Text =  }
++ palette:  | grid: copy all rows with headers (TSV) | ExportChosenMsg { Format = Tsv, ToFile = False }
++ palette: alt+e | export results… | ExportMsg { }
+## Editor with Vim, finding
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- FormatMsg { }: alt+shift+f F4
+- GoToDefinitionMsg { }: alt+g ctrl+alt+g alt+shift+g ctrl+alt+shift+g F12
+- ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
+- HoverMsg { }: alt+k ctrl+alt+k alt+shift+k ctrl+alt+shift+k
+- PeekDefinitionMsg { }: alt+p alt+shift+p alt+F12 ctrl+alt+F12 alt+shift+F12 ctrl+alt+shift+F12
+- ExpandStarMsg { }: alt+x ctrl+alt+x alt+shift+x ctrl+alt+shift+x
+- ToggleExplorerMsg { }: F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
+- RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- palette: shift+alt+f/F4 | format document | FormatMsg { }
+- palette: F2 | toggle object explorer | ToggleExplorerMsg { }
+- palette:  | find | FindMsg { }
+- palette: alt+c | change connection… | ConnectionsMsg { }
+- palette:  | switch database… | DatabasesMsg { }
+- palette:  | insert snippet… | OpenSnippetsMsg { }
+- palette: F12/alt+g | go to definition | GoToDefinitionMsg { }
+- palette: alt+F12/alt+p | peek definition | PeekDefinitionMsg { }
+- palette: alt+x | expand * to columns | ExpandStarMsg { }
+- palette: alt+k | hover info | HoverMsg { }
+- help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
++ ToggleExplorerMsg { }: ctrl+b ctrl+shift+b F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
++ ToggleMatchCaseMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
++ RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
++ FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
++ ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
++ DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
++ ToggleWholeWordMsg { }: alt+w alt+shift+w
++ palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
++ palette: ctrl+f | find | FindMsg { }
++ palette: alt+c | match case | ToggleMatchCaseMsg { }
++ palette: alt+w | whole word | ToggleWholeWordMsg { }
++ palette: esc | close find bar | CloseFindMsg { }
++ palette:  | change connection… | ConnectionsMsg { }
++ palette: ctrl+u | switch database… | DatabasesMsg { }
++ help: enter next · shift+enter previous · alt+c case · alt+w word · esc close
+## Editor with Vim, replacing
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- FormatMsg { }: alt+shift+f F4
+- GoToDefinitionMsg { }: alt+g ctrl+alt+g alt+shift+g ctrl+alt+shift+g F12
+- ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
+- HoverMsg { }: alt+k ctrl+alt+k alt+shift+k ctrl+alt+shift+k
+- PeekDefinitionMsg { }: alt+p alt+shift+p alt+F12 ctrl+alt+F12 alt+shift+F12 ctrl+alt+shift+F12
+- ExpandStarMsg { }: alt+x ctrl+alt+x alt+shift+x ctrl+alt+shift+x
+- ToggleExplorerMsg { }: F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
+- RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- palette: shift+alt+f/F4 | format document | FormatMsg { }
+- palette: F2 | toggle object explorer | ToggleExplorerMsg { }
+- palette:  | find | FindMsg { }
+- palette: alt+c | change connection… | ConnectionsMsg { }
+- palette:  | switch database… | DatabasesMsg { }
+- palette:  | insert snippet… | OpenSnippetsMsg { }
+- palette: F12/alt+g | go to definition | GoToDefinitionMsg { }
+- palette: alt+F12/alt+p | peek definition | PeekDefinitionMsg { }
+- palette: alt+x | expand * to columns | ExpandStarMsg { }
+- palette: alt+k | hover info | HoverMsg { }
+- help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
++ ReplaceAllMsg { }: alt+a ctrl+alt+a alt+shift+a ctrl+alt+shift+a
++ ToggleExplorerMsg { }: ctrl+b ctrl+shift+b F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
++ ToggleMatchCaseMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
++ RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
++ FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
++ ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
++ DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
++ ToggleWholeWordMsg { }: alt+w alt+shift+w
++ palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
++ palette: ctrl+f | find | FindMsg { }
++ palette: alt+c | match case | ToggleMatchCaseMsg { }
++ palette: alt+w | whole word | ToggleWholeWordMsg { }
++ palette: alt+a | replace all | ReplaceAllMsg { }
++ palette: enter | replace match | ReplaceOneMsg { }
++ palette: esc | close find bar | CloseFindMsg { }
++ palette:  | change connection… | ConnectionsMsg { }
++ palette: ctrl+u | switch database… | DatabasesMsg { }
++ help: enter next · shift+enter previous · alt+c case · alt+w word · alt+a all · esc close
+## Editor with Vim, vim Normal, running
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
++ ConnectionsMsg { }: alt+c alt+shift+c
++ palette: esc | cancel query | CancelRunMsg { }
++ help: esc cancel · i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor with Vim, vim Insert
+- ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
+- ToggleExplorerMsg { }: F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
+- RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- palette: F2 | toggle object explorer | ToggleExplorerMsg { }
+- palette:  | find | FindMsg { }
+- help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
++ ToggleExplorerMsg { }: ctrl+b ctrl+shift+b F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
++ RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
++ FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
++ ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
++ CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
++ palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
++ palette: ctrl+f | find | FindMsg { }
++ palette: ctrl+space/alt+/ | complete | CompleteMsg { }
++ help: esc normal · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor with Vim, vim Insert, running
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- ToggleExplorerMsg { }: F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
+- RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- palette: F2 | toggle object explorer | ToggleExplorerMsg { }
+- palette:  | find | FindMsg { }
+- help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
++ ToggleExplorerMsg { }: ctrl+b ctrl+shift+b F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
++ ConnectionsMsg { }: alt+c alt+shift+c
++ RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
++ FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
++ ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
++ CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
++ palette: ctrl+c | cancel query | CancelRunMsg { }
++ palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
++ palette: ctrl+f | find | FindMsg { }
++ palette: ctrl+space/alt+/ | complete | CompleteMsg { }
++ help: ctrl+c cancel · esc normal · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor with Vim, vim Visual
+- help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
++ help: esc normal · d delete · y yank · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor with Vim, vim Visual, running
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
++ ConnectionsMsg { }: alt+c alt+shift+c
++ palette: ctrl+c | cancel query | CancelRunMsg { }
++ help: ctrl+c cancel · esc normal · d delete · y yank · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor with Vim, vim VisualLine
+- help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
++ help: esc normal · d delete · y yank · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor with Vim, vim VisualLine, running
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
++ ConnectionsMsg { }: alt+c alt+shift+c
++ palette: ctrl+c | cancel query | CancelRunMsg { }
++ help: ctrl+c cancel · esc normal · d delete · y yank · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor with Vim, vim CommandLine
+- ToggleExplorerMsg { }: F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
+- RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- palette: F2 | toggle object explorer | ToggleExplorerMsg { }
+- palette:  | find | FindMsg { }
+- help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
++ ToggleExplorerMsg { }: ctrl+b ctrl+shift+b F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
++ RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
++ FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
++ palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
++ palette: ctrl+f | find | FindMsg { }
++ help: esc normal · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor with Vim, vim CommandLine, running
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- ToggleExplorerMsg { }: F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
+- RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- palette: F2 | toggle object explorer | ToggleExplorerMsg { }
+- palette:  | find | FindMsg { }
+- help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
++ ToggleExplorerMsg { }: ctrl+b ctrl+shift+b F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
++ ConnectionsMsg { }: alt+c alt+shift+c
++ RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
++ FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
++ palette: ctrl+c | cancel query | CancelRunMsg { }
++ palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
++ palette: ctrl+f | find | FindMsg { }
++ help: ctrl+c cancel · esc normal · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor with Vim, vim Search
+- ToggleExplorerMsg { }: F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
+- RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- palette: F2 | toggle object explorer | ToggleExplorerMsg { }
+- palette:  | find | FindMsg { }
+- help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
++ ToggleExplorerMsg { }: ctrl+b ctrl+shift+b F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
++ RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
++ FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
++ palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
++ palette: ctrl+f | find | FindMsg { }
++ help: esc normal · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor with Vim, vim Search, running
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- ToggleExplorerMsg { }: F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
+- RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- palette: F2 | toggle object explorer | ToggleExplorerMsg { }
+- palette:  | find | FindMsg { }
+- help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
++ ToggleExplorerMsg { }: ctrl+b ctrl+shift+b F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
++ ConnectionsMsg { }: alt+c alt+shift+c
++ RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
++ FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
++ palette: ctrl+c | cancel query | CancelRunMsg { }
++ palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
++ palette: ctrl+f | find | FindMsg { }
++ help: ctrl+c cancel · esc normal · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
+## Editor with Vim, vim off
+- ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
+- ToggleExplorerMsg { }: F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
+- RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- palette: F2 | toggle object explorer | ToggleExplorerMsg { }
+- palette:  | find | FindMsg { }
+- palette:  | switch database… | DatabasesMsg { }
+- help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
++ SelectAllMsg { }: ctrl+a ctrl+alt+a ctrl+shift+a ctrl+alt+shift+a
++ ToggleExplorerMsg { }: ctrl+b ctrl+shift+b F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
++ RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
++ FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
++ ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
++ DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
++ CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
++ palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
++ palette: ctrl+a | select all | SelectAllMsg { }
++ palette: ctrl+f | find | FindMsg { }
++ palette: ctrl+space/alt+/ | complete | CompleteMsg { }
++ palette: ctrl+u | switch database… | DatabasesMsg { }
++ help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
+## Editor with Vim, explorer shown
++ palette:  | explorer: filter | ExplorerFilterMsg { }
+## Editor with Vim, on a Table
++ palette:  | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
++ palette:  | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
++ palette:  | explorer: script CREATE | ExplorerScriptMsg { }
++ palette:  | explorer: new query here | ExplorerNewQueryMsg { }
++ palette:  | explorer: insert name | ExplorerInsertNameMsg { }
++ palette:  | explorer: USE database | ExplorerUseMsg { }
++ palette:  | explorer: refresh | ExplorerRefreshMsg { }
++ palette:  | explorer: filter | ExplorerFilterMsg { }
+## Editor with Vim, on nothing
++ palette:  | explorer: filter | ExplorerFilterMsg { }
+## Editor with Vim, in no database
++ palette:  | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
++ palette:  | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
++ palette:  | explorer: new query here | ExplorerNewQueryMsg { }
++ palette:  | explorer: insert name | ExplorerInsertNameMsg { }
++ palette:  | explorer: refresh | ExplorerRefreshMsg { }
++ palette:  | explorer: filter | ExplorerFilterMsg { }
+## Editor with Vim, has plan
++ palette:  | show execution plan | ShowPlanMsg { }
++ palette:  | copy plan XML | CopyPlanXmlMsg { }
++ palette:  | save plan as .sqlplan | SavePlanMsg { }
+## Editor with Vim, missing index
++ palette:  | plan: missing index in new buffer | MissingIndexMsg { }
+## Editor with Vim, actual plan
+- palette: alt+m | include actual plan (off) | ToggleActualPlanMsg { }
++ palette: alt+m | include actual plan (on) | ToggleActualPlanMsg { }
+## Editor with Vim, completing
+- help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
++ help: ↑/↓ choose · enter/tab accept · esc close list
+## Editor with Vim, explorer available
+- help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
++ help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · F2 explorer · ctrl+p commands · ctrl+q quit
+## Editor with Vim, errors
++ StepErrorMsg { Delta = -1 }: alt+, ctrl+alt+, alt+shift+, ctrl+alt+shift+,
++ StepErrorMsg { Delta = 1 }: alt+. ctrl+alt+. alt+shift+. ctrl+alt+shift+.
++ palette:  | go to error | JumpToErrorMsg { }
++ palette: alt+. | next error | StepErrorMsg { Delta = 1 }
++ palette: alt+, | previous error | StepErrorMsg { Delta = -1 }
+## Editor with Vim, error selected
++ JumpToErrorMsg { }: enter
++ StepErrorMsg { Delta = -1 }: alt+, ctrl+alt+, alt+shift+, ctrl+alt+shift+,
++ StepErrorMsg { Delta = 1 }: alt+. ctrl+alt+. alt+shift+. ctrl+alt+shift+.
++ palette: enter | go to error | JumpToErrorMsg { }
++ palette: alt+. | next error | StepErrorMsg { Delta = 1 }
++ palette: alt+, | previous error | StepErrorMsg { Delta = -1 }
+## Editor with Vim, statistics
+- palette: alt+s | include statistics IO/TIME (off) | ToggleStatisticsMsg { }
++ palette: alt+s | include statistics IO/TIME (on) | ToggleStatisticsMsg { }
+## Editor with Vim, has stats
++ palette:  | show statistics | ShowStatsMsg { }
+## Editor with Vim, debugging
+- StartDebugMsg { Rollback =  }: alt+d ctrl+alt+d alt+shift+d ctrl+alt+shift+d alt+F5 ctrl+alt+F5 alt+shift+F5 ctrl+alt+shift+F5
+- OpenFileMsg { }: ctrl+o ctrl+alt+o ctrl+shift+o ctrl+alt+shift+o
+- RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
+- palette:  | debug with rollback (dry run) | StartDebugMsg { Rollback = True }
+- help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
++ OpenFileMsg { }: ctrl+o ctrl+shift+o
++ DebugGoMsg { Mode = StepOut }: alt+o ctrl+alt+o alt+shift+o ctrl+alt+shift+o shift+F11
++ DebugGoMsg { Mode = Continue }: F5 ctrl+F5
++ RunScriptMsg { }: alt+F5 ctrl+alt+F5 ctrl+shift+F5 alt+shift+F5 ctrl+alt+shift+F5
++ StopDebugMsg { }: shift+F5
++ palette: shift+F5 | debug: stop | StopDebugMsg { }
++ palette: shift+F11/alt+o | debug: step out | DebugGoMsg { Mode = StepOut }
++ palette:  | debug: call stack | ShowCallStackMsg { }
++ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · F9 breakpoint · shift+F9 watch · F6 pane · F7 tab
+## Editor with Vim, debugging, running
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- StartDebugMsg { Rollback =  }: alt+d ctrl+alt+d alt+shift+d ctrl+alt+shift+d alt+F5 ctrl+alt+F5 alt+shift+F5 ctrl+alt+shift+F5
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- OpenFileMsg { }: ctrl+o ctrl+alt+o ctrl+shift+o ctrl+alt+shift+o
+- RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
+- palette:  | debug with rollback (dry run) | StartDebugMsg { Rollback = True }
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
++ ConnectionsMsg { }: alt+c alt+shift+c
++ OpenFileMsg { }: ctrl+o ctrl+shift+o
++ DebugGoMsg { Mode = StepOut }: alt+o ctrl+alt+o alt+shift+o ctrl+alt+shift+o shift+F11
++ DebugGoMsg { Mode = Continue }: F5 ctrl+F5
++ RunScriptMsg { }: alt+F5 ctrl+alt+F5 ctrl+shift+F5 alt+shift+F5 ctrl+alt+shift+F5
++ StopDebugMsg { }: shift+F5
++ palette: shift+F5 | debug: stop | StopDebugMsg { }
++ palette: shift+F11/alt+o | debug: step out | DebugGoMsg { Mode = StepOut }
++ palette:  | debug: call stack | ShowCallStackMsg { }
++ palette: esc | cancel query | CancelRunMsg { }
++ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · F9 breakpoint · shift+F9 watch · esc cancel step · F6 pane · F7 tab
+
+# Grid
+ToggleExplorerMsg { }: ctrl+b ctrl+shift+b F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
+BuffersMsg { }: alt+b ctrl+alt+b alt+shift+b ctrl+alt+shift+b
+CopyColumnMsg { WithHeader = False }: c
+CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
+ConnectionsMsg { }: alt+c alt+shift+c
+CopyColumnMsg { WithHeader = True }: shift+c
+StartDebugMsg { Rollback =  }: alt+d ctrl+alt+d alt+shift+d ctrl+alt+shift+d alt+F5 ctrl+alt+F5 alt+shift+F5 ctrl+alt+shift+F5
+RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
+ExportMsg { }: alt+e alt+shift+e
+FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
+ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
+HistoryMsg { }: alt+h alt+shift+h
+DebugGoMsg { Mode = StepInto }: alt+i ctrl+alt+i alt+shift+i ctrl+alt+shift+i F11
+EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+ToggleActualPlanMsg { }: alt+m ctrl+alt+m alt+shift+m ctrl+alt+shift+m
+NewBufferMsg { }: ctrl+n ctrl+shift+n ctrl+t ctrl+alt+t ctrl+shift+t ctrl+alt+shift+t
+DebugGoMsg { Mode = StepOver }: alt+n ctrl+alt+n alt+shift+n ctrl+alt+shift+n F10
+OpenFileMsg { }: ctrl+o ctrl+alt+o ctrl+shift+o ctrl+alt+shift+o
+OpenPaletteMsg { }: ctrl+p ctrl+alt+p ctrl+shift+p ctrl+alt+shift+p F1 ctrl+F1 alt+F1 ctrl+alt+F1 shift+F1 ctrl+shift+F1 alt+shift+F1 ctrl+alt+shift+F1
+QuitRequestedMsg { }: ctrl+q ctrl+alt+q ctrl+shift+q ctrl+alt+shift+q
+SortGridMsg { }: s
+SaveMsg { }: ctrl+s ctrl+alt+s ctrl+shift+s ctrl+alt+shift+s
+ToggleStatisticsMsg { }: alt+s alt+shift+s
+ActivityMsg { }: alt+t alt+shift+t
+DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+ViewCellMsg { }: v enter alt+enter shift+enter alt+shift+enter
+CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
+CopyCellMsg { }: y
+CopyRowMsg { WithHeaders = True }: shift+y
+ToggleMaximizeMsg { }: alt+z ctrl+alt+z alt+shift+z ctrl+alt+shift+z ctrl+F9 ctrl+alt+F9 ctrl+shift+F9 ctrl+alt+shift+F9
+SwitchBufferMsg { Index = 0 }: alt+1
+SwitchBufferMsg { Index = 1 }: alt+2
+SwitchBufferMsg { Index = 2 }: alt+3
+SwitchBufferMsg { Index = 3 }: alt+4
+SwitchBufferMsg { Index = 4 }: alt+5
+SwitchBufferMsg { Index = 5 }: alt+6
+SwitchBufferMsg { Index = 6 }: alt+7
+SwitchBufferMsg { Index = 7 }: alt+8
+SwitchBufferMsg { Index = 8 }: alt+9
+FindNextMsg { }: F3 ctrl+F3 alt+F3 ctrl+alt+F3
+FindPreviousMsg { }: shift+F3 ctrl+shift+F3 alt+shift+F3 ctrl+alt+shift+F3
+SwitchFocusMsg { }: F6 ctrl+F6 alt+F6 ctrl+alt+F6 shift+F6 ctrl+shift+F6 alt+shift+F6 ctrl+alt+shift+F6
+ToggleResultsTabMsg { }: F7 ctrl+F7 alt+F7 ctrl+alt+F7 shift+F7 ctrl+shift+F7 alt+shift+F7 ctrl+alt+shift+F7
+RunStatementMsg { }: F8 ctrl+F8 alt+F8 ctrl+alt+F8 shift+F8 ctrl+shift+F8 alt+shift+F8 ctrl+alt+shift+F8 ctrl+enter ctrl+alt+enter ctrl+shift+enter ctrl+alt+shift+enter
+AddWatchMsg { Expression =  }: shift+F9
+FocusPaneMsg { Pane = Editor }: tab shift+tab alt+shift+tab ctrl+alt+shift+tab
+MoveBufferMsg { Delta = 1 }: ctrl+tab ctrl+pageDown ctrl+alt+pageDown ctrl+shift+pageDown ctrl+alt+shift+pageDown
+MoveBufferMsg { Delta = -1 }: ctrl+shift+tab ctrl+pageUp ctrl+alt+pageUp ctrl+shift+pageUp ctrl+alt+shift+pageUp
+ResizeSplitMsg { Rows = -2 }: ctrl+up alt+up ctrl+alt+up ctrl+shift+up alt+shift+up ctrl+alt+shift+up
+ResizeSplitMsg { Rows = 2 }: ctrl+down alt+down ctrl+alt+down ctrl+shift+down alt+shift+down ctrl+alt+shift+down
+MoveResultSetMsg { Delta = -1 }: alt+left ctrl+alt+left alt+shift+left ctrl+alt+shift+left [ shift+[
+MoveResultSetMsg { Delta = 1 }: alt+right ctrl+alt+right alt+shift+right ctrl+alt+shift+right ] shift+]
+FilterGridMsg { Text =  }: /
+palette: F5 | debug: continue | DebugGoMsg { Mode = Continue }
+palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
+palette:  | debug with rollback (dry run) | StartDebugMsg { Rollback = True }
+palette: F10/alt+n | debug: step over | DebugGoMsg { Mode = StepOver }
+palette: F11/alt+i | debug: step into | DebugGoMsg { Mode = StepInto }
+palette: F9 | toggle breakpoint | ToggleBreakpointMsg { Line =  }
+palette: shift+F9 | debug: add watch… | AddWatchMsg { Expression =  }
+palette:  | debug: clear all breakpoints | ClearBreakpointsMsg { }
+palette:  | debug: clear all watches | RemoveWatchMsg { Index =  }
+palette: F5 | run script or selection | RunScriptMsg { }
+palette: F8 | run statement | RunStatementMsg { }
+palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+palette: alt+m | include actual plan (off) | ToggleActualPlanMsg { }
+palette: ctrl+s | save | SaveMsg { }
+palette:  | save connection as profile | SaveConnectionMsg { }
+palette: ctrl+o | open file | OpenFileMsg { }
+palette: ctrl+n/ctrl+t | new buffer | NewBufferMsg { }
+palette: ctrl+w | close buffer | CloseBufferMsg { }
+palette: ctrl+pgdn | next buffer | MoveBufferMsg { Delta = 1 }
+palette: ctrl+pgup | previous buffer | MoveBufferMsg { Delta = -1 }
+palette: alt+b | buffers… | BuffersMsg { }
+palette: F6 | switch pane | SwitchFocusMsg { }
+palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
+palette: ctrl+F9/alt+z | maximize pane | ToggleMaximizeMsg { }
+palette: ctrl+↓ | taller editor | ResizeSplitMsg { Rows = 2 }
+palette: ctrl+↑ | taller results | ResizeSplitMsg { Rows = -2 }
+palette:  | reset pane sizes | ResetSplitMsg { }
+palette: F7 | results / messages | ToggleResultsTabMsg { }
+palette: [ | previous result set | MoveResultSetMsg { Delta = -1 }
+palette: ] | next result set | MoveResultSetMsg { Delta = 1 }
+palette: ctrl+c | copy row | CopyMsg { }
+palette: ctrl+f | find | FindMsg { }
+palette: ctrl+h | replace | ReplaceMsg { }
+palette: F3 | find next | FindNextMsg { }
+palette: shift+F3 | find previous | FindPreviousMsg { }
+palette:  | Refresh IntelliSense cache | RefreshSchemaMsg { }
+palette:  | toggle autocomplete | ToggleAutocompleteMsg { }
+palette:  | toggle Vim mode | ToggleVimMsg { }
+palette:  | toggle Vim clipboard | ToggleVimClipboardMsg { }
+palette: ctrl+p | commands | OpenPaletteMsg { }
+palette:  | list every key | ListKeysMsg { }
+palette: ctrl+q | quit | QuitRequestedMsg { }
+palette: y | grid: copy cell | CopyCellMsg { }
+palette: Y | grid: copy row with headers | CopyRowMsg { WithHeaders = True }
+palette: c | grid: copy column | CopyColumnMsg { WithHeader = False }
+palette: C | grid: copy column with header | CopyColumnMsg { WithHeader = True }
+palette: enter | grid: view cell | ViewCellMsg { }
+palette: s | grid: sort by column (ascending, descending, off) | SortGridMsg { }
+palette:  | grid: clear sort | ClearSortMsg { }
+palette: / | grid: filter rows… | FilterGridMsg { Text =  }
+palette:  | grid: copy all rows with headers (TSV) | ExportChosenMsg { Format = Tsv, ToFile = False }
+palette: alt+h | query history… | HistoryMsg { }
+palette: alt+c | change connection… | ConnectionsMsg { }
+palette: ctrl+u | switch database… | DatabasesMsg { }
+palette: alt+e | export results… | ExportMsg { }
+palette:  | commit open transaction | CommitMsg { }
+palette:  | roll back open transaction | RollbackMsg { }
+palette:  | tag connection environment… | EnvironmentMsg { }
+palette:  | cycle confirm dangerous statements (prod/always/never) | CycleDangerGuardMsg { }
+palette:  | toggle session restore | ToggleRestoreSessionMsg { }
+palette:  | set query timeout… | PromptTimeoutMsg { }
+palette:  | set max rows… | PromptMaxRowsMsg { }
+palette: alt+s | include statistics IO/TIME (off) | ToggleStatisticsMsg { }
+palette: alt+t | activity monitor… | ActivityMsg { }
+palette:  | toggle cursor line | ToggleCursorLineMsg { }
+palette:  | open settings (settings.json) | OpenSettingsMsg { }
+help: enter view cell · s sort · / filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
+## Grid, running
+- CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- help: enter view cell · s sort · / filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
++ palette: esc | cancel query | CancelRunMsg { }
++ help: esc cancel · enter view cell · s sort · / filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
+## Grid, rows
+- CopyColumnMsg { WithHeader = False }: c
+- CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
+- ConnectionsMsg { }: alt+c alt+shift+c
+- CopyColumnMsg { WithHeader = True }: shift+c
+- ExportMsg { }: alt+e alt+shift+e
+- SortGridMsg { }: s
+- ViewCellMsg { }: v enter alt+enter shift+enter alt+shift+enter
+- CopyCellMsg { }: y
+- CopyRowMsg { WithHeaders = True }: shift+y
+- FilterGridMsg { Text =  }: /
+- palette: ctrl+c | copy row | CopyMsg { }
+- palette: y | grid: copy cell | CopyCellMsg { }
+- palette: Y | grid: copy row with headers | CopyRowMsg { WithHeaders = True }
+- palette: c | grid: copy column | CopyColumnMsg { WithHeader = False }
+- palette: C | grid: copy column with header | CopyColumnMsg { WithHeader = True }
+- palette: enter | grid: view cell | ViewCellMsg { }
+- palette: s | grid: sort by column (ascending, descending, off) | SortGridMsg { }
+- palette:  | grid: clear sort | ClearSortMsg { }
+- palette: / | grid: filter rows… | FilterGridMsg { Text =  }
+- palette:  | grid: copy all rows with headers (TSV) | ExportChosenMsg { Format = Tsv, ToFile = False }
+- palette: alt+e | export results… | ExportMsg { }
+- help: enter view cell · s sort · / filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
++ ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
++ help: F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
+## Grid, finding
+- ConnectionsMsg { }: alt+c alt+shift+c
+- palette: alt+c | change connection… | ConnectionsMsg { }
++ ToggleMatchCaseMsg { }: alt+c alt+shift+c
++ ToggleWholeWordMsg { }: alt+w alt+shift+w
++ palette: alt+c | match case | ToggleMatchCaseMsg { }
++ palette: alt+w | whole word | ToggleWholeWordMsg { }
++ palette: esc | close find bar | CloseFindMsg { }
++ palette:  | change connection… | ConnectionsMsg { }
+## Grid, replacing
+- ConnectionsMsg { }: alt+c alt+shift+c
+- palette: alt+c | change connection… | ConnectionsMsg { }
++ ReplaceAllMsg { }: alt+a ctrl+alt+a alt+shift+a ctrl+alt+shift+a
++ ToggleMatchCaseMsg { }: alt+c alt+shift+c
++ ToggleWholeWordMsg { }: alt+w alt+shift+w
++ palette: alt+c | match case | ToggleMatchCaseMsg { }
++ palette: alt+w | whole word | ToggleWholeWordMsg { }
++ palette: alt+a | replace all | ReplaceAllMsg { }
++ palette: enter | replace match | ReplaceOneMsg { }
++ palette: esc | close find bar | CloseFindMsg { }
++ palette:  | change connection… | ConnectionsMsg { }
+## Grid, vim Insert, running
+- CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- help: enter view cell · s sort · / filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
++ palette: esc | cancel query | CancelRunMsg { }
++ help: esc cancel · enter view cell · s sort · / filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
+## Grid, explorer shown
++ palette:  | explorer: filter | ExplorerFilterMsg { }
+## Grid, on a Table
++ palette:  | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
++ palette:  | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
++ palette:  | explorer: script CREATE | ExplorerScriptMsg { }
++ palette:  | explorer: new query here | ExplorerNewQueryMsg { }
++ palette:  | explorer: insert name | ExplorerInsertNameMsg { }
++ palette:  | explorer: USE database | ExplorerUseMsg { }
++ palette:  | explorer: refresh | ExplorerRefreshMsg { }
++ palette:  | explorer: filter | ExplorerFilterMsg { }
+## Grid, on nothing
++ palette:  | explorer: filter | ExplorerFilterMsg { }
+## Grid, in no database
++ palette:  | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
++ palette:  | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
++ palette:  | explorer: new query here | ExplorerNewQueryMsg { }
++ palette:  | explorer: insert name | ExplorerInsertNameMsg { }
++ palette:  | explorer: refresh | ExplorerRefreshMsg { }
++ palette:  | explorer: filter | ExplorerFilterMsg { }
+## Grid, has plan
++ palette:  | show execution plan | ShowPlanMsg { }
++ palette:  | copy plan XML | CopyPlanXmlMsg { }
++ palette:  | save plan as .sqlplan | SavePlanMsg { }
+## Grid, missing index
++ palette:  | plan: missing index in new buffer | MissingIndexMsg { }
+## Grid, actual plan
+- palette: alt+m | include actual plan (off) | ToggleActualPlanMsg { }
++ palette: alt+m | include actual plan (on) | ToggleActualPlanMsg { }
+## Grid, explorer available
+- help: enter view cell · s sort · / filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
++ help: enter view cell · s sort · / filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F2 explorer · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
+## Grid, errors
++ StepErrorMsg { Delta = -1 }: alt+, ctrl+alt+, alt+shift+, ctrl+alt+shift+,
++ StepErrorMsg { Delta = 1 }: alt+. ctrl+alt+. alt+shift+. ctrl+alt+shift+.
++ palette:  | go to error | JumpToErrorMsg { }
++ palette: alt+. | next error | StepErrorMsg { Delta = 1 }
++ palette: alt+, | previous error | StepErrorMsg { Delta = -1 }
+## Grid, error selected
+- help: enter view cell · s sort · / filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
++ StepErrorMsg { Delta = -1 }: alt+, ctrl+alt+, alt+shift+, ctrl+alt+shift+,
++ StepErrorMsg { Delta = 1 }: alt+. ctrl+alt+. alt+shift+. ctrl+alt+shift+.
++ palette: enter | go to error | JumpToErrorMsg { }
++ palette: alt+. | next error | StepErrorMsg { Delta = 1 }
++ palette: alt+, | previous error | StepErrorMsg { Delta = -1 }
++ help: enter view cell · s sort · / filter · F5 run · F8 run statement · ctrl+s save · F6 pane · enter go to line · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
+## Grid, grid filtered
++ ClearFilterMsg { }: esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
++ palette: esc | grid: clear filter | ClearFilterMsg { }
+## Grid, statistics
+- palette: alt+s | include statistics IO/TIME (off) | ToggleStatisticsMsg { }
++ palette: alt+s | include statistics IO/TIME (on) | ToggleStatisticsMsg { }
+## Grid, has stats
++ palette:  | show statistics | ShowStatsMsg { }
+## Grid, debugging
+- StartDebugMsg { Rollback =  }: alt+d ctrl+alt+d alt+shift+d ctrl+alt+shift+d alt+F5 ctrl+alt+F5 alt+shift+F5 ctrl+alt+shift+F5
+- RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- OpenFileMsg { }: ctrl+o ctrl+alt+o ctrl+shift+o ctrl+alt+shift+o
+- palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
+- palette:  | debug with rollback (dry run) | StartDebugMsg { Rollback = True }
+- help: enter view cell · s sort · / filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
++ RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e alt+F5 ctrl+alt+F5 ctrl+shift+F5 alt+shift+F5 ctrl+alt+shift+F5
++ OpenFileMsg { }: ctrl+o ctrl+shift+o
++ DebugGoMsg { Mode = StepOut }: alt+o ctrl+alt+o alt+shift+o ctrl+alt+shift+o shift+F11
++ DebugGoMsg { Mode = Continue }: F5 ctrl+F5
++ StopDebugMsg { }: shift+F5
++ palette: shift+F5 | debug: stop | StopDebugMsg { }
++ palette: shift+F11/alt+o | debug: step out | DebugGoMsg { Mode = StepOut }
++ palette:  | debug: call stack | ShowCallStackMsg { }
++ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · shift+F9 watch · F6 pane · F7 tab
+## Grid, debugging, running
+- CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
+- StartDebugMsg { Rollback =  }: alt+d ctrl+alt+d alt+shift+d ctrl+alt+shift+d alt+F5 ctrl+alt+F5 alt+shift+F5 ctrl+alt+shift+F5
+- RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- OpenFileMsg { }: ctrl+o ctrl+alt+o ctrl+shift+o ctrl+alt+shift+o
+- palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
+- palette:  | debug with rollback (dry run) | StartDebugMsg { Rollback = True }
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- help: enter view cell · s sort · / filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
++ RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e alt+F5 ctrl+alt+F5 ctrl+shift+F5 alt+shift+F5 ctrl+alt+shift+F5
++ OpenFileMsg { }: ctrl+o ctrl+shift+o
++ DebugGoMsg { Mode = StepOut }: alt+o ctrl+alt+o alt+shift+o ctrl+alt+shift+o shift+F11
++ DebugGoMsg { Mode = Continue }: F5 ctrl+F5
++ StopDebugMsg { }: shift+F5
++ palette: shift+F5 | debug: stop | StopDebugMsg { }
++ palette: shift+F11/alt+o | debug: step out | DebugGoMsg { Mode = StepOut }
++ palette:  | debug: call stack | ShowCallStackMsg { }
++ palette: esc | cancel query | CancelRunMsg { }
++ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · shift+F9 watch · esc cancel step · F6 pane · F7 tab
+
+# Plan
+ToggleExplorerMsg { }: ctrl+b ctrl+shift+b F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
+BuffersMsg { }: alt+b ctrl+alt+b alt+shift+b ctrl+alt+shift+b
+CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
+ConnectionsMsg { }: alt+c alt+shift+c
+ScrollPlanDetailsMsg { Direction = 1 }: ctrl+d ctrl+shift+d
+StartDebugMsg { Rollback =  }: alt+d ctrl+alt+d alt+shift+d ctrl+alt+shift+d alt+F5 ctrl+alt+F5 alt+shift+F5 ctrl+alt+shift+F5
+RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
+FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
+ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
+HistoryMsg { }: alt+h alt+shift+h
+DebugGoMsg { Mode = StepInto }: alt+i ctrl+alt+i alt+shift+i ctrl+alt+shift+i F11
+EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+MissingIndexMsg { }: m
+ToggleActualPlanMsg { }: alt+m ctrl+alt+m alt+shift+m ctrl+alt+shift+m
+NewBufferMsg { }: ctrl+n ctrl+shift+n ctrl+t ctrl+alt+t ctrl+shift+t ctrl+alt+shift+t
+DebugGoMsg { Mode = StepOver }: alt+n ctrl+alt+n alt+shift+n ctrl+alt+shift+n F10
+OpenFileMsg { }: ctrl+o ctrl+alt+o ctrl+shift+o ctrl+alt+shift+o
+OpenPaletteMsg { }: ctrl+p ctrl+alt+p ctrl+shift+p ctrl+alt+shift+p F1 ctrl+F1 alt+F1 ctrl+alt+F1 shift+F1 ctrl+shift+F1 alt+shift+F1 ctrl+alt+shift+F1
+QuitRequestedMsg { }: ctrl+q ctrl+alt+q ctrl+shift+q ctrl+alt+shift+q
+SaveMsg { }: ctrl+s ctrl+alt+s ctrl+shift+s ctrl+alt+shift+s
+ToggleStatisticsMsg { }: alt+s alt+shift+s
+ActivityMsg { }: alt+t alt+shift+t
+ScrollPlanDetailsMsg { Direction = -1 }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
+ToggleMaximizeMsg { }: alt+z ctrl+alt+z alt+shift+z ctrl+alt+shift+z ctrl+F9 ctrl+alt+F9 ctrl+shift+F9 ctrl+alt+shift+F9
+SwitchBufferMsg { Index = 0 }: alt+1
+SwitchBufferMsg { Index = 1 }: alt+2
+SwitchBufferMsg { Index = 2 }: alt+3
+SwitchBufferMsg { Index = 3 }: alt+4
+SwitchBufferMsg { Index = 4 }: alt+5
+SwitchBufferMsg { Index = 5 }: alt+6
+SwitchBufferMsg { Index = 6 }: alt+7
+SwitchBufferMsg { Index = 7 }: alt+8
+SwitchBufferMsg { Index = 8 }: alt+9
+FindNextMsg { }: F3 ctrl+F3 alt+F3 ctrl+alt+F3
+FindPreviousMsg { }: shift+F3 ctrl+shift+F3 alt+shift+F3 ctrl+alt+shift+F3
+SwitchFocusMsg { }: F6 ctrl+F6 alt+F6 ctrl+alt+F6 shift+F6 ctrl+shift+F6 alt+shift+F6 ctrl+alt+shift+F6
+ToggleResultsTabMsg { }: F7 ctrl+F7 alt+F7 ctrl+alt+F7 shift+F7 ctrl+shift+F7 alt+shift+F7 ctrl+alt+shift+F7
+RunStatementMsg { }: F8 ctrl+F8 alt+F8 ctrl+alt+F8 shift+F8 ctrl+shift+F8 alt+shift+F8 ctrl+alt+shift+F8 ctrl+enter ctrl+alt+enter ctrl+shift+enter ctrl+alt+shift+enter
+AddWatchMsg { Expression =  }: shift+F9
+FocusPaneMsg { Pane = Editor }: tab shift+tab alt+shift+tab ctrl+alt+shift+tab
+MoveBufferMsg { Delta = 1 }: ctrl+tab ctrl+pageDown ctrl+alt+pageDown ctrl+shift+pageDown ctrl+alt+shift+pageDown
+MoveBufferMsg { Delta = -1 }: ctrl+shift+tab ctrl+pageUp ctrl+alt+pageUp ctrl+shift+pageUp ctrl+alt+shift+pageUp
+ResizeSplitMsg { Rows = -2 }: ctrl+up alt+up ctrl+alt+up ctrl+shift+up alt+shift+up ctrl+alt+shift+up
+ResizeSplitMsg { Rows = 2 }: ctrl+down alt+down ctrl+alt+down ctrl+shift+down alt+shift+down ctrl+alt+shift+down
+MoveResultSetMsg { Delta = -1 }: alt+left ctrl+alt+left alt+shift+left ctrl+alt+shift+left [ shift+[
+MoveResultSetMsg { Delta = 1 }: alt+right ctrl+alt+right alt+shift+right ctrl+alt+shift+right ] shift+]
+palette: F5 | debug: continue | DebugGoMsg { Mode = Continue }
+palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
+palette:  | debug with rollback (dry run) | StartDebugMsg { Rollback = True }
+palette: F10/alt+n | debug: step over | DebugGoMsg { Mode = StepOver }
+palette: F11/alt+i | debug: step into | DebugGoMsg { Mode = StepInto }
+palette: F9 | toggle breakpoint | ToggleBreakpointMsg { Line =  }
+palette: shift+F9 | debug: add watch… | AddWatchMsg { Expression =  }
+palette:  | debug: clear all breakpoints | ClearBreakpointsMsg { }
+palette:  | debug: clear all watches | RemoveWatchMsg { Index =  }
+palette: F5 | run script or selection | RunScriptMsg { }
+palette: F8 | run statement | RunStatementMsg { }
+palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+palette: alt+m | include actual plan (off) | ToggleActualPlanMsg { }
+palette:  | show execution plan | ShowPlanMsg { }
+palette:  | copy plan XML | CopyPlanXmlMsg { }
+palette:  | save plan as .sqlplan | SavePlanMsg { }
+palette: ctrl+d | plan: scroll details down | ScrollPlanDetailsMsg { Direction = 1 }
+palette: ctrl+u | plan: scroll details up | ScrollPlanDetailsMsg { Direction = -1 }
+palette: m | plan: missing index in new buffer | MissingIndexMsg { }
+palette: ctrl+s | save | SaveMsg { }
+palette:  | save connection as profile | SaveConnectionMsg { }
+palette: ctrl+o | open file | OpenFileMsg { }
+palette: ctrl+n/ctrl+t | new buffer | NewBufferMsg { }
+palette: ctrl+w | close buffer | CloseBufferMsg { }
+palette: ctrl+pgdn | next buffer | MoveBufferMsg { Delta = 1 }
+palette: ctrl+pgup | previous buffer | MoveBufferMsg { Delta = -1 }
+palette: alt+b | buffers… | BuffersMsg { }
+palette: F6 | switch pane | SwitchFocusMsg { }
+palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
+palette: ctrl+F9/alt+z | maximize pane | ToggleMaximizeMsg { }
+palette: ctrl+↓ | taller editor | ResizeSplitMsg { Rows = 2 }
+palette: ctrl+↑ | taller results | ResizeSplitMsg { Rows = -2 }
+palette:  | reset pane sizes | ResetSplitMsg { }
+palette: F7 | results / messages | ToggleResultsTabMsg { }
+palette: [ | previous result set | MoveResultSetMsg { Delta = -1 }
+palette: ] | next result set | MoveResultSetMsg { Delta = 1 }
+palette: ctrl+c | copy details | CopyMsg { }
+palette: ctrl+f | find | FindMsg { }
+palette: ctrl+h | replace | ReplaceMsg { }
+palette: F3 | find next | FindNextMsg { }
+palette: shift+F3 | find previous | FindPreviousMsg { }
+palette:  | Refresh IntelliSense cache | RefreshSchemaMsg { }
+palette:  | toggle autocomplete | ToggleAutocompleteMsg { }
+palette:  | toggle Vim mode | ToggleVimMsg { }
+palette:  | toggle Vim clipboard | ToggleVimClipboardMsg { }
+palette: ctrl+p | commands | OpenPaletteMsg { }
+palette:  | list every key | ListKeysMsg { }
+palette: ctrl+q | quit | QuitRequestedMsg { }
+palette: alt+h | query history… | HistoryMsg { }
+palette: alt+c | change connection… | ConnectionsMsg { }
+palette:  | switch database… | DatabasesMsg { }
+palette:  | commit open transaction | CommitMsg { }
+palette:  | roll back open transaction | RollbackMsg { }
+palette:  | tag connection environment… | EnvironmentMsg { }
+palette:  | cycle confirm dangerous statements (prod/always/never) | CycleDangerGuardMsg { }
+palette:  | toggle session restore | ToggleRestoreSessionMsg { }
+palette:  | set query timeout… | PromptTimeoutMsg { }
+palette:  | set max rows… | PromptMaxRowsMsg { }
+palette: alt+s | include statistics IO/TIME (off) | ToggleStatisticsMsg { }
+palette: alt+t | activity monitor… | ActivityMsg { }
+palette:  | toggle cursor line | ToggleCursorLineMsg { }
+palette:  | open settings (settings.json) | OpenSettingsMsg { }
+help: F5 run · F8 run statement · ctrl+s save · F6 pane · m index script · F7 tab · [ ] set · ctrl+p commands · ctrl+q quit
+## Plan, running
+- CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · m index script · F7 tab · [ ] set · ctrl+p commands · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
++ palette: esc | cancel query | CancelRunMsg { }
++ help: esc cancel · F5 run · F8 run statement · ctrl+s save · F6 pane · m index script · F7 tab · [ ] set · ctrl+p commands · ctrl+q quit
+## Plan, rows
+- CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
+- ConnectionsMsg { }: alt+c alt+shift+c
+- palette: ctrl+c | copy details | CopyMsg { }
++ ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+## Plan, finding
+- ConnectionsMsg { }: alt+c alt+shift+c
+- palette: alt+c | change connection… | ConnectionsMsg { }
++ ToggleMatchCaseMsg { }: alt+c alt+shift+c
++ ToggleWholeWordMsg { }: alt+w alt+shift+w
++ palette: alt+c | match case | ToggleMatchCaseMsg { }
++ palette: alt+w | whole word | ToggleWholeWordMsg { }
++ palette: esc | close find bar | CloseFindMsg { }
++ palette:  | change connection… | ConnectionsMsg { }
+## Plan, replacing
+- ConnectionsMsg { }: alt+c alt+shift+c
+- palette: alt+c | change connection… | ConnectionsMsg { }
++ ReplaceAllMsg { }: alt+a ctrl+alt+a alt+shift+a ctrl+alt+shift+a
++ ToggleMatchCaseMsg { }: alt+c alt+shift+c
++ ToggleWholeWordMsg { }: alt+w alt+shift+w
++ palette: alt+c | match case | ToggleMatchCaseMsg { }
++ palette: alt+w | whole word | ToggleWholeWordMsg { }
++ palette: alt+a | replace all | ReplaceAllMsg { }
++ palette: enter | replace match | ReplaceOneMsg { }
++ palette: esc | close find bar | CloseFindMsg { }
++ palette:  | change connection… | ConnectionsMsg { }
+## Plan, vim Insert, running
+- CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · m index script · F7 tab · [ ] set · ctrl+p commands · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
++ palette: esc | cancel query | CancelRunMsg { }
++ help: esc cancel · F5 run · F8 run statement · ctrl+s save · F6 pane · m index script · F7 tab · [ ] set · ctrl+p commands · ctrl+q quit
+## Plan, explorer shown
++ palette:  | explorer: filter | ExplorerFilterMsg { }
+## Plan, on a Table
++ palette:  | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
++ palette:  | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
++ palette:  | explorer: script CREATE | ExplorerScriptMsg { }
++ palette:  | explorer: new query here | ExplorerNewQueryMsg { }
++ palette:  | explorer: insert name | ExplorerInsertNameMsg { }
++ palette:  | explorer: USE database | ExplorerUseMsg { }
++ palette:  | explorer: refresh | ExplorerRefreshMsg { }
++ palette:  | explorer: filter | ExplorerFilterMsg { }
+## Plan, on nothing
++ palette:  | explorer: filter | ExplorerFilterMsg { }
+## Plan, in no database
++ palette:  | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
++ palette:  | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
++ palette:  | explorer: new query here | ExplorerNewQueryMsg { }
++ palette:  | explorer: insert name | ExplorerInsertNameMsg { }
++ palette:  | explorer: refresh | ExplorerRefreshMsg { }
++ palette:  | explorer: filter | ExplorerFilterMsg { }
+## Plan, has plan
+- palette:  | show execution plan | ShowPlanMsg { }
+- palette:  | copy plan XML | CopyPlanXmlMsg { }
+- palette:  | save plan as .sqlplan | SavePlanMsg { }
+## Plan, missing index
+- MissingIndexMsg { }: m
+- palette: m | plan: missing index in new buffer | MissingIndexMsg { }
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · m index script · F7 tab · [ ] set · ctrl+p commands · ctrl+q quit
++ help: F5 run · F8 run statement · ctrl+s save · F6 pane · F7 tab · [ ] set · ctrl+p commands · ctrl+q quit
+## Plan, actual plan
+- palette: alt+m | include actual plan (off) | ToggleActualPlanMsg { }
++ palette: alt+m | include actual plan (on) | ToggleActualPlanMsg { }
+## Plan, explorer available
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · m index script · F7 tab · [ ] set · ctrl+p commands · ctrl+q quit
++ help: F5 run · F8 run statement · ctrl+s save · F6 pane · F2 explorer · m index script · F7 tab · [ ] set · ctrl+p commands · ctrl+q quit
+## Plan, errors
++ StepErrorMsg { Delta = -1 }: alt+, ctrl+alt+, alt+shift+, ctrl+alt+shift+,
++ StepErrorMsg { Delta = 1 }: alt+. ctrl+alt+. alt+shift+. ctrl+alt+shift+.
++ palette:  | go to error | JumpToErrorMsg { }
++ palette: alt+. | next error | StepErrorMsg { Delta = 1 }
++ palette: alt+, | previous error | StepErrorMsg { Delta = -1 }
+## Plan, error selected
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · m index script · F7 tab · [ ] set · ctrl+p commands · ctrl+q quit
++ JumpToErrorMsg { }: enter
++ StepErrorMsg { Delta = -1 }: alt+, ctrl+alt+, alt+shift+, ctrl+alt+shift+,
++ StepErrorMsg { Delta = 1 }: alt+. ctrl+alt+. alt+shift+. ctrl+alt+shift+.
++ palette: enter | go to error | JumpToErrorMsg { }
++ palette: alt+. | next error | StepErrorMsg { Delta = 1 }
++ palette: alt+, | previous error | StepErrorMsg { Delta = -1 }
++ help: F5 run · F8 run statement · ctrl+s save · F6 pane · m index script · enter go to line · F7 tab · [ ] set · ctrl+p commands · ctrl+q quit
+## Plan, statistics
+- palette: alt+s | include statistics IO/TIME (off) | ToggleStatisticsMsg { }
++ palette: alt+s | include statistics IO/TIME (on) | ToggleStatisticsMsg { }
+## Plan, has stats
++ palette:  | show statistics | ShowStatsMsg { }
+## Plan, debugging
+- ScrollPlanDetailsMsg { Direction = 1 }: ctrl+d ctrl+shift+d
+- StartDebugMsg { Rollback =  }: alt+d ctrl+alt+d alt+shift+d ctrl+alt+shift+d alt+F5 ctrl+alt+F5 alt+shift+F5 ctrl+alt+shift+F5
+- RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- OpenFileMsg { }: ctrl+o ctrl+alt+o ctrl+shift+o ctrl+alt+shift+o
+- palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
+- palette:  | debug with rollback (dry run) | StartDebugMsg { Rollback = True }
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · m index script · F7 tab · [ ] set · ctrl+p commands · ctrl+q quit
++ ScrollPlanDetailsMsg { Direction = 1 }: ctrl+d ctrl+alt+d ctrl+shift+d ctrl+alt+shift+d
++ RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e alt+F5 ctrl+alt+F5 ctrl+shift+F5 alt+shift+F5 ctrl+alt+shift+F5
++ OpenFileMsg { }: ctrl+o ctrl+shift+o
++ DebugGoMsg { Mode = StepOut }: alt+o ctrl+alt+o alt+shift+o ctrl+alt+shift+o shift+F11
++ DebugGoMsg { Mode = Continue }: F5 ctrl+F5
++ StopDebugMsg { }: shift+F5
++ palette: shift+F5 | debug: stop | StopDebugMsg { }
++ palette: shift+F11/alt+o | debug: step out | DebugGoMsg { Mode = StepOut }
++ palette:  | debug: call stack | ShowCallStackMsg { }
++ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · shift+F9 watch · F6 pane · F7 tab
+## Plan, debugging, running
+- CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
+- ScrollPlanDetailsMsg { Direction = 1 }: ctrl+d ctrl+shift+d
+- StartDebugMsg { Rollback =  }: alt+d ctrl+alt+d alt+shift+d ctrl+alt+shift+d alt+F5 ctrl+alt+F5 alt+shift+F5 ctrl+alt+shift+F5
+- RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- OpenFileMsg { }: ctrl+o ctrl+alt+o ctrl+shift+o ctrl+alt+shift+o
+- palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
+- palette:  | debug with rollback (dry run) | StartDebugMsg { Rollback = True }
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- help: F5 run · F8 run statement · ctrl+s save · F6 pane · m index script · F7 tab · [ ] set · ctrl+p commands · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
++ ScrollPlanDetailsMsg { Direction = 1 }: ctrl+d ctrl+alt+d ctrl+shift+d ctrl+alt+shift+d
++ RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e alt+F5 ctrl+alt+F5 ctrl+shift+F5 alt+shift+F5 ctrl+alt+shift+F5
++ OpenFileMsg { }: ctrl+o ctrl+shift+o
++ DebugGoMsg { Mode = StepOut }: alt+o ctrl+alt+o alt+shift+o ctrl+alt+shift+o shift+F11
++ DebugGoMsg { Mode = Continue }: F5 ctrl+F5
++ StopDebugMsg { }: shift+F5
++ palette: shift+F5 | debug: stop | StopDebugMsg { }
++ palette: shift+F11/alt+o | debug: step out | DebugGoMsg { Mode = StepOut }
++ palette:  | debug: call stack | ShowCallStackMsg { }
++ palette: esc | cancel query | CancelRunMsg { }
++ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · shift+F9 watch · esc cancel step · F6 pane · F7 tab
+
+# Another results tab
+ToggleExplorerMsg { }: ctrl+b ctrl+shift+b F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
+BuffersMsg { }: alt+b ctrl+alt+b alt+shift+b ctrl+alt+shift+b
+CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
+ConnectionsMsg { }: alt+c alt+shift+c
+StartDebugMsg { Rollback =  }: alt+d ctrl+alt+d alt+shift+d ctrl+alt+shift+d alt+F5 ctrl+alt+F5 alt+shift+F5 ctrl+alt+shift+F5
+RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
+ExportMsg { }: alt+e alt+shift+e
+FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
+ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
+HistoryMsg { }: alt+h alt+shift+h
+DebugGoMsg { Mode = StepInto }: alt+i ctrl+alt+i alt+shift+i ctrl+alt+shift+i F11
+EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+ToggleActualPlanMsg { }: alt+m ctrl+alt+m alt+shift+m ctrl+alt+shift+m
+NewBufferMsg { }: ctrl+n ctrl+shift+n ctrl+t ctrl+alt+t ctrl+shift+t ctrl+alt+shift+t
+DebugGoMsg { Mode = StepOver }: alt+n ctrl+alt+n alt+shift+n ctrl+alt+shift+n F10
+OpenFileMsg { }: ctrl+o ctrl+alt+o ctrl+shift+o ctrl+alt+shift+o
+OpenPaletteMsg { }: ctrl+p ctrl+alt+p ctrl+shift+p ctrl+alt+shift+p F1 ctrl+F1 alt+F1 ctrl+alt+F1 shift+F1 ctrl+shift+F1 alt+shift+F1 ctrl+alt+shift+F1
+QuitRequestedMsg { }: ctrl+q ctrl+alt+q ctrl+shift+q ctrl+alt+shift+q
+SaveMsg { }: ctrl+s ctrl+alt+s ctrl+shift+s ctrl+alt+shift+s
+ToggleStatisticsMsg { }: alt+s alt+shift+s
+ActivityMsg { }: alt+t alt+shift+t
+DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
+ToggleMaximizeMsg { }: alt+z ctrl+alt+z alt+shift+z ctrl+alt+shift+z ctrl+F9 ctrl+alt+F9 ctrl+shift+F9 ctrl+alt+shift+F9
+SwitchBufferMsg { Index = 0 }: alt+1
+SwitchBufferMsg { Index = 1 }: alt+2
+SwitchBufferMsg { Index = 2 }: alt+3
+SwitchBufferMsg { Index = 3 }: alt+4
+SwitchBufferMsg { Index = 4 }: alt+5
+SwitchBufferMsg { Index = 5 }: alt+6
+SwitchBufferMsg { Index = 6 }: alt+7
+SwitchBufferMsg { Index = 7 }: alt+8
+SwitchBufferMsg { Index = 8 }: alt+9
+FindNextMsg { }: F3 ctrl+F3 alt+F3 ctrl+alt+F3
+FindPreviousMsg { }: shift+F3 ctrl+shift+F3 alt+shift+F3 ctrl+alt+shift+F3
+SwitchFocusMsg { }: F6 ctrl+F6 alt+F6 ctrl+alt+F6 shift+F6 ctrl+shift+F6 alt+shift+F6 ctrl+alt+shift+F6
+ToggleResultsTabMsg { }: F7 ctrl+F7 alt+F7 ctrl+alt+F7 shift+F7 ctrl+shift+F7 alt+shift+F7 ctrl+alt+shift+F7
+RunStatementMsg { }: F8 ctrl+F8 alt+F8 ctrl+alt+F8 shift+F8 ctrl+shift+F8 alt+shift+F8 ctrl+alt+shift+F8 ctrl+enter ctrl+alt+enter ctrl+shift+enter ctrl+alt+shift+enter
+AddWatchMsg { Expression =  }: shift+F9
+FocusPaneMsg { Pane = Editor }: tab shift+tab alt+shift+tab ctrl+alt+shift+tab
+MoveBufferMsg { Delta = 1 }: ctrl+tab ctrl+pageDown ctrl+alt+pageDown ctrl+shift+pageDown ctrl+alt+shift+pageDown
+MoveBufferMsg { Delta = -1 }: ctrl+shift+tab ctrl+pageUp ctrl+alt+pageUp ctrl+shift+pageUp ctrl+alt+shift+pageUp
+ResizeSplitMsg { Rows = -2 }: ctrl+up alt+up ctrl+alt+up ctrl+shift+up alt+shift+up ctrl+alt+shift+up
+ResizeSplitMsg { Rows = 2 }: ctrl+down alt+down ctrl+alt+down ctrl+shift+down alt+shift+down ctrl+alt+shift+down
+MoveResultSetMsg { Delta = -1 }: alt+left ctrl+alt+left alt+shift+left ctrl+alt+shift+left [ shift+[
+MoveResultSetMsg { Delta = 1 }: alt+right ctrl+alt+right alt+shift+right ctrl+alt+shift+right ] shift+]
+palette: F5 | debug: continue | DebugGoMsg { Mode = Continue }
+palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
+palette:  | debug with rollback (dry run) | StartDebugMsg { Rollback = True }
+palette: F10/alt+n | debug: step over | DebugGoMsg { Mode = StepOver }
+palette: F11/alt+i | debug: step into | DebugGoMsg { Mode = StepInto }
+palette: F9 | toggle breakpoint | ToggleBreakpointMsg { Line =  }
+palette: shift+F9 | debug: add watch… | AddWatchMsg { Expression =  }
+palette:  | debug: clear all breakpoints | ClearBreakpointsMsg { }
+palette:  | debug: clear all watches | RemoveWatchMsg { Index =  }
+palette: F5 | run script or selection | RunScriptMsg { }
+palette: F8 | run statement | RunStatementMsg { }
+palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+palette: alt+m | include actual plan (off) | ToggleActualPlanMsg { }
+palette: ctrl+s | save | SaveMsg { }
+palette:  | save connection as profile | SaveConnectionMsg { }
+palette: ctrl+o | open file | OpenFileMsg { }
+palette: ctrl+n/ctrl+t | new buffer | NewBufferMsg { }
+palette: ctrl+w | close buffer | CloseBufferMsg { }
+palette: ctrl+pgdn | next buffer | MoveBufferMsg { Delta = 1 }
+palette: ctrl+pgup | previous buffer | MoveBufferMsg { Delta = -1 }
+palette: alt+b | buffers… | BuffersMsg { }
+palette: F6 | switch pane | SwitchFocusMsg { }
+palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
+palette: ctrl+F9/alt+z | maximize pane | ToggleMaximizeMsg { }
+palette: ctrl+↓ | taller editor | ResizeSplitMsg { Rows = 2 }
+palette: ctrl+↑ | taller results | ResizeSplitMsg { Rows = -2 }
+palette:  | reset pane sizes | ResetSplitMsg { }
+palette: F7 | results / messages | ToggleResultsTabMsg { }
+palette: [ | previous result set | MoveResultSetMsg { Delta = -1 }
+palette: ] | next result set | MoveResultSetMsg { Delta = 1 }
+palette: ctrl+c | copy row | CopyMsg { }
+palette: ctrl+f | find | FindMsg { }
+palette: ctrl+h | replace | ReplaceMsg { }
+palette: F3 | find next | FindNextMsg { }
+palette: shift+F3 | find previous | FindPreviousMsg { }
+palette:  | Refresh IntelliSense cache | RefreshSchemaMsg { }
+palette:  | toggle autocomplete | ToggleAutocompleteMsg { }
+palette:  | toggle Vim mode | ToggleVimMsg { }
+palette:  | toggle Vim clipboard | ToggleVimClipboardMsg { }
+palette: ctrl+p | commands | OpenPaletteMsg { }
+palette:  | list every key | ListKeysMsg { }
+palette: ctrl+q | quit | QuitRequestedMsg { }
+palette:  | grid: copy cell | CopyCellMsg { }
+palette:  | grid: copy row with headers | CopyRowMsg { WithHeaders = True }
+palette:  | grid: copy column | CopyColumnMsg { WithHeader = False }
+palette:  | grid: copy column with header | CopyColumnMsg { WithHeader = True }
+palette:  | grid: view cell | ViewCellMsg { }
+palette:  | grid: sort by column (ascending, descending, off) | SortGridMsg { }
+palette:  | grid: clear sort | ClearSortMsg { }
+palette:  | grid: filter rows… | FilterGridMsg { Text =  }
+palette:  | grid: copy all rows with headers (TSV) | ExportChosenMsg { Format = Tsv, ToFile = False }
+palette: alt+h | query history… | HistoryMsg { }
+palette: alt+c | change connection… | ConnectionsMsg { }
+palette: ctrl+u | switch database… | DatabasesMsg { }
+palette: alt+e | export results… | ExportMsg { }
+palette:  | commit open transaction | CommitMsg { }
+palette:  | roll back open transaction | RollbackMsg { }
+palette:  | tag connection environment… | EnvironmentMsg { }
+palette:  | cycle confirm dangerous statements (prod/always/never) | CycleDangerGuardMsg { }
+palette:  | toggle session restore | ToggleRestoreSessionMsg { }
+palette:  | set query timeout… | PromptTimeoutMsg { }
+palette:  | set max rows… | PromptMaxRowsMsg { }
+palette: alt+s | include statistics IO/TIME (off) | ToggleStatisticsMsg { }
+palette: alt+t | activity monitor… | ActivityMsg { }
+palette:  | toggle cursor line | ToggleCursorLineMsg { }
+palette:  | open settings (settings.json) | OpenSettingsMsg { }
+help:  view cell ·  sort ·  filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
+## Another results tab, running
+- CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- help:  view cell ·  sort ·  filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
++ palette: esc | cancel query | CancelRunMsg { }
++ help: esc cancel ·  view cell ·  sort ·  filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
+## Another results tab, rows
+- CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
+- ConnectionsMsg { }: alt+c alt+shift+c
+- ExportMsg { }: alt+e alt+shift+e
+- palette: ctrl+c | copy row | CopyMsg { }
+- palette:  | grid: copy cell | CopyCellMsg { }
+- palette:  | grid: copy row with headers | CopyRowMsg { WithHeaders = True }
+- palette:  | grid: copy column | CopyColumnMsg { WithHeader = False }
+- palette:  | grid: copy column with header | CopyColumnMsg { WithHeader = True }
+- palette:  | grid: view cell | ViewCellMsg { }
+- palette:  | grid: sort by column (ascending, descending, off) | SortGridMsg { }
+- palette:  | grid: clear sort | ClearSortMsg { }
+- palette:  | grid: filter rows… | FilterGridMsg { Text =  }
+- palette:  | grid: copy all rows with headers (TSV) | ExportChosenMsg { Format = Tsv, ToFile = False }
+- palette: alt+e | export results… | ExportMsg { }
+- help:  view cell ·  sort ·  filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
++ ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
++ help: F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
+## Another results tab, finding
+- ConnectionsMsg { }: alt+c alt+shift+c
+- palette: alt+c | change connection… | ConnectionsMsg { }
++ ToggleMatchCaseMsg { }: alt+c alt+shift+c
++ ToggleWholeWordMsg { }: alt+w alt+shift+w
++ palette: alt+c | match case | ToggleMatchCaseMsg { }
++ palette: alt+w | whole word | ToggleWholeWordMsg { }
++ palette: esc | close find bar | CloseFindMsg { }
++ palette:  | change connection… | ConnectionsMsg { }
+## Another results tab, replacing
+- ConnectionsMsg { }: alt+c alt+shift+c
+- palette: alt+c | change connection… | ConnectionsMsg { }
++ ReplaceAllMsg { }: alt+a ctrl+alt+a alt+shift+a ctrl+alt+shift+a
++ ToggleMatchCaseMsg { }: alt+c alt+shift+c
++ ToggleWholeWordMsg { }: alt+w alt+shift+w
++ palette: alt+c | match case | ToggleMatchCaseMsg { }
++ palette: alt+w | whole word | ToggleWholeWordMsg { }
++ palette: alt+a | replace all | ReplaceAllMsg { }
++ palette: enter | replace match | ReplaceOneMsg { }
++ palette: esc | close find bar | CloseFindMsg { }
++ palette:  | change connection… | ConnectionsMsg { }
+## Another results tab, vim Insert, running
+- CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- help:  view cell ·  sort ·  filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
++ palette: esc | cancel query | CancelRunMsg { }
++ help: esc cancel ·  view cell ·  sort ·  filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
+## Another results tab, explorer shown
++ palette:  | explorer: filter | ExplorerFilterMsg { }
+## Another results tab, on a Table
++ palette:  | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
++ palette:  | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
++ palette:  | explorer: script CREATE | ExplorerScriptMsg { }
++ palette:  | explorer: new query here | ExplorerNewQueryMsg { }
++ palette:  | explorer: insert name | ExplorerInsertNameMsg { }
++ palette:  | explorer: USE database | ExplorerUseMsg { }
++ palette:  | explorer: refresh | ExplorerRefreshMsg { }
++ palette:  | explorer: filter | ExplorerFilterMsg { }
+## Another results tab, on nothing
++ palette:  | explorer: filter | ExplorerFilterMsg { }
+## Another results tab, in no database
++ palette:  | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
++ palette:  | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
++ palette:  | explorer: new query here | ExplorerNewQueryMsg { }
++ palette:  | explorer: insert name | ExplorerInsertNameMsg { }
++ palette:  | explorer: refresh | ExplorerRefreshMsg { }
++ palette:  | explorer: filter | ExplorerFilterMsg { }
+## Another results tab, has plan
++ palette:  | show execution plan | ShowPlanMsg { }
++ palette:  | copy plan XML | CopyPlanXmlMsg { }
++ palette:  | save plan as .sqlplan | SavePlanMsg { }
+## Another results tab, missing index
++ palette:  | plan: missing index in new buffer | MissingIndexMsg { }
+## Another results tab, actual plan
+- palette: alt+m | include actual plan (off) | ToggleActualPlanMsg { }
++ palette: alt+m | include actual plan (on) | ToggleActualPlanMsg { }
+## Another results tab, explorer available
+- help:  view cell ·  sort ·  filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
++ help:  view cell ·  sort ·  filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F2 explorer · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
+## Another results tab, errors
++ StepErrorMsg { Delta = -1 }: alt+, ctrl+alt+, alt+shift+, ctrl+alt+shift+,
++ StepErrorMsg { Delta = 1 }: alt+. ctrl+alt+. alt+shift+. ctrl+alt+shift+.
++ palette:  | go to error | JumpToErrorMsg { }
++ palette: alt+. | next error | StepErrorMsg { Delta = 1 }
++ palette: alt+, | previous error | StepErrorMsg { Delta = -1 }
+## Another results tab, error selected
+- help:  view cell ·  sort ·  filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
++ JumpToErrorMsg { }: enter
++ StepErrorMsg { Delta = -1 }: alt+, ctrl+alt+, alt+shift+, ctrl+alt+shift+,
++ StepErrorMsg { Delta = 1 }: alt+. ctrl+alt+. alt+shift+. ctrl+alt+shift+.
++ palette: enter | go to error | JumpToErrorMsg { }
++ palette: alt+. | next error | StepErrorMsg { Delta = 1 }
++ palette: alt+, | previous error | StepErrorMsg { Delta = -1 }
++ help:  view cell ·  sort ·  filter · F5 run · F8 run statement · ctrl+s save · F6 pane · enter go to line · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
+## Another results tab, grid filtered
++ palette:  | grid: clear filter | ClearFilterMsg { }
+## Another results tab, statistics
+- palette: alt+s | include statistics IO/TIME (off) | ToggleStatisticsMsg { }
++ palette: alt+s | include statistics IO/TIME (on) | ToggleStatisticsMsg { }
+## Another results tab, has stats
++ palette:  | show statistics | ShowStatsMsg { }
+## Another results tab, debugging
+- StartDebugMsg { Rollback =  }: alt+d ctrl+alt+d alt+shift+d ctrl+alt+shift+d alt+F5 ctrl+alt+F5 alt+shift+F5 ctrl+alt+shift+F5
+- RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- OpenFileMsg { }: ctrl+o ctrl+alt+o ctrl+shift+o ctrl+alt+shift+o
+- palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
+- palette:  | debug with rollback (dry run) | StartDebugMsg { Rollback = True }
+- help:  view cell ·  sort ·  filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
++ RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e alt+F5 ctrl+alt+F5 ctrl+shift+F5 alt+shift+F5 ctrl+alt+shift+F5
++ OpenFileMsg { }: ctrl+o ctrl+shift+o
++ DebugGoMsg { Mode = StepOut }: alt+o ctrl+alt+o alt+shift+o ctrl+alt+shift+o shift+F11
++ DebugGoMsg { Mode = Continue }: F5 ctrl+F5
++ StopDebugMsg { }: shift+F5
++ palette: shift+F5 | debug: stop | StopDebugMsg { }
++ palette: shift+F11/alt+o | debug: step out | DebugGoMsg { Mode = StepOut }
++ palette:  | debug: call stack | ShowCallStackMsg { }
++ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · shift+F9 watch · F6 pane · F7 tab
+## Another results tab, debugging, running
+- CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
+- StartDebugMsg { Rollback =  }: alt+d ctrl+alt+d alt+shift+d ctrl+alt+shift+d alt+F5 ctrl+alt+F5 alt+shift+F5 ctrl+alt+shift+F5
+- RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- OpenFileMsg { }: ctrl+o ctrl+alt+o ctrl+shift+o ctrl+alt+shift+o
+- palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
+- palette:  | debug with rollback (dry run) | StartDebugMsg { Rollback = True }
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- help:  view cell ·  sort ·  filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
++ RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e alt+F5 ctrl+alt+F5 ctrl+shift+F5 alt+shift+F5 ctrl+alt+shift+F5
++ OpenFileMsg { }: ctrl+o ctrl+shift+o
++ DebugGoMsg { Mode = StepOut }: alt+o ctrl+alt+o alt+shift+o ctrl+alt+shift+o shift+F11
++ DebugGoMsg { Mode = Continue }: F5 ctrl+F5
++ StopDebugMsg { }: shift+F5
++ palette: shift+F5 | debug: stop | StopDebugMsg { }
++ palette: shift+F11/alt+o | debug: step out | DebugGoMsg { Mode = StepOut }
++ palette:  | debug: call stack | ShowCallStackMsg { }
++ palette: esc | cancel query | CancelRunMsg { }
++ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · shift+F9 watch · esc cancel step · F6 pane · F7 tab
+
+# Explorer
+ToggleExplorerMsg { }: ctrl+b ctrl+shift+b F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
+BuffersMsg { }: alt+b ctrl+alt+b alt+shift+b ctrl+alt+shift+b
+ExplorerScriptMsg { }: c
+ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+StartDebugMsg { Rollback =  }: alt+d ctrl+alt+d alt+shift+d ctrl+alt+shift+d alt+F5 ctrl+alt+F5 alt+shift+F5 ctrl+alt+shift+F5
+RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
+FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
+ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
+HistoryMsg { }: alt+h alt+shift+h
+ExplorerInsertNameMsg { }: i
+DebugGoMsg { Mode = StepInto }: alt+i ctrl+alt+i alt+shift+i ctrl+alt+shift+i F11
+EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+ToggleActualPlanMsg { }: alt+m ctrl+alt+m alt+shift+m ctrl+alt+shift+m
+ExplorerNewQueryMsg { }: n
+NewBufferMsg { }: ctrl+n ctrl+shift+n ctrl+t ctrl+alt+t ctrl+shift+t ctrl+alt+shift+t
+DebugGoMsg { Mode = StepOver }: alt+n ctrl+alt+n alt+shift+n ctrl+alt+shift+n F10
+OpenFileMsg { }: ctrl+o ctrl+alt+o ctrl+shift+o ctrl+alt+shift+o
+OpenPaletteMsg { }: ctrl+p ctrl+alt+p ctrl+shift+p ctrl+alt+shift+p F1 ctrl+F1 alt+F1 ctrl+alt+F1 shift+F1 ctrl+shift+F1 alt+shift+F1 ctrl+alt+shift+F1
+QuitRequestedMsg { }: ctrl+q ctrl+alt+q ctrl+shift+q ctrl+alt+shift+q
+ExplorerRefreshMsg { }: r
+ExplorerSelectMsg { Run = False }: s
+SaveMsg { }: ctrl+s ctrl+alt+s ctrl+shift+s ctrl+alt+shift+s
+ToggleStatisticsMsg { }: alt+s alt+shift+s
+ExplorerSelectMsg { Run = True }: shift+s
+ActivityMsg { }: alt+t alt+shift+t
+ExplorerUseMsg { }: u
+DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
+SwitchBufferMsg { Index = 0 }: alt+1
+SwitchBufferMsg { Index = 1 }: alt+2
+SwitchBufferMsg { Index = 2 }: alt+3
+SwitchBufferMsg { Index = 3 }: alt+4
+SwitchBufferMsg { Index = 4 }: alt+5
+SwitchBufferMsg { Index = 5 }: alt+6
+SwitchBufferMsg { Index = 6 }: alt+7
+SwitchBufferMsg { Index = 7 }: alt+8
+SwitchBufferMsg { Index = 8 }: alt+9
+FindNextMsg { }: F3 ctrl+F3 alt+F3 ctrl+alt+F3
+FindPreviousMsg { }: shift+F3 ctrl+shift+F3 alt+shift+F3 ctrl+alt+shift+F3
+SwitchFocusMsg { }: F6 ctrl+F6 alt+F6 ctrl+alt+F6 shift+F6 ctrl+shift+F6 alt+shift+F6 ctrl+alt+shift+F6
+ToggleResultsTabMsg { }: F7 ctrl+F7 alt+F7 ctrl+alt+F7 shift+F7 ctrl+shift+F7 alt+shift+F7 ctrl+alt+shift+F7
+RunStatementMsg { }: F8 ctrl+F8 alt+F8 ctrl+alt+F8 shift+F8 ctrl+shift+F8 alt+shift+F8 ctrl+alt+shift+F8 ctrl+enter ctrl+alt+enter ctrl+shift+enter ctrl+alt+shift+enter
+AddWatchMsg { Expression =  }: shift+F9
+FocusPaneMsg { Pane = Editor }: tab shift+tab alt+shift+tab ctrl+alt+shift+tab
+MoveBufferMsg { Delta = 1 }: ctrl+tab ctrl+pageDown ctrl+alt+pageDown ctrl+shift+pageDown ctrl+alt+shift+pageDown
+MoveBufferMsg { Delta = -1 }: ctrl+shift+tab ctrl+pageUp ctrl+alt+pageUp ctrl+shift+pageUp ctrl+alt+shift+pageUp
+ResizeSplitMsg { Rows = -2 }: ctrl+up alt+up ctrl+alt+up ctrl+shift+up alt+shift+up ctrl+alt+shift+up
+ResizeSplitMsg { Rows = 2 }: ctrl+down alt+down ctrl+alt+down ctrl+shift+down alt+shift+down ctrl+alt+shift+down
+ResizeExplorerMsg { Columns = -2 }: ctrl+left alt+left ctrl+alt+left ctrl+shift+left alt+shift+left ctrl+alt+shift+left
+ResizeExplorerMsg { Columns = 2 }: ctrl+right alt+right ctrl+alt+right ctrl+shift+right alt+shift+right ctrl+alt+shift+right
+ExplorerFilterMsg { }: /
+palette: F5 | debug: continue | DebugGoMsg { Mode = Continue }
+palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
+palette:  | debug with rollback (dry run) | StartDebugMsg { Rollback = True }
+palette: F10/alt+n | debug: step over | DebugGoMsg { Mode = StepOver }
+palette: F11/alt+i | debug: step into | DebugGoMsg { Mode = StepInto }
+palette: F9 | toggle breakpoint | ToggleBreakpointMsg { Line =  }
+palette: shift+F9 | debug: add watch… | AddWatchMsg { Expression =  }
+palette:  | debug: clear all breakpoints | ClearBreakpointsMsg { }
+palette:  | debug: clear all watches | RemoveWatchMsg { Index =  }
+palette: F5 | run script or selection | RunScriptMsg { }
+palette: F8 | run statement | RunStatementMsg { }
+palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+palette: alt+m | include actual plan (off) | ToggleActualPlanMsg { }
+palette: ctrl+s | save | SaveMsg { }
+palette:  | save connection as profile | SaveConnectionMsg { }
+palette: ctrl+o | open file | OpenFileMsg { }
+palette: ctrl+n/ctrl+t | new buffer | NewBufferMsg { }
+palette: ctrl+w | close buffer | CloseBufferMsg { }
+palette: ctrl+pgdn | next buffer | MoveBufferMsg { Delta = 1 }
+palette: ctrl+pgup | previous buffer | MoveBufferMsg { Delta = -1 }
+palette: alt+b | buffers… | BuffersMsg { }
+palette: F6 | switch pane | SwitchFocusMsg { }
+palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
+palette: ctrl+← | explorer: narrower | ResizeExplorerMsg { Columns = -2 }
+palette: ctrl+→ | explorer: wider | ResizeExplorerMsg { Columns = 2 }
+palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+palette: n | explorer: new query here | ExplorerNewQueryMsg { }
+palette: i | explorer: insert name | ExplorerInsertNameMsg { }
+palette: u | explorer: USE database | ExplorerUseMsg { }
+palette: r | explorer: refresh | ExplorerRefreshMsg { }
+palette: / | explorer: filter | ExplorerFilterMsg { }
+palette: ctrl+↓ | taller editor | ResizeSplitMsg { Rows = 2 }
+palette: ctrl+↑ | taller results | ResizeSplitMsg { Rows = -2 }
+palette:  | reset pane sizes | ResetSplitMsg { }
+palette: F7 | results / messages | ToggleResultsTabMsg { }
+palette: ctrl+f | find | FindMsg { }
+palette: ctrl+h | replace | ReplaceMsg { }
+palette: F3 | find next | FindNextMsg { }
+palette: shift+F3 | find previous | FindPreviousMsg { }
+palette:  | Refresh IntelliSense cache | RefreshSchemaMsg { }
+palette:  | toggle autocomplete | ToggleAutocompleteMsg { }
+palette:  | toggle Vim mode | ToggleVimMsg { }
+palette:  | toggle Vim clipboard | ToggleVimClipboardMsg { }
+palette: ctrl+p | commands | OpenPaletteMsg { }
+palette:  | list every key | ListKeysMsg { }
+palette: ctrl+q | quit | QuitRequestedMsg { }
+palette: alt+h | query history… | HistoryMsg { }
+palette: alt+c | change connection… | ConnectionsMsg { }
+palette: ctrl+u | switch database… | DatabasesMsg { }
+palette:  | commit open transaction | CommitMsg { }
+palette:  | roll back open transaction | RollbackMsg { }
+palette:  | tag connection environment… | EnvironmentMsg { }
+palette:  | cycle confirm dangerous statements (prod/always/never) | CycleDangerGuardMsg { }
+palette:  | toggle session restore | ToggleRestoreSessionMsg { }
+palette:  | set query timeout… | PromptTimeoutMsg { }
+palette:  | set max rows… | PromptMaxRowsMsg { }
+palette: alt+s | include statistics IO/TIME (off) | ToggleStatisticsMsg { }
+palette: alt+t | activity monitor… | ActivityMsg { }
+palette:  | toggle cursor line | ToggleCursorLineMsg { }
+palette:  | open settings (settings.json) | OpenSettingsMsg { }
+help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, running
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
++ ConnectionsMsg { }: alt+c alt+shift+c
++ palette: esc | cancel query | CancelRunMsg { }
++ help: esc cancel · s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, rows
++ ExportMsg { }: alt+e alt+shift+e
++ palette:  | grid: copy cell | CopyCellMsg { }
++ palette:  | grid: copy row with headers | CopyRowMsg { WithHeaders = True }
++ palette:  | grid: copy column | CopyColumnMsg { WithHeader = False }
++ palette:  | grid: copy column with header | CopyColumnMsg { WithHeader = True }
++ palette:  | grid: view cell | ViewCellMsg { }
++ palette:  | grid: sort by column (ascending, descending, off) | SortGridMsg { }
++ palette:  | grid: clear sort | ClearSortMsg { }
++ palette:  | grid: filter rows… | FilterGridMsg { Text =  }
++ palette:  | grid: copy all rows with headers (TSV) | ExportChosenMsg { Format = Tsv, ToFile = False }
++ palette: alt+e | export results… | ExportMsg { }
+## Explorer, finding
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- palette: alt+c | change connection… | ConnectionsMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ ToggleMatchCaseMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
++ ToggleWholeWordMsg { }: alt+w alt+shift+w
++ palette: alt+c | match case | ToggleMatchCaseMsg { }
++ palette: alt+w | whole word | ToggleWholeWordMsg { }
++ palette: esc | close find bar | CloseFindMsg { }
++ palette:  | change connection… | ConnectionsMsg { }
++ help: enter next · shift+enter previous · alt+c case · alt+w word · esc close
+## Explorer, replacing
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- palette: alt+c | change connection… | ConnectionsMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ ReplaceAllMsg { }: alt+a ctrl+alt+a alt+shift+a ctrl+alt+shift+a
++ ToggleMatchCaseMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
++ ToggleWholeWordMsg { }: alt+w alt+shift+w
++ palette: alt+c | match case | ToggleMatchCaseMsg { }
++ palette: alt+w | whole word | ToggleWholeWordMsg { }
++ palette: alt+a | replace all | ReplaceAllMsg { }
++ palette: enter | replace match | ReplaceOneMsg { }
++ palette: esc | close find bar | CloseFindMsg { }
++ palette:  | change connection… | ConnectionsMsg { }
++ help: enter next · shift+enter previous · alt+c case · alt+w word · alt+a all · esc close
+## Explorer, vim Insert, running
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
++ ConnectionsMsg { }: alt+c alt+shift+c
++ palette: esc | cancel query | CancelRunMsg { }
++ help: esc cancel · s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a Server
+- ExplorerScriptMsg { }: c
+- ExplorerInsertNameMsg { }: i
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- ExplorerUseMsg { }: u
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- palette: i | explorer: insert name | ExplorerInsertNameMsg { }
+- palette: u | explorer: USE database | ExplorerUseMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: n new query · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a Databases
+- ExplorerScriptMsg { }: c
+- ExplorerInsertNameMsg { }: i
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- ExplorerUseMsg { }: u
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- palette: i | explorer: insert name | ExplorerInsertNameMsg { }
+- palette: u | explorer: USE database | ExplorerUseMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: n new query · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a Database
+- ExplorerScriptMsg { }: c
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a Tables
+- ExplorerScriptMsg { }: c
+- ExplorerInsertNameMsg { }: i
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- palette: i | explorer: insert name | ExplorerInsertNameMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: n new query · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a Views
+- ExplorerScriptMsg { }: c
+- ExplorerInsertNameMsg { }: i
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- palette: i | explorer: insert name | ExplorerInsertNameMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: n new query · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a Programmability
+- ExplorerScriptMsg { }: c
+- ExplorerInsertNameMsg { }: i
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- palette: i | explorer: insert name | ExplorerInsertNameMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: n new query · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a Procedures
+- ExplorerScriptMsg { }: c
+- ExplorerInsertNameMsg { }: i
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- palette: i | explorer: insert name | ExplorerInsertNameMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: n new query · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a Functions
+- ExplorerScriptMsg { }: c
+- ExplorerInsertNameMsg { }: i
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- palette: i | explorer: insert name | ExplorerInsertNameMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: n new query · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a View
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ ExplorerModifyMsg { }: m
++ palette: m | explorer: open as CREATE OR ALTER | ExplorerModifyMsg { }
++ help: s select · S select + run · c script · m modify · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a Procedure
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ ExplorerModifyMsg { }: m
++ palette: m | explorer: open as CREATE OR ALTER | ExplorerModifyMsg { }
++ help: c script · m modify · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a Function
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ ExplorerModifyMsg { }: m
++ palette: m | explorer: open as CREATE OR ALTER | ExplorerModifyMsg { }
++ help: c script · m modify · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a Columns
+- ExplorerScriptMsg { }: c
+- ExplorerInsertNameMsg { }: i
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- palette: i | explorer: insert name | ExplorerInsertNameMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: n new query · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a Indexes
+- ExplorerScriptMsg { }: c
+- ExplorerInsertNameMsg { }: i
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- palette: i | explorer: insert name | ExplorerInsertNameMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: n new query · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a Parameters
+- ExplorerScriptMsg { }: c
+- ExplorerInsertNameMsg { }: i
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- palette: i | explorer: insert name | ExplorerInsertNameMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: n new query · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a Column
+- ExplorerScriptMsg { }: c
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a Index
+- ExplorerScriptMsg { }: c
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a Parameter
+- ExplorerScriptMsg { }: c
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a Triggers
+- ExplorerScriptMsg { }: c
+- ExplorerInsertNameMsg { }: i
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- palette: i | explorer: insert name | ExplorerInsertNameMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: n new query · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a DatabaseTriggers
+- ExplorerScriptMsg { }: c
+- ExplorerInsertNameMsg { }: i
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- palette: i | explorer: insert name | ExplorerInsertNameMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: n new query · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a ServerTriggers
+- ExplorerScriptMsg { }: c
+- ExplorerInsertNameMsg { }: i
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- palette: i | explorer: insert name | ExplorerInsertNameMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: n new query · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a Trigger
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ ExplorerModifyMsg { }: m
++ palette: m | explorer: open as CREATE OR ALTER | ExplorerModifyMsg { }
++ help: c script · m modify · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a LinkedServers
+- ExplorerScriptMsg { }: c
+- ExplorerInsertNameMsg { }: i
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- palette: i | explorer: insert name | ExplorerInsertNameMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: n new query · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a LinkedServer
+- ExplorerScriptMsg { }: c
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a LinkedDatabase
+- ExplorerScriptMsg { }: c
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a LinkedTables
+- ExplorerScriptMsg { }: c
+- ExplorerInsertNameMsg { }: i
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- palette: i | explorer: insert name | ExplorerInsertNameMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: n new query · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a LinkedViews
+- ExplorerScriptMsg { }: c
+- ExplorerInsertNameMsg { }: i
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- palette: i | explorer: insert name | ExplorerInsertNameMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: n new query · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a LinkedTable
+- ExplorerScriptMsg { }: c
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: s select · S select + run · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a LinkedView
+- ExplorerScriptMsg { }: c
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: s select · S select + run · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on a LinkedColumns
+- ExplorerScriptMsg { }: c
+- ExplorerInsertNameMsg { }: i
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- palette: i | explorer: insert name | ExplorerInsertNameMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: n new query · u use · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, on nothing
+- ExplorerScriptMsg { }: c
+- ExplorerInsertNameMsg { }: i
+- ExplorerNewQueryMsg { }: n
+- ExplorerRefreshMsg { }: r
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- ExplorerUseMsg { }: u
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- palette: n | explorer: new query here | ExplorerNewQueryMsg { }
+- palette: i | explorer: insert name | ExplorerInsertNameMsg { }
+- palette: u | explorer: USE database | ExplorerUseMsg { }
+- palette: r | explorer: refresh | ExplorerRefreshMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: / filter · F6 pane · ctrl+q quit
+## Explorer, in no database
+- ExplorerScriptMsg { }: c
+- ExplorerUseMsg { }: u
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- palette: u | explorer: USE database | ExplorerUseMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: s select · S select + run · n new query · i insert name · r refresh · / filter · F6 pane · ctrl+q quit
+## Explorer, filtering the explorer
+- ExplorerScriptMsg { }: c
+- ExplorerInsertNameMsg { }: i
+- ExplorerNewQueryMsg { }: n
+- ExplorerRefreshMsg { }: r
+- ExplorerSelectMsg { Run = False }: s
+- ExplorerSelectMsg { Run = True }: shift+s
+- ExplorerUseMsg { }: u
+- ExplorerFilterMsg { }: /
+- palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
+- palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
+- palette: c | explorer: script CREATE | ExplorerScriptMsg { }
+- palette: n | explorer: new query here | ExplorerNewQueryMsg { }
+- palette: i | explorer: insert name | ExplorerInsertNameMsg { }
+- palette: u | explorer: USE database | ExplorerUseMsg { }
+- palette: r | explorer: refresh | ExplorerRefreshMsg { }
+- palette: / | explorer: filter | ExplorerFilterMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ palette:  | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
++ palette:  | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
++ palette:  | explorer: script CREATE | ExplorerScriptMsg { }
++ palette:  | explorer: new query here | ExplorerNewQueryMsg { }
++ palette:  | explorer: insert name | ExplorerInsertNameMsg { }
++ palette:  | explorer: USE database | ExplorerUseMsg { }
++ palette:  | explorer: refresh | ExplorerRefreshMsg { }
++ palette:  | explorer: filter | ExplorerFilterMsg { }
++ help:  select ·  select + run ·  script ·  new query ·  insert name ·  use ·  refresh ·  filter · F6 pane · ctrl+q quit
+## Explorer, has plan
++ palette:  | show execution plan | ShowPlanMsg { }
++ palette:  | copy plan XML | CopyPlanXmlMsg { }
++ palette:  | save plan as .sqlplan | SavePlanMsg { }
+## Explorer, missing index
++ palette:  | plan: missing index in new buffer | MissingIndexMsg { }
+## Explorer, actual plan
+- palette: alt+m | include actual plan (off) | ToggleActualPlanMsg { }
++ palette: alt+m | include actual plan (on) | ToggleActualPlanMsg { }
+## Explorer, completing
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: ↑/↓ choose · enter/tab accept · esc close list
+## Explorer, errors
++ StepErrorMsg { Delta = -1 }: alt+, ctrl+alt+, alt+shift+, ctrl+alt+shift+,
++ StepErrorMsg { Delta = 1 }: alt+. ctrl+alt+. alt+shift+. ctrl+alt+shift+.
++ palette:  | go to error | JumpToErrorMsg { }
++ palette: alt+. | next error | StepErrorMsg { Delta = 1 }
++ palette: alt+, | previous error | StepErrorMsg { Delta = -1 }
+## Explorer, error selected
++ JumpToErrorMsg { }: enter
++ StepErrorMsg { Delta = -1 }: alt+, ctrl+alt+, alt+shift+, ctrl+alt+shift+,
++ StepErrorMsg { Delta = 1 }: alt+. ctrl+alt+. alt+shift+. ctrl+alt+shift+.
++ palette: enter | go to error | JumpToErrorMsg { }
++ palette: alt+. | next error | StepErrorMsg { Delta = 1 }
++ palette: alt+, | previous error | StepErrorMsg { Delta = -1 }
+## Explorer, statistics
+- palette: alt+s | include statistics IO/TIME (off) | ToggleStatisticsMsg { }
++ palette: alt+s | include statistics IO/TIME (on) | ToggleStatisticsMsg { }
+## Explorer, has stats
++ palette:  | show statistics | ShowStatsMsg { }
+## Explorer, debugging
+- StartDebugMsg { Rollback =  }: alt+d ctrl+alt+d alt+shift+d ctrl+alt+shift+d alt+F5 ctrl+alt+F5 alt+shift+F5 ctrl+alt+shift+F5
+- RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- OpenFileMsg { }: ctrl+o ctrl+alt+o ctrl+shift+o ctrl+alt+shift+o
+- palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
+- palette:  | debug with rollback (dry run) | StartDebugMsg { Rollback = True }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e alt+F5 ctrl+alt+F5 ctrl+shift+F5 alt+shift+F5 ctrl+alt+shift+F5
++ OpenFileMsg { }: ctrl+o ctrl+shift+o
++ DebugGoMsg { Mode = StepOut }: alt+o ctrl+alt+o alt+shift+o ctrl+alt+shift+o shift+F11
++ DebugGoMsg { Mode = Continue }: F5 ctrl+F5
++ StopDebugMsg { }: shift+F5
++ palette: shift+F5 | debug: stop | StopDebugMsg { }
++ palette: shift+F11/alt+o | debug: step out | DebugGoMsg { Mode = StepOut }
++ palette:  | debug: call stack | ShowCallStackMsg { }
++ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · shift+F9 watch · F6 pane · F7 tab
+## Explorer, debugging, running
+- ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
+- StartDebugMsg { Rollback =  }: alt+d ctrl+alt+d alt+shift+d ctrl+alt+shift+d alt+F5 ctrl+alt+F5 alt+shift+F5 ctrl+alt+shift+F5
+- RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- OpenFileMsg { }: ctrl+o ctrl+alt+o ctrl+shift+o ctrl+alt+shift+o
+- palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
+- palette:  | debug with rollback (dry run) | StartDebugMsg { Rollback = True }
+- palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
+- palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
++ ConnectionsMsg { }: alt+c alt+shift+c
++ RunScriptMsg { }: ctrl+e ctrl+alt+e ctrl+shift+e ctrl+alt+shift+e alt+F5 ctrl+alt+F5 ctrl+shift+F5 alt+shift+F5 ctrl+alt+shift+F5
++ OpenFileMsg { }: ctrl+o ctrl+shift+o
++ DebugGoMsg { Mode = StepOut }: alt+o ctrl+alt+o alt+shift+o ctrl+alt+shift+o shift+F11
++ DebugGoMsg { Mode = Continue }: F5 ctrl+F5
++ StopDebugMsg { }: shift+F5
++ palette: shift+F5 | debug: stop | StopDebugMsg { }
++ palette: shift+F11/alt+o | debug: step out | DebugGoMsg { Mode = StepOut }
++ palette:  | debug: call stack | ShowCallStackMsg { }
++ palette: esc | cancel query | CancelRunMsg { }
++ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · shift+F9 watch · esc cancel step · F6 pane · F7 tab
+
+# 4480 combinations
+A0F277E5A84857E1533A69DBBFC533895A90E48348C7587A0CD24104779FAEF7

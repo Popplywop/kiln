@@ -349,7 +349,7 @@ public class DebuggerModelTests
         var m = Send(On(messy), AltF5);
         var (refused, cmd) = Step(m, new FormatMsg());
         Assert.Null(cmd);
-        Assert.Equal(KilnModel.ReadOnlyWhileDebugging, refused.Notice);
+        Assert.Equal(refused.ReadOnlyWhileDebugging, refused.Notice);
         Assert.Equal(messy, refused.Editor.FullText);
     }
 
@@ -360,7 +360,7 @@ public class DebuggerModelTests
         var before = On(messy);
         var formatted = Formatting.Compute(before.PlanFormat(false));
         var m = Send(Send(before, AltF5), formatted);
-        Assert.Equal(KilnModel.ReadOnlyWhileDebugging, m.Notice);
+        Assert.Equal(m.ReadOnlyWhileDebugging, m.Notice);
         Assert.DoesNotContain("Formatted", m.Notice, StringComparison.Ordinal);
         Assert.Equal(messy, m.Editor.FullText);
         Assert.True(m.Debugging);

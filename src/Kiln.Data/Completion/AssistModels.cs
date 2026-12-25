@@ -127,6 +127,9 @@ public sealed record AssistOptions
 
     /// <summary>The defaults of a routine's parameters by name, when they have been read (see <see cref="HoverInfo.WantsDefaults"/>); null when not.</summary>
     public Func<RoutineRef, IReadOnlyDictionary<string, string>?>? Defaults { get; init; }
+
+    /// <summary>What the user presses to go to a definition, to name it in the hover text; null to say it in words.</summary>
+    public Func<string>? DefinitionKey { get; init; }
 }
 
 /// <summary>How an attempt to expand a <c>*</c> came out.</summary>

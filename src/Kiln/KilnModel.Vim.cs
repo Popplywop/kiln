@@ -96,6 +96,8 @@ internal sealed partial record KilnModel
                 return ex.Force ? Perform(new QuitAction(), force: true) : QuitRequested();
             case "wqa" or "wqall" or "xa" or "xall":
                 return SaveAll(new QuitAction());
+            case "settings":
+                return OpenSettings();
             case "set":
                 return Set(ex.Args);
             case "use":
@@ -138,6 +140,8 @@ internal sealed partial record KilnModel
                 return Route(new ToggleStatisticsMsg());
             case "def" or "definition":
                 return DefineNamed(ex.Args, DefinitionMode.Open);
+            case "keys":
+                return ListKeys();
             case "peek":
                 return DefineNamed(ex.Args, DefinitionMode.Peek);
         }
@@ -151,7 +155,7 @@ internal sealed partial record KilnModel
         if (ShowingModule) return Say(ModuleNotSaved, error: true);
         var full = PathPrompt.Resolve(path, BaseDirectory, HomeDirectory);
         var existing = force || IndexOfPath(full) == ActiveIndex ? ExistingFile.Replace : ExistingFile.Refuse;
-        return (this, Commands.Save(full, Editor.FileText, Editor.Version, ActiveId, existing));
+        return SaveTo(full, existing);
     }
 
     // The same two ways out as the "Save changes?" prompt's S: straight to disk when the buffer has a
@@ -159,7 +163,7 @@ internal sealed partial record KilnModel
     private Step SaveThen(PendingAction then)
     {
         if (Editor.Path is null) return SavePrompt(then);
-        return (this with { AfterSave = then }, Commands.Save(Editor.Path, Editor.FileText, Editor.Version, ActiveId));
+        return (this with { AfterSave = then }).SaveTo(Editor.Path);
     }
 
     // Goes through the open prompt's own flow, so a missing or binary file, the size limit and the
@@ -246,12 +250,15 @@ internal sealed partial record KilnModel
 
     /// <summary>Vim keys on or off, remembered for the next launch.</summary>
     internal Step SetVim(bool on) =>
-        Remember(this with { Editor = Editor.WithVim(on), Buffers = WithEditors(e => e.WithVim(on)) }, StoredSettings with { Vim = on }, on ? "Vim mode on" : "Vim mode off");
+        Remember(WithEveryEditor(e => e.WithVim(on)), StoredSettings with { Vim = on }, on ? "Vim mode on" : "Vim mode off", "vim");
 
     /// <summary>Vim's yanks and deletes mirrored to the system clipboard or not, remembered for the next launch.</summary>
     internal Step SetVimClipboard(bool on) =>
-        Remember(this with { Editor = Editor.WithVimClipboard(on), Buffers = WithEditors(e => e.WithVimClipboard(on)) }, StoredSettings with { VimClipboard = on }, on ? "Vim clipboard on" : "Vim clipboard off");
+        Remember(WithEveryEditor(e => e.WithVimClipboard(on)), StoredSettings with { VimClipboard = on }, on ? "Vim clipboard on" : "Vim clipboard off", "vimClipboard");
 
-    private static Step Remember(KilnModel next, KilnSettings settings, string notice) =>
-        ((next with { StoredSettings = settings }).Say(notice), Commands.SaveSettings(next.SettingsPath, settings));
+    private static Step Remember(KilnModel next, KilnSettings settings, string notice, string name)
+    {
+        var (model, save) = next.WithSetting(settings, name);
+        return (model.Say(notice), save);
+    }
 }

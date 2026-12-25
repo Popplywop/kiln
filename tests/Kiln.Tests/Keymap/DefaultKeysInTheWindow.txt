@@ -1,0 +1,624 @@
+# find, 500 keys do 139 things
+<02> <11> <1b><11> <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[66;5u <1b>[66;6u <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[98;6u <1b>[113;6u <1b>[113;8u -> cmd True
+<1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, list 0
+<1b><03> <1b>C <1b>c <1b>[67;3u <1b>[67;7u <1b>[67;8u <1b>[99;8u -> find sel  SearchOptions { MatchCase = True, WholeWord = False } Find
+<08> <1b><08> <1b>[127;2u <1b>[127;4u -> find se  SearchOptions { MatchCase = False, WholeWord = False } Find, text 42 12 SE
+<0a> <0d> <1b>[R <1b>[1;3R <1b>[1;5R <1b>[1;7R -> text 42 23 SEL
+<0e> <14> <1b><14> <1b>[78;5u <1b>[78;6u <1b>[84;5u <1b>[84;6u <1b>[84;7u <1b>[84;8u <1b>[110;6u <1b>[116;6u <1b>[116;8u -> notice New buffer, find    , text 0 0 , buffer 1 of 2
+<0f> <1b><0f> <1b>[79;5u <1b>[79;6u <1b>[79;7u <1b>[79;8u <1b>[111;6u <1b>[111;8u -> cmd True, overlay OpenFileOverlay
+<10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay
+<12> <1b><12> <1b>[72;5u <1b>[72;6u <1b>[72;7u <1b>[72;8u <1b>[82;5u <1b>[82;6u <1b>[82;7u <1b>[82;8u <1b>[104;5u <1b>[104;6u <1b>[104;7u <1b>[104;8u <1b>[114;6u <1b>[114;8u -> find sel  SearchOptions { MatchCase = False, WholeWord = False } Replace
+<13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay
+<15> <1b><15> <1b>[85;5u <1b>[85;6u <1b>[85;7u <1b>[85;8u <1b>[117;6u <1b>[117;8u -> cmd True, notice Reading databases…
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> notice Closed [No Name], find    , text 0 0 
+<1a> <1b>[90;5u <1b>[127;5u <1b>[127;6u <1b>[127;7u <1b>[127;8u -> find   SearchOptions { MatchCase = False, WholeWord = False } Find
+<1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> find    
+* <1b>[42;2u <1b>[56:42;2u <1b>[57411;5u <1b>[57411;6u -> find sel*  SearchOptions { MatchCase = False, WholeWord = False } Find
++ <1b>[43;2u <1b>[61:43;2u <1b>[57413;5u <1b>[57413;6u -> find sel+  SearchOptions { MatchCase = False, WholeWord = False } Find
+, <1b>[44;2u <1b>[57416;1u <1b>[57416;2u <1b>[57416;5u <1b>[57416;6u -> find sel,  SearchOptions { MatchCase = False, WholeWord = False } Find
+- <1b>[45;2u <1b>[57412;5u <1b>[57412;6u -> find sel-  SearchOptions { MatchCase = False, WholeWord = False } Find
+. <1b>[46;2u <1b>[57409;1u <1b>[57409;2u <1b>[57409;5u <1b>[57409;6u -> find sel.  SearchOptions { MatchCase = False, WholeWord = False } Find
+/ <1b>[47;2u <1b>[57410;5u <1b>[57410;6u -> find sel/  SearchOptions { MatchCase = False, WholeWord = False } Find
+0 <1b>[48;2u <1b>[57399;1u <1b>[57399;2u <1b>[57399;5u <1b>[57399;6u -> find sel0  SearchOptions { MatchCase = False, WholeWord = False } Find
+1 <1b>[49;2u <1b>[57400;1u <1b>[57400;2u <1b>[57400;5u <1b>[57400;6u -> find sel1  SearchOptions { MatchCase = False, WholeWord = False } Find
+2 <1b>[50;2u <1b>[57401;1u <1b>[57401;2u <1b>[57401;5u <1b>[57401;6u -> find sel2  SearchOptions { MatchCase = False, WholeWord = False } Find
+3 <1b>[51;2u <1b>[57402;1u <1b>[57402;2u <1b>[57402;5u <1b>[57402;6u -> find sel3  SearchOptions { MatchCase = False, WholeWord = False } Find
+4 <1b>[52;2u <1b>[57403;1u <1b>[57403;2u <1b>[57403;5u <1b>[57403;6u -> find sel4  SearchOptions { MatchCase = False, WholeWord = False } Find
+5 <1b>[53;2u <1b>[57404;1u <1b>[57404;2u <1b>[57404;5u <1b>[57404;6u -> find sel5  SearchOptions { MatchCase = False, WholeWord = False } Find
+6 <1b>[54;2u <1b>[57405;1u <1b>[57405;2u <1b>[57405;5u <1b>[57405;6u -> find sel6  SearchOptions { MatchCase = False, WholeWord = False } Find
+7 <1b>[55;2u <1b>[57406;1u <1b>[57406;2u <1b>[57406;5u <1b>[57406;6u -> find sel7  SearchOptions { MatchCase = False, WholeWord = False } Find
+8 <1b>[56;2u <1b>[57407;1u <1b>[57407;2u <1b>[57407;5u <1b>[57407;6u -> find sel8  SearchOptions { MatchCase = False, WholeWord = False } Find
+9 <1b>[57;2u <1b>[57408;1u <1b>[57408;2u <1b>[57408;5u <1b>[57408;6u -> find sel9  SearchOptions { MatchCase = False, WholeWord = False } Find
+= <1b>[61;2u <1b>[57415;5u <1b>[57415;6u -> find sel=  SearchOptions { MatchCase = False, WholeWord = False } Find
+<1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
+<1b>[1;2R <1b>[1;4R <1b>[1;6R <1b>[1;8R <1b>[13;2u -> text 42 3 SEL
+<1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Results
+<1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ -> tab Messages
+rest 824A5293425FF956
+
+# replace, 509 keys do 140 things
+<1b><01> <1b>A <1b>a <1b>[65;3u <1b>[65;7u <1b>[65;8u <1b>[97;8u -> cmd True, notice Replaced 3 occurrences., text 33 14 
+<02> <11> <1b><11> <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[66;5u <1b>[66;6u <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[98;6u <1b>[113;6u <1b>[113;8u -> cmd True
+<1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, list 0
+<1b><03> <1b>C <1b>c <1b>[67;3u <1b>[67;7u <1b>[67;8u <1b>[99;8u -> find sel  SearchOptions { MatchCase = True, WholeWord = False } Find
+<08> <1b><08> <1b>[127;2u <1b>[127;4u -> find se  SearchOptions { MatchCase = False, WholeWord = False } Find, text 42 12 SE
+<09> <12> <1b><12> <1b>[Z <1b>[72;5u <1b>[72;6u <1b>[72;7u <1b>[72;8u <1b>[82;5u <1b>[82;6u <1b>[82;7u <1b>[82;8u <1b>[104;5u <1b>[104;6u <1b>[104;7u <1b>[104;8u <1b>[114;6u <1b>[114;8u -> find sel  SearchOptions { MatchCase = False, WholeWord = False } Replace
+<0a> <0d> <1b>[R <1b>[1;3R <1b>[1;5R <1b>[1;7R -> text 42 23 SEL
+<0e> <14> <1b><14> <1b>[78;5u <1b>[78;6u <1b>[84;5u <1b>[84;6u <1b>[84;7u <1b>[84;8u <1b>[110;6u <1b>[116;6u <1b>[116;8u -> notice New buffer, find    , text 0 0 , buffer 1 of 2
+<0f> <1b><0f> <1b>[79;5u <1b>[79;6u <1b>[79;7u <1b>[79;8u <1b>[111;6u <1b>[111;8u -> cmd True, overlay OpenFileOverlay
+<10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay
+<13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay
+<15> <1b><15> <1b>[85;5u <1b>[85;6u <1b>[85;7u <1b>[85;8u <1b>[117;6u <1b>[117;8u -> cmd True, notice Reading databases…
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> notice Closed [No Name], find    , text 0 0 
+<1a> <1b>[90;5u <1b>[127;5u <1b>[127;6u <1b>[127;7u <1b>[127;8u -> find   SearchOptions { MatchCase = False, WholeWord = False } Find
+<1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> find    
+* <1b>[42;2u <1b>[56:42;2u <1b>[57411;5u <1b>[57411;6u -> find sel*  SearchOptions { MatchCase = False, WholeWord = False } Find
++ <1b>[43;2u <1b>[61:43;2u <1b>[57413;5u <1b>[57413;6u -> find sel+  SearchOptions { MatchCase = False, WholeWord = False } Find
+, <1b>[44;2u <1b>[57416;1u <1b>[57416;2u <1b>[57416;5u <1b>[57416;6u -> find sel,  SearchOptions { MatchCase = False, WholeWord = False } Find
+- <1b>[45;2u <1b>[57412;5u <1b>[57412;6u -> find sel-  SearchOptions { MatchCase = False, WholeWord = False } Find
+. <1b>[46;2u <1b>[57409;1u <1b>[57409;2u <1b>[57409;5u <1b>[57409;6u -> find sel.  SearchOptions { MatchCase = False, WholeWord = False } Find
+/ <1b>[47;2u <1b>[57410;5u <1b>[57410;6u -> find sel/  SearchOptions { MatchCase = False, WholeWord = False } Find
+0 <1b>[48;2u <1b>[57399;1u <1b>[57399;2u <1b>[57399;5u <1b>[57399;6u -> find sel0  SearchOptions { MatchCase = False, WholeWord = False } Find
+1 <1b>[49;2u <1b>[57400;1u <1b>[57400;2u <1b>[57400;5u <1b>[57400;6u -> find sel1  SearchOptions { MatchCase = False, WholeWord = False } Find
+2 <1b>[50;2u <1b>[57401;1u <1b>[57401;2u <1b>[57401;5u <1b>[57401;6u -> find sel2  SearchOptions { MatchCase = False, WholeWord = False } Find
+3 <1b>[51;2u <1b>[57402;1u <1b>[57402;2u <1b>[57402;5u <1b>[57402;6u -> find sel3  SearchOptions { MatchCase = False, WholeWord = False } Find
+4 <1b>[52;2u <1b>[57403;1u <1b>[57403;2u <1b>[57403;5u <1b>[57403;6u -> find sel4  SearchOptions { MatchCase = False, WholeWord = False } Find
+5 <1b>[53;2u <1b>[57404;1u <1b>[57404;2u <1b>[57404;5u <1b>[57404;6u -> find sel5  SearchOptions { MatchCase = False, WholeWord = False } Find
+6 <1b>[54;2u <1b>[57405;1u <1b>[57405;2u <1b>[57405;5u <1b>[57405;6u -> find sel6  SearchOptions { MatchCase = False, WholeWord = False } Find
+7 <1b>[55;2u <1b>[57406;1u <1b>[57406;2u <1b>[57406;5u <1b>[57406;6u -> find sel7  SearchOptions { MatchCase = False, WholeWord = False } Find
+8 <1b>[56;2u <1b>[57407;1u <1b>[57407;2u <1b>[57407;5u <1b>[57407;6u -> find sel8  SearchOptions { MatchCase = False, WholeWord = False } Find
+9 <1b>[57;2u <1b>[57408;1u <1b>[57408;2u <1b>[57408;5u <1b>[57408;6u -> find sel9  SearchOptions { MatchCase = False, WholeWord = False } Find
+= <1b>[61;2u <1b>[57415;5u <1b>[57415;6u -> find sel=  SearchOptions { MatchCase = False, WholeWord = False } Find
+<1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
+<1b>[1;2R <1b>[1;4R <1b>[1;6R <1b>[1;8R <1b>[13;2u -> text 42 3 SEL
+<1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Results
+<1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ -> tab Messages
+rest 824A5293425FF956
+
+# find while running, 496 keys do 140 things
+<02> <11> <1b><11> <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[66;5u <1b>[66;6u <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[98;6u <1b>[113;6u <1b>[113;8u -> cmd True
+<1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, list 0
+<03> <1b><03> <1b>[67;5u <1b>[67;6u <1b>[67;7u <1b>[67;8u <1b>[99;6u <1b>[99;8u -> cmd True, run True True
+<05> <1b><05> <1b>[15~ <1b>[15;2~ <1b>[15;5~ <1b>[15;6~ <1b>[19~ <1b>[19;2~ <1b>[19;3~ <1b>[19;4~ <1b>[19;5~ <1b>[19;6~ <1b>[19;7~ <1b>[19;8~ <1b>[69;5u <1b>[69;6u <1b>[69;7u <1b>[69;8u <1b>[101;6u <1b>[101;8u <1b>[13;5u <1b>[13;6u <1b>[13;7u <1b>[13;8u -> notice A query is already running.
+<08> <1b><08> <1b>[127;2u <1b>[127;4u -> find se  SearchOptions { MatchCase = False, WholeWord = False } Find, text 42 12 SE
+<0a> <0d> <1b>[R <1b>[1;3R <1b>[1;5R <1b>[1;7R -> text 42 23 SEL
+<0e> <14> <1b><14> <1b>[78;5u <1b>[78;6u <1b>[84;5u <1b>[84;6u <1b>[84;7u <1b>[84;8u <1b>[110;6u <1b>[116;6u <1b>[116;8u -> notice New buffer, find    , run False , text 0 0 , buffer 1 of 2
+<0f> <1b><0f> <1b>[79;5u <1b>[79;6u <1b>[79;7u <1b>[79;8u <1b>[111;6u <1b>[111;8u -> cmd True, overlay OpenFileOverlay
+<10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay
+<12> <1b><12> <1b>[72;5u <1b>[72;6u <1b>[72;7u <1b>[72;8u <1b>[82;5u <1b>[82;6u <1b>[82;7u <1b>[82;8u <1b>[104;5u <1b>[104;6u <1b>[104;7u <1b>[104;8u <1b>[114;6u <1b>[114;8u -> find sel  SearchOptions { MatchCase = False, WholeWord = False } Replace
+<13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay
+<15> <1b><15> <1b>[85;5u <1b>[85;6u <1b>[85;7u <1b>[85;8u <1b>[117;6u <1b>[117;8u -> notice A query is running; cancel it or wait before changing database.
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> overlay ConfirmRunningOverlay
+<1a> <1b>[90;5u <1b>[127;5u <1b>[127;6u <1b>[127;7u <1b>[127;8u -> find   SearchOptions { MatchCase = False, WholeWord = False } Find
+<1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> find    
+* <1b>[42;2u <1b>[56:42;2u <1b>[57411;5u <1b>[57411;6u -> find sel*  SearchOptions { MatchCase = False, WholeWord = False } Find
++ <1b>[43;2u <1b>[61:43;2u <1b>[57413;5u <1b>[57413;6u -> find sel+  SearchOptions { MatchCase = False, WholeWord = False } Find
+, <1b>[44;2u <1b>[57416;1u <1b>[57416;2u <1b>[57416;5u <1b>[57416;6u -> find sel,  SearchOptions { MatchCase = False, WholeWord = False } Find
+- <1b>[45;2u <1b>[57412;5u <1b>[57412;6u -> find sel-  SearchOptions { MatchCase = False, WholeWord = False } Find
+. <1b>[46;2u <1b>[57409;1u <1b>[57409;2u <1b>[57409;5u <1b>[57409;6u -> find sel.  SearchOptions { MatchCase = False, WholeWord = False } Find
+/ <1b>[47;2u <1b>[57410;5u <1b>[57410;6u -> find sel/  SearchOptions { MatchCase = False, WholeWord = False } Find
+0 <1b>[48;2u <1b>[57399;1u <1b>[57399;2u <1b>[57399;5u <1b>[57399;6u -> find sel0  SearchOptions { MatchCase = False, WholeWord = False } Find
+1 <1b>[49;2u <1b>[57400;1u <1b>[57400;2u <1b>[57400;5u <1b>[57400;6u -> find sel1  SearchOptions { MatchCase = False, WholeWord = False } Find
+2 <1b>[50;2u <1b>[57401;1u <1b>[57401;2u <1b>[57401;5u <1b>[57401;6u -> find sel2  SearchOptions { MatchCase = False, WholeWord = False } Find
+3 <1b>[51;2u <1b>[57402;1u <1b>[57402;2u <1b>[57402;5u <1b>[57402;6u -> find sel3  SearchOptions { MatchCase = False, WholeWord = False } Find
+4 <1b>[52;2u <1b>[57403;1u <1b>[57403;2u <1b>[57403;5u <1b>[57403;6u -> find sel4  SearchOptions { MatchCase = False, WholeWord = False } Find
+5 <1b>[53;2u <1b>[57404;1u <1b>[57404;2u <1b>[57404;5u <1b>[57404;6u -> find sel5  SearchOptions { MatchCase = False, WholeWord = False } Find
+6 <1b>[54;2u <1b>[57405;1u <1b>[57405;2u <1b>[57405;5u <1b>[57405;6u -> find sel6  SearchOptions { MatchCase = False, WholeWord = False } Find
+7 <1b>[55;2u <1b>[57406;1u <1b>[57406;2u <1b>[57406;5u <1b>[57406;6u -> find sel7  SearchOptions { MatchCase = False, WholeWord = False } Find
+8 <1b>[56;2u <1b>[57407;1u <1b>[57407;2u <1b>[57407;5u <1b>[57407;6u -> find sel8  SearchOptions { MatchCase = False, WholeWord = False } Find
+9 <1b>[57;2u <1b>[57408;1u <1b>[57408;2u <1b>[57408;5u <1b>[57408;6u -> find sel9  SearchOptions { MatchCase = False, WholeWord = False } Find
+= <1b>[61;2u <1b>[57415;5u <1b>[57415;6u -> find sel=  SearchOptions { MatchCase = False, WholeWord = False } Find
+<1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
+<1b>[1;2R <1b>[1;4R <1b>[1;6R <1b>[1;8R <1b>[13;2u -> text 42 3 SEL
+<1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Results
+<1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ -> tab Messages
+rest D7A9B024D3BA64F2
+
+# list open, 1084 keys do 42 things
+<01> <1b><01> <1b>[65;5u <1b>[65;6u <1b>[65;7u <1b>[65;8u <1b>[97;6u <1b>[97;8u -> notice , text 3 3 sel
+<02> <1b>F <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[S <1b>[66;5u <1b>[66;6u <1b>[98;6u -> cmd True, notice 
+<1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, notice , list 0
+<1b><03> <1b>C <1b>c <1b>[67;3u <1b>[67;7u <1b>[67;8u <1b>[99;8u -> overlay PickerOverlay, notice 
+<1b><07> <1b>G <1b>g <1b>[24~ <1b>[71;3u <1b>[71;7u <1b>[71;8u <1b>[103;8u -> cmd True, notice Reading sel…
+<08> <1b><08> <1b>[127;2u <1b>[127;4u -> cmd True, notice , text 2 2 
+<0e> <14> <1b><14> <1b>[78;5u <1b>[78;6u <1b>[84;5u <1b>[84;6u <1b>[84;7u <1b>[84;8u <1b>[110;6u <1b>[116;6u <1b>[116;8u -> notice New buffer, text 0 0 , buffer 1 of 2
+<0f> <1b><0f> <1b>[79;5u <1b>[79;6u <1b>[79;7u <1b>[79;8u <1b>[111;6u <1b>[111;8u -> cmd True, overlay OpenFileOverlay, notice 
+<10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay, notice 
+<11> <1b><11> <17> <1b><17> <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[113;6u <1b>[113;8u <1b>[119;6u <1b>[119;8u -> overlay ConfirmUnsavedOverlay, notice 
+<13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay, notice 
+<15> <1b><15> <1b>[85;5u <1b>[85;6u <1b>[85;7u <1b>[85;8u <1b>[117;6u <1b>[117;8u -> cmd True, notice Reading databases…
+<1b><18> <1b>X <1b>x <1b>[88;3u <1b>[88;7u <1b>[88;8u <1b>[120;8u -> notice The cursor is not on a * in a select list.
+<1a> <1b>[90;5u <1b>[127;5u <1b>[127;6u <1b>[127;7u <1b>[127;8u -> cmd True, notice , text 0 0 
+<1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
+<1b>P <1b>p <1b>[24;3~ <1b>[24;4~ <1b>[24;7~ <1b>[24;8~ <1b>[80;3u -> cmd True, overlay PeekOverlay, notice 
+<1b>[1;5D <1b>[H <1b>[1;3H <1b>[1;5H <1b>[1;7H -> notice , text 3 0 
+<1b>[1;6D <1b>[1;2H <1b>[1;4H <1b>[1;6H <1b>[1;8H -> notice , text 3 0 sel
+<1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Results, notice 
+<1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ -> notice , tab Messages
+rest 7A1B1B413A37BB7C
+
+# buffers, 1084 keys do 6 things
+1 <1b>1 <1b>[49;2u <1b>[49;4u <1b>[57400;1u <1b>[57400;2u <1b>[57400;3u <1b>[57400;4u <1b>[57400;5u <1b>[57400;6u <1b>[57400;7u <1b>[57400;8u -> overlay , notice , text 42 10 , buffer 0 of 3, list 
+2 <1b>2 <1b>[50;2u <1b>[50;4u <1b>[57401;1u <1b>[57401;2u <1b>[57401;3u <1b>[57401;4u <1b>[57401;5u <1b>[57401;6u <1b>[57401;7u <1b>[57401;8u -> overlay , notice , buffer 1 of 3, list 
+<1b>[A <1b>[1;2A <1b>[1;3A <1b>[1;4A <1b>[1;5A <1b>[1;6A <1b>[1;7A <1b>[1;8A -> notice , list 1
+<1b>[H <1b>[1;2H <1b>[1;3H <1b>[1;4H <1b>[1;5H <1b>[1;6H <1b>[1;7H <1b>[1;8H <1b>[5~ <1b>[5;2~ <1b>[5;3~ <1b>[5;4~ <1b>[5;5~ <1b>[5;6~ <1b>[5;7~ <1b>[5;8~ -> notice , list 0
+rest A8CDBB27610C5D0C
+
+# vim insert, 587 keys do 53 things
+<00> <1b><00> <1b>/ <1b>[32;5u <1b>[32;6u <1b>[32;7u <1b>[32;8u <1b>[47;4u <1b>[47:63;4u <1b>[47;7u <1b>[47;8u <1b>[50;6u <1b>[50;8u <1b>[57410;7u <1b>[57410;8u -> cmd True, notice Reading the schema; keywords only until it arrives…
+<01> <1b><01> <1b>[H <1b>[1;3H <1b>[1;5H <1b>[1;7H <1b>[65;5u <1b>[65;7u -> text 50 0 
+<02> <1b>F <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[S <1b>[66;5u <1b>[66;6u <1b>[98;6u -> cmd True
+<1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, list 0
+<1b><03> <1b>C <1b>c <1b>[67;3u <1b>[67;7u <1b>[67;8u <1b>[99;8u -> overlay PickerOverlay
+<1b><07> <1b><0b> <1b>G <1b>K <1b>P <1b>g <1b>k <1b>p <1b>[24~ <1b>[24;3~ <1b>[24;4~ <1b>[24;7~ <1b>[24;8~ <1b>[71;3u <1b>[71;7u <1b>[71;8u <1b>[75;3u <1b>[75;7u <1b>[75;8u <1b>[80;3u <1b>[103;8u <1b>[107;8u -> notice No name under the cursor.
+<08> <1b><08> <1b>[127;2u <1b>[127;4u -> cmd True, text 49 7 
+<0b> <1b>[75;5u <1b>[75;6u <1b>[107;6u -> cmd True, text 41 8 
+<0e> <14> <1b><14> <1b>[78;5u <1b>[78;6u <1b>[84;5u <1b>[84;6u <1b>[84;7u <1b>[84;8u <1b>[110;6u <1b>[116;6u <1b>[116;8u -> notice New buffer, text 0 0 , vim Normal, buffer 1 of 2
+<0f> <1b><0f> <1b>[79;5u <1b>[79;6u <1b>[79;7u <1b>[79;8u <1b>[111;6u <1b>[111;8u -> cmd True, overlay OpenFileOverlay
+<10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay
+<11> <1b><11> <17> <1b><17> <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[113;6u <1b>[113;8u <1b>[119;6u <1b>[119;8u -> overlay ConfirmUnsavedOverlay
+<13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay
+<15> <1b><15> <1b>[85;5u <1b>[85;6u <1b>[85;7u <1b>[85;8u <1b>[117;6u <1b>[117;8u -> cmd True, text 42 0 
+<1b><18> <1b>X <1b>x <1b>[88;3u <1b>[88;7u <1b>[88;8u <1b>[120;8u -> notice The cursor is not on a * in a select list.
+<1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> text 50 7 , vim Normal
+<1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
+<1b>[1;2H <1b>[1;4H <1b>[1;6H <1b>[1;8H <1b>[65;6u <1b>[65;8u <1b>[97;6u <1b>[97;8u -> text 50 0 one two 
+<1b>[F <1b>[1;3F <1b>[1;5F <1b>[1;7F -> text 50 17 
+<1b>[1;2F <1b>[1;4F <1b>[1;6F <1b>[1;8F -> text 50 17 SELECT 1;
+<1b>[3~ <1b>[3;2~ <1b>[3;3~ <1b>[3;4~ -> cmd True, text 49 8 
+<1b>[3;5~ <1b>[3;6~ <1b>[3;7~ <1b>[3;8~ -> cmd True, text 43 8 
+<1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Results
+<1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ -> tab Messages
+<1b>[127;5u <1b>[127;6u <1b>[127;7u <1b>[127;8u -> cmd True, text 46 4 
+rest 85DCA4C609973CEA
+
+# vim command, 256 keys do 31 things
+<02> <11> <1b><11> <1b>F <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[S <1b>[66;5u <1b>[66;6u <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[98;6u <1b>[113;6u <1b>[113;8u -> cmd True
+<1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, list 0
+<1b><03> <1b>C <1b>c <1b>[67;3u <1b>[67;7u <1b>[67;8u <1b>[99;8u -> overlay PickerOverlay
+<06> <1b><06> <1b>[R <1b>[1;2R <1b>[1;3R <1b>[1;4R <1b>[1;5R <1b>[1;6R <1b>[1;7R <1b>[1;8R <1b>[70;5u <1b>[70;6u <1b>[70;7u <1b>[70;8u <1b>[72;5u <1b>[72;6u <1b>[72;7u <1b>[72;8u <1b>[102;6u <1b>[102;8u <1b>[104;5u <1b>[104;6u <1b>[104;7u <1b>[104;8u -> find   SearchOptions { MatchCase = False, WholeWord = False } Find
+<1b><07> <1b><0b> <1b>G <1b>K <1b>P <1b>g <1b>k <1b>p <1b>[24~ <1b>[24;3~ <1b>[24;4~ <1b>[24;7~ <1b>[24;8~ <1b>[71;3u <1b>[71;7u <1b>[71;8u <1b>[75;3u <1b>[75;7u <1b>[75;8u <1b>[80;3u <1b>[103;8u <1b>[107;8u -> notice SELECT is a keyword.
+<0a> <1b><0a> <0d> <1b><0d> <1b>[13;2u <1b>[13;4u -> notice Not an editor command: no, vim Normal
+<0e> <14> <1b><14> <1b>[78;5u <1b>[78;6u <1b>[84;5u <1b>[84;6u <1b>[84;7u <1b>[84;8u <1b>[110;6u <1b>[116;6u <1b>[116;8u -> notice New buffer, text 0 0 , vim Normal, buffer 1 of 2
+<0f> <1b><0f> <1b>[79;5u <1b>[79;6u <1b>[79;7u <1b>[79;8u <1b>[111;6u <1b>[111;8u -> cmd True, overlay OpenFileOverlay
+<10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay
+<13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> notice Closed [No Name], text 0 0 , vim Normal
+<1b><18> <1b>X <1b>x <1b>[88;3u <1b>[88;7u <1b>[88;8u <1b>[120;8u -> notice The cursor is not on a * in a select list.
+<1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> vim Normal
+<1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
+<1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Results
+<1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ -> tab Messages
+rest 8CE996132EFF3E82
+
+# grid, 265 keys do 38 things
+<02> <11> <1b><11> <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[66;5u <1b>[66;6u <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[98;6u <1b>[113;6u <1b>[113;8u -> cmd True
+<1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, list 0
+<03> <1b><03> <1b>[67;5u <1b>[67;6u <1b>[67;7u <1b>[67;8u <1b>[99;6u <1b>[99;8u -> cmd True, notice Copied row 1
+<09> <1b>[Z <1b>[1;3Z <1b>[1;7Z -> focus Editor
+<0a> <1b><0a> <0d> <1b><0d> v <1b>[13;2u <1b>[13;4u -> overlay CellViewerOverlay, list 0 True 
+<0e> <14> <1b><14> <1b>[78;5u <1b>[78;6u <1b>[84;5u <1b>[84;6u <1b>[84;7u <1b>[84;8u <1b>[110;6u <1b>[116;6u <1b>[116;8u -> focus Editor, notice New buffer, text 0 0 , buffer 1 of 2, grid     
+<0f> <1b><0f> <1b>[79;5u <1b>[79;6u <1b>[79;7u <1b>[79;8u <1b>[111;6u <1b>[111;8u -> cmd True, overlay OpenFileOverlay
+<10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay
+<13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed [No Name], text 0 0 , grid     
+<1b>C <1b>E <1b>c <1b>e <1b>[67;3u <1b>[69;3u -> overlay PickerOverlay
+<1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
+<1b>[D <1b>[1;2D <1b>[H <1b>[1;2H -> grid 0 0 -1  
+<1b>[1;5F <1b>[1;6F <1b>[6~ <1b>[6;2~ -> grid 2 1 -1  
+<1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Explorer
+<1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ -> tab Messages
+rest EE09786BC4411B40
+
+# grid filtering, 504 keys do 132 things
+<02> <11> <1b><11> <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[66;5u <1b>[66;6u <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[98;6u <1b>[113;6u <1b>[113;8u -> cmd True
+<1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, list 0
+<03> <1b><03> <1b>[67;5u <1b>[67;6u <1b>[67;7u <1b>[67;8u <1b>[99;6u <1b>[99;8u -> cmd True, notice Copied row 1
+<08> <1b><08> <1b>[127;2u <1b>[127;4u -> grid 0 1 -1 b b
+<0a> <1b><0a> <0d> <1b><0d> <1b>[13;2u <1b>[13;4u <1b>[13;5u <1b>[13;6u <1b>[13;7u <1b>[13;8u -> notice 1 of 3 rows, grid 0 1 -1 bo 
+<0e> <14> <1b><14> <1b>[78;5u <1b>[78;6u <1b>[84;5u <1b>[84;6u <1b>[84;7u <1b>[84;8u <1b>[110;6u <1b>[116;6u <1b>[116;8u -> focus Editor, notice New buffer, text 0 0 , buffer 1 of 2, grid     
+<0f> <1b><0f> <1b>[79;5u <1b>[79;6u <1b>[79;7u <1b>[79;8u <1b>[111;6u <1b>[111;8u -> cmd True, overlay OpenFileOverlay
+<10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay
+<13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed [No Name], text 0 0 , grid     
+<1a> <1b>[90;5u <1b>[127;5u <1b>[127;6u <1b>[127;7u <1b>[127;8u -> grid 0 1 -1  
+<1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> notice Filter cleared, grid 0 1 -1  
+* <1b>[42;2u <1b>[56:42;2u <1b>[57411;5u <1b>[57411;6u -> grid 0 1 -1 bo* bo*
++ <1b>[43;2u <1b>[61:43;2u <1b>[57413;5u <1b>[57413;6u -> grid 0 1 -1 bo+ bo+
+, <1b>[44;2u <1b>[57416;1u <1b>[57416;2u <1b>[57416;5u <1b>[57416;6u -> grid 0 1 -1 bo, bo,
+- <1b>[45;2u <1b>[57412;5u <1b>[57412;6u -> grid 0 1 -1 bo- bo-
+. <1b>[46;2u <1b>[57409;1u <1b>[57409;2u <1b>[57409;5u <1b>[57409;6u -> grid 0 1 -1 bo. bo.
+/ <1b>[47;2u <1b>[57410;5u <1b>[57410;6u -> grid 0 1 -1 bo/ bo/
+0 <1b>[48;2u <1b>[57399;1u <1b>[57399;2u <1b>[57399;5u <1b>[57399;6u -> grid 0 1 -1 bo0 bo0
+1 <1b>[49;2u <1b>[57400;1u <1b>[57400;2u <1b>[57400;5u <1b>[57400;6u -> grid 0 1 -1 bo1 bo1
+2 <1b>[50;2u <1b>[57401;1u <1b>[57401;2u <1b>[57401;5u <1b>[57401;6u -> grid 0 1 -1 bo2 bo2
+3 <1b>[51;2u <1b>[57402;1u <1b>[57402;2u <1b>[57402;5u <1b>[57402;6u -> grid 0 1 -1 bo3 bo3
+4 <1b>[52;2u <1b>[57403;1u <1b>[57403;2u <1b>[57403;5u <1b>[57403;6u -> grid 0 1 -1 bo4 bo4
+5 <1b>[53;2u <1b>[57404;1u <1b>[57404;2u <1b>[57404;5u <1b>[57404;6u -> grid 0 1 -1 bo5 bo5
+6 <1b>[54;2u <1b>[57405;1u <1b>[57405;2u <1b>[57405;5u <1b>[57405;6u -> grid 0 1 -1 bo6 bo6
+7 <1b>[55;2u <1b>[57406;1u <1b>[57406;2u <1b>[57406;5u <1b>[57406;6u -> grid 0 1 -1 bo7 bo7
+8 <1b>[56;2u <1b>[57407;1u <1b>[57407;2u <1b>[57407;5u <1b>[57407;6u -> grid 0 1 -1 bo8 bo8
+9 <1b>[57;2u <1b>[57408;1u <1b>[57408;2u <1b>[57408;5u <1b>[57408;6u -> grid 0 1 -1 bo9 bo9
+= <1b>[61;2u <1b>[57415;5u <1b>[57415;6u -> grid 0 1 -1 bo= bo=
+<1b>C <1b>E <1b>c <1b>e <1b>[67;3u <1b>[69;3u -> overlay PickerOverlay
+<1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
+<1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Explorer
+<1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ -> tab Messages
+rest 742B0B1DA0136B08
+
+# grid filtered, 1084 keys do 39 things
+<02> <11> <1b><11> <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[66;5u <1b>[66;6u <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[98;6u <1b>[113;6u <1b>[113;8u -> cmd True, notice 
+<1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, notice , list 0
+<03> <1b><03> <1b>[67;5u <1b>[67;6u <1b>[67;7u <1b>[67;8u <1b>[99;6u <1b>[99;8u -> cmd True, notice Copied row 1
+<09> <1b>[Z <1b>[1;3Z <1b>[1;7Z -> focus Editor, notice 
+<0a> <1b><0a> <0d> <1b><0d> v <1b>[13;2u <1b>[13;4u -> overlay CellViewerOverlay, notice , list 0 True 
+<0e> <14> <1b><14> <1b>[78;5u <1b>[78;6u <1b>[84;5u <1b>[84;6u <1b>[84;7u <1b>[84;8u <1b>[110;6u <1b>[116;6u <1b>[116;8u -> focus Editor, notice New buffer, text 0 0 , buffer 1 of 2, grid     
+<0f> <1b><0f> <1b>[79;5u <1b>[79;6u <1b>[79;7u <1b>[79;8u <1b>[111;6u <1b>[111;8u -> cmd True, overlay OpenFileOverlay, notice 
+<10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay, notice 
+<13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay, notice 
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed [No Name], text 0 0 , grid     
+<1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> notice Filter cleared, grid 0 1 -1  
+<1b>C <1b>E <1b>c <1b>e <1b>[67;3u <1b>[69;3u -> overlay PickerOverlay, notice 
+<1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
+<1b>[D <1b>[1;2D <1b>[H <1b>[1;2H -> notice , grid 0 0 -1 a 
+<1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Explorer, notice 
+<1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ -> notice , tab Messages
+rest 1210A515B0254451
+
+# grid filtered, running, 1084 keys do 39 things
+<02> <11> <1b><11> <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[66;5u <1b>[66;6u <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[98;6u <1b>[113;6u <1b>[113;8u -> cmd True, notice 
+<1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, notice , list 0
+<03> <1b><03> <1b> <1b>[67;5u <1b>[67;6u <1b>[67;7u <1b>[67;8u <1b>[99;6u <1b>[99;8u <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> cmd True, notice , run True True
+<09> <1b>[Z <1b>[1;3Z <1b>[1;7Z -> focus Editor, notice 
+<0a> <1b><0a> <0d> <1b><0d> v <1b>[13;2u <1b>[13;4u -> overlay CellViewerOverlay, notice , list 0 True 
+<0e> <14> <1b><14> <1b>[78;5u <1b>[78;6u <1b>[84;5u <1b>[84;6u <1b>[84;7u <1b>[84;8u <1b>[110;6u <1b>[116;6u <1b>[116;8u -> focus Editor, notice New buffer, run False , text 0 0 , buffer 1 of 2, grid     
+<0f> <1b><0f> <1b>[79;5u <1b>[79;6u <1b>[79;7u <1b>[79;8u <1b>[111;6u <1b>[111;8u -> cmd True, overlay OpenFileOverlay, notice 
+<10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay, notice 
+<13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay, notice 
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> overlay ConfirmRunningOverlay, notice 
+<1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
+<1b>[D <1b>[1;2D <1b>[H <1b>[1;2H -> notice , grid 0 0 -1 a 
+<1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Explorer, notice 
+<1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ -> notice , tab Messages
+rest A5E27F85300ECDC2
+
+# cell, 24 keys do 4 things
+<03> <1b><03> y <1b>[67;5u <1b>[67;6u <1b>[67;7u <1b>[67;8u <1b>[99;6u <1b>[99;8u -> cmd True, list 0 True Copied value of name, row 1
+<0a> <0d> <1b> q <1b>[13;2u <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> overlay , list 
+rest 3AEA2F38257C29EE
+
+# messages error, 254 keys do 29 things
+<02> <11> <1b><11> <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[66;5u <1b>[66;6u <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[98;6u <1b>[113;6u <1b>[113;8u -> cmd True
+<1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, list 0
+<1b><03> <1b>C <1b>c <1b>[67;3u <1b>[67;7u <1b>[67;8u <1b>[99;8u -> overlay PickerOverlay
+<09> <1b>[Z <1b>[1;3Z <1b>[1;7Z -> focus Editor
+<0a> <0d> <1b>, <1b>. <1b>[44;4u <1b>[44:60;4u <1b>[44;7u <1b>[44;8u <1b>[46;4u <1b>[46:62;4u <1b>[46;7u <1b>[46;8u -> focus Editor, notice Error 1 of 1: line 2
+<0e> <14> <1b><14> <1b>[78;5u <1b>[78;6u <1b>[84;5u <1b>[84;6u <1b>[84;7u <1b>[84;8u <1b>[110;6u <1b>[116;6u <1b>[116;8u -> focus Editor, notice New buffer, text 0 0 , buffer 1 of 2, tab Results
+<0f> <1b><0f> <1b>[79;5u <1b>[79;6u <1b>[79;7u <1b>[79;8u <1b>[111;6u <1b>[111;8u -> cmd True, overlay OpenFileOverlay
+<10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay
+<13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay
+<15> <1b><15> <1b>[85;5u <1b>[85;6u <1b>[85;7u <1b>[85;8u <1b>[117;6u <1b>[117;8u -> cmd True, notice Reading databases…
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed [No Name], text 0 0 , tab Results
+<1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
+[ ] <1b>[1;3C <1b>[1;4C <1b>[1;7C <1b>[1;8C <1b>[1;3D <1b>[1;4D <1b>[1;7D <1b>[1;8D <1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ <1b>[91;2u <1b>[93;2u -> tab Results
+<1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Explorer
+rest 81F82C7149749A11
+
+# plan, 239 keys do 28 things
+<02> <11> <1b><11> <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[66;5u <1b>[66;6u <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[98;6u <1b>[113;6u <1b>[113;8u -> cmd True
+<1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, list 0
+<03> <1b><03> <1b>[67;5u <1b>[67;6u <1b>[67;7u <1b>[67;8u <1b>[99;6u <1b>[99;8u -> cmd True, notice Copied details
+<09> <1b>[Z <1b>[1;3Z <1b>[1;7Z -> focus Editor
+<0e> <14> <1b><14> <1b>[78;5u <1b>[78;6u <1b>[84;5u <1b>[84;6u <1b>[84;7u <1b>[84;8u <1b>[110;6u <1b>[116;6u <1b>[116;8u -> focus Editor, notice New buffer, text 0 0 , buffer 1 of 2, tab Results
+<0f> <1b><0f> <1b>[79;5u <1b>[79;6u <1b>[79;7u <1b>[79;8u <1b>[111;6u <1b>[111;8u -> cmd True, overlay OpenFileOverlay
+<10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay
+<13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed [No Name], text 0 0 , tab Results
+<1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
+[ ] <1b>[1;3C <1b>[1;4C <1b>[1;7C <1b>[1;8C <1b>[1;3D <1b>[1;4D <1b>[1;7D <1b>[1;8D <1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ <1b>[91;2u <1b>[93;2u -> tab Results
+<1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Explorer
+rest EFD1D5F94425E358
+
+# watch, 1084 keys do 33 things
+<02> <11> <1b><11> <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[66;5u <1b>[66;6u <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[98;6u <1b>[113;6u <1b>[113;8u -> cmd True, notice 
+<1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, notice , list 0
+<1b><03> <1b>C <1b>c <1b>[67;3u <1b>[67;7u <1b>[67;8u <1b>[99;8u -> notice Stop debugging first (Shift+F5).
+<09> <1b>[Z <1b>[1;3Z <1b>[1;7Z -> focus Editor, notice 
+<0e> <14> <1b><14> <1b>[78;5u <1b>[78;6u <1b>[84;5u <1b>[84;6u <1b>[84;7u <1b>[84;8u <1b>[110;6u <1b>[116;6u <1b>[116;8u -> focus Editor, notice New buffer, text 0 0 , buffer 1 of 2, tab Results, watches 0
+<0f> <1b>[79;5u <1b>[79;6u <1b>[111;6u -> cmd True, overlay OpenFileOverlay, notice 
+<10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay, notice 
+<13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay, notice 
+<15> <1b><15> <1b>[85;5u <1b>[85;6u <1b>[85;7u <1b>[85;8u <1b>[117;6u <1b>[117;8u -> cmd True, notice Reading databases…
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed [No Name], text 0 0 , tab Results, watches 0
+<1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
+[ ] <1b>[1;3C <1b>[1;4C <1b>[1;7C <1b>[1;8C <1b>[1;3D <1b>[1;4D <1b>[1;7D <1b>[1;8D <1b>[91;2u <1b>[93;2u -> notice , tab Results
+a i <1b>[2~ <1b>[2;2~ <1b>[2;3~ <1b>[2;4~ <1b>[2;5~ <1b>[2;6~ <1b>[2;7~ <1b>[2;8~ <1b>[20;2~ -> overlay WatchPromptOverlay, notice 
+d x <1b>[3~ <1b>[3;2~ <1b>[3;3~ <1b>[3;4~ <1b>[3;5~ <1b>[3;6~ <1b>[3;7~ <1b>[3;8~ -> notice , watches 0
+<1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Explorer, notice 
+<1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ -> notice , tab CallStack
+rest FA5989D40B6A3153
+
+# watch rows, 68 keys do 13 things
+<03> <1b><03> <1b>[67;5u <1b>[67;6u <1b>[67;7u <1b>[67;8u <1b>[99;6u <1b>[99;8u -> cmd True, list 0 1 -1   Copied row 1
+<0a> <0d> v <1b>[13;2u -> overlay CellViewerOverlay, list 0 True 
+<1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> overlay , list 
+<1b>[B <1b>[1;2B <1b>[1;5F <1b>[1;6F <1b>[6~ <1b>[6;2~ -> list 1 1 -1   
+<1b>[C <1b>[1;2C <1b>[F <1b>[1;2F -> list 0 2 -1   
+<1b>[D <1b>[1;2D <1b>[H <1b>[1;2H -> list 0 0 -1   
+rest 1A57A030B5076CC4
+
+# watch rows filter, 316 keys do 106 things
+<0a> <1b><0a> <0d> <1b><0d> <1b>[13;2u <1b>[13;4u <1b>[13;5u <1b>[13;6u <1b>[13;7u <1b>[13;8u -> list 0 1 -1 a  1 of 2 rows
+<1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> list 0 1 -1   Filter cleared
+* <1b>[42;2u <1b>[56:42;2u <1b>[57411;5u <1b>[57411;6u -> list 0 1 -1 a* a* 
++ <1b>[43;2u <1b>[61:43;2u <1b>[57413;5u <1b>[57413;6u -> list 0 1 -1 a+ a+ 
+, <1b>[44;2u <1b>[57416;1u <1b>[57416;2u <1b>[57416;5u <1b>[57416;6u -> list 0 1 -1 a, a, 
+- <1b>[45;2u <1b>[57412;5u <1b>[57412;6u -> list 0 1 -1 a- a- 
+. <1b>[46;2u <1b>[57409;1u <1b>[57409;2u <1b>[57409;5u <1b>[57409;6u -> list 0 1 -1 a. a. 
+/ <1b>[47;2u <1b>[57410;5u <1b>[57410;6u -> list 0 1 -1 a/ a/ 
+0 <1b>[48;2u <1b>[57399;1u <1b>[57399;2u <1b>[57399;5u <1b>[57399;6u -> list 0 1 -1 a0 a0 
+1 <1b>[49;2u <1b>[57400;1u <1b>[57400;2u <1b>[57400;5u <1b>[57400;6u -> list 0 1 -1 a1 a1 
+2 <1b>[50;2u <1b>[57401;1u <1b>[57401;2u <1b>[57401;5u <1b>[57401;6u -> list 0 1 -1 a2 a2 
+3 <1b>[51;2u <1b>[57402;1u <1b>[57402;2u <1b>[57402;5u <1b>[57402;6u -> list 0 1 -1 a3 a3 
+4 <1b>[52;2u <1b>[57403;1u <1b>[57403;2u <1b>[57403;5u <1b>[57403;6u -> list 0 1 -1 a4 a4 
+5 <1b>[53;2u <1b>[57404;1u <1b>[57404;2u <1b>[57404;5u <1b>[57404;6u -> list 0 1 -1 a5 a5 
+6 <1b>[54;2u <1b>[57405;1u <1b>[57405;2u <1b>[57405;5u <1b>[57405;6u -> list 0 1 -1 a6 a6 
+7 <1b>[55;2u <1b>[57406;1u <1b>[57406;2u <1b>[57406;5u <1b>[57406;6u -> list 0 1 -1 a7 a7 
+8 <1b>[56;2u <1b>[57407;1u <1b>[57407;2u <1b>[57407;5u <1b>[57407;6u -> list 0 1 -1 a8 a8 
+9 <1b>[57;2u <1b>[57408;1u <1b>[57408;2u <1b>[57408;5u <1b>[57408;6u -> list 0 1 -1 a9 a9 
+= <1b>[61;2u <1b>[57415;5u <1b>[57415;6u -> list 0 1 -1 a= a= 
+rest 91E3209C80EED118
+
+# watch rows cell, 24 keys do 4 things
+<03> <1b><03> y <1b>[67;5u <1b>[67;6u <1b>[67;7u <1b>[67;8u <1b>[99;6u <1b>[99;8u -> cmd True, list 0 True Copied value of name, row 1
+<0a> <0d> <1b> q <1b>[13;2u <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> overlay WatchRowsOverlay, list 0 2 -1   
+rest 95EA4B4F713D8F2A
+
+# call stack, 245 keys do 30 things
+<02> <11> <1b><11> <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[66;5u <1b>[66;6u <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[98;6u <1b>[113;6u <1b>[113;8u -> cmd True
+<1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, list 0
+<1b><03> <1b>C <1b>c <1b>[67;3u <1b>[67;7u <1b>[67;8u <1b>[99;8u -> notice Stop debugging first (Shift+F5).
+<09> <1b>[Z <1b>[1;3Z <1b>[1;7Z -> focus Editor
+<0a> <1b><0a> <0d> <1b><0d> <1b>[13;2u <1b>[13;4u -> notice Showing script, where execution is.
+<0e> <14> <1b><14> <1b>[78;5u <1b>[78;6u <1b>[84;5u <1b>[84;6u <1b>[84;7u <1b>[84;8u <1b>[110;6u <1b>[116;6u <1b>[116;8u -> focus Editor, notice New buffer, text 0 0 , buffer 1 of 2, tab Results
+<0f> <1b>[79;5u <1b>[79;6u <1b>[111;6u -> cmd True, overlay OpenFileOverlay
+<10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay
+<13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay
+<15> <1b><15> <1b>[85;5u <1b>[85;6u <1b>[85;7u <1b>[85;8u <1b>[117;6u <1b>[117;8u -> cmd True, notice Reading databases…
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed [No Name], text 0 0 , tab Results
+<1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
+[ ] <1b>[1;3C <1b>[1;4C <1b>[1;7C <1b>[1;8C <1b>[1;3D <1b>[1;4D <1b>[1;7D <1b>[1;8D <1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ <1b>[91;2u <1b>[93;2u -> tab Results
+<1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Explorer
+rest ED06A84B6BAA5982
+
+# explorer, 261 keys do 36 things
+<02> <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[66;5u <1b>[66;6u <1b>[98;6u -> cmd True, focus Editor
+<1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, list 0
+<1b><03> <1b>C <1b>c <1b>[67;3u <1b>[67;7u <1b>[67;8u <1b>[99;8u -> overlay PickerOverlay
+<09> <1b>[Z <1b>[1;3Z <1b>[1;7Z <1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Editor
+<0e> <14> <1b><14> <1b>[78;5u <1b>[78;6u <1b>[84;5u <1b>[84;6u <1b>[84;7u <1b>[84;8u <1b>[110;6u <1b>[116;6u <1b>[116;8u -> focus Editor, notice New buffer, text 0 0 , buffer 1 of 2
+<0f> <1b><0f> <1b>[79;5u <1b>[79;6u <1b>[79;7u <1b>[79;8u <1b>[111;6u <1b>[111;8u -> cmd True, overlay OpenFileOverlay
+<10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay
+<15> <1b><15> <1b>[85;5u <1b>[85;6u <1b>[85;7u <1b>[85;8u <1b>[117;6u <1b>[117;8u -> cmd True, notice Reading databases…
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed demo.sql, text 0 0 
+<1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
+<1b>[A <1b>[1;2A <1b>[D <1b>[1;2D -> explorer False  serversrvdatabases:db:AdventureWorkstables:
+<1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ -> tab Messages
+rest 2621AED087C7B32A
+
+# explorer filtering, 468 keys do 131 things
+<02> <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[66;5u <1b>[66;6u <1b>[98;6u -> cmd True, focus Editor
+<1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, list 0
+<1b><03> <1b>C <1b>c <1b>[67;3u <1b>[67;7u <1b>[67;8u <1b>[99;8u -> overlay PickerOverlay
+<09> <1b>[Z <1b>[1;3Z <1b>[1;7Z <1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Editor
+<0e> <14> <1b><14> <1b>[78;5u <1b>[78;6u <1b>[84;5u <1b>[84;6u <1b>[84;7u <1b>[84;8u <1b>[110;6u <1b>[116;6u <1b>[116;8u -> focus Editor, notice New buffer, text 0 0 , buffer 1 of 2
+<0f> <1b><0f> <1b>[79;5u <1b>[79;6u <1b>[79;7u <1b>[79;8u <1b>[111;6u <1b>[111;8u -> cmd True, overlay OpenFileOverlay
+<10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay
+<15> <1b><15> <1b>[85;5u <1b>[85;6u <1b>[85;7u <1b>[85;8u <1b>[117;6u <1b>[117;8u -> cmd True, notice Reading databases…
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed demo.sql, text 0 0 
+<1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> explorer False  serversrvdatabases:db:AdventureWorkstables:table:7
+, <1b>[44;2u <1b>[57416;1u <1b>[57416;2u -> explorer True o, 
+. <1b>[46;2u <1b>[57409;1u <1b>[57409;2u -> explorer True o. 
+0 <1b>[48;2u <1b>[57399;1u <1b>[57399;2u -> explorer True o0 
+1 <1b>[49;2u <1b>[57400;1u <1b>[57400;2u -> explorer True o1 
+2 <1b>[50;2u <1b>[57401;1u <1b>[57401;2u -> explorer True o2 
+3 <1b>[51;2u <1b>[57402;1u <1b>[57402;2u -> explorer True o3 
+4 <1b>[52;2u <1b>[57403;1u <1b>[57403;2u -> explorer True o4 
+5 <1b>[53;2u <1b>[57404;1u <1b>[57404;2u -> explorer True o5 
+6 <1b>[54;2u <1b>[57405;1u <1b>[57405;2u -> explorer True o6 
+7 <1b>[55;2u <1b>[57406;1u <1b>[57406;2u -> explorer True o7 
+8 <1b>[56;2u <1b>[57407;1u <1b>[57407;2u -> explorer True o8 
+9 <1b>[57;2u <1b>[57408;1u <1b>[57408;2u -> explorer True o9 
+<1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
+<1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ -> tab Messages
+rest D0516A82408A719D
+
+# explorer filtered, 269 keys do 37 things
+<02> <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[66;5u <1b>[66;6u <1b>[98;6u -> cmd True, focus Editor
+<1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, list 0
+<1b><03> <1b>C <1b>c <1b>[67;3u <1b>[67;7u <1b>[67;8u <1b>[99;8u -> overlay PickerOverlay
+<09> <1b>[Z <1b>[1;3Z <1b>[1;7Z <1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Editor
+<0e> <14> <1b><14> <1b>[78;5u <1b>[78;6u <1b>[84;5u <1b>[84;6u <1b>[84;7u <1b>[84;8u <1b>[110;6u <1b>[116;6u <1b>[116;8u -> focus Editor, notice New buffer, text 0 0 , buffer 1 of 2
+<0f> <1b><0f> <1b>[79;5u <1b>[79;6u <1b>[79;7u <1b>[79;8u <1b>[111;6u <1b>[111;8u -> cmd True, overlay OpenFileOverlay
+<10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay
+<15> <1b><15> <1b>[85;5u <1b>[85;6u <1b>[85;7u <1b>[85;8u <1b>[117;6u <1b>[117;8u -> cmd True, notice Reading databases…
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed demo.sql, text 0 0 
+<1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> explorer False  serversrvdatabases:db:AdventureWorkstables:table:7
+<1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
+<1b>[A <1b>[1;2A <1b>[D <1b>[1;2D -> explorer False o serversrvdatabases:db:AdventureWorkstables:
+<1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ -> tab Messages
+rest 62F04A5A7D735E93
+
+# activity, 66 keys do 7 things
+<0a> <1b><0a> <0d> <1b><0d> <1b>[13;2u <1b>[13;4u <1b>[13;5u <1b>[13;6u <1b>[13;7u <1b>[13;8u -> cmd True, list 52 ActivityFilter { HideSleeping = False, ShowSystem = False } 0 False False False
+<1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> overlay , list 
+K <1b>K k <1b>k <1b>[75;1u <1b>[75;3u -> list 52 ActivityFilter { HideSleeping = False, ShowSystem = False }  True False False
+R <1b>R r <1b>r <1b>[82;1u <1b>[82;3u -> cmd True, list 52 ActivityFilter { HideSleeping = False, ShowSystem = False }  False True False
+S <1b>S s <1b>s <1b>[83;1u <1b>[83;3u -> list  ActivityFilter { HideSleeping = True, ShowSystem = False }  False False False
+X <1b>X x <1b>x <1b>[88;1u <1b>[88;3u -> list 52 ActivityFilter { HideSleeping = False, ShowSystem = True }  False False False
+<1b>[B <1b>[1;2B <1b>[1;3B <1b>[1;4B <1b>[1;5B <1b>[1;6B <1b>[1;7B <1b>[1;8B <1b>[F <1b>[1;2F <1b>[1;3F <1b>[1;4F <1b>[1;5F <1b>[1;6F <1b>[1;7F <1b>[1;8F <1b>[6~ <1b>[6;2~ <1b>[6;3~ <1b>[6;4~ <1b>[6;5~ <1b>[6;6~ <1b>[6;7~ <1b>[6;8~ -> list 53 ActivityFilter { HideSleeping = False, ShowSystem = False }  False False False
+rest E3B0C44298FC1C14
+
+# activity detail, 28 keys do 3 things
+<08> <1b><08> <1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u <1b>[127;2u <1b>[127;4u <1b>[127;5u <1b>[127;6u <1b>[127;7u <1b>[127;8u -> list 52 ActivityFilter { HideSleeping = False, ShowSystem = False }  False False False
+K <1b>K k <1b>k <1b>[75;1u <1b>[75;3u -> list 52 ActivityFilter { HideSleeping = False, ShowSystem = False } 0 True False False
+R <1b>R r <1b>r <1b>[82;1u <1b>[82;3u -> cmd True, list 52 ActivityFilter { HideSleeping = False, ShowSystem = False } 0 False True False
+rest E3B0C44298FC1C14
+
+# activity kill, 20 keys do 2 things
+<1b> N <1b>N n <1b>n <1b>[78;1u <1b>[78;3u <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> list 52 ActivityFilter { HideSleeping = False, ShowSystem = False }  False False False
+Y <1b>Y y <1b>y <1b>[89;1u <1b>[89;3u -> cmd True, list 52 ActivityFilter { HideSleeping = False, ShowSystem = False }  False False True
+rest E3B0C44298FC1C14
+
+# history typing, 313 keys do 107 things
+<08> <1b><08> <1b>[127;2u <1b>[127;4u -> list se 0
+<09> <1b><09> <1b>[Z <1b>[1;3Z <1b>[1;5Z <1b>[1;7Z <1b>[9;5u <1b>[9;7u -> cmd True, overlay , text 8 8 , list 
+<0a> <1b><0a> <0d> <1b><0d> <1b>[13;2u <1b>[13;4u <1b>[13;5u <1b>[13;6u <1b>[13;7u <1b>[13;8u -> cmd True, overlay , notice Opened from history, text 8 0 , buffer 1 of 2, list 
+<15> <1b><15> <17> <1b><17> <1a> <1b>[85;5u <1b>[85;6u <1b>[85;7u <1b>[85;8u <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[90;5u <1b>[117;6u <1b>[117;8u <1b>[119;6u <1b>[119;8u <1b>[127;5u <1b>[127;6u <1b>[127;7u <1b>[127;8u -> list  0
+<1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> overlay , list 
+* <1b>[42;2u <1b>[56:42;2u <1b>[57411;5u <1b>[57411;6u -> list sel* 0
++ <1b>[43;2u <1b>[61:43;2u <1b>[57413;5u <1b>[57413;6u -> list sel+ 0
+, <1b>[44;2u <1b>[57416;1u <1b>[57416;2u <1b>[57416;5u <1b>[57416;6u -> list sel, 0
+- <1b>[45;2u <1b>[57412;5u <1b>[57412;6u -> list sel- 0
+. <1b>[46;2u <1b>[57409;1u <1b>[57409;2u <1b>[57409;5u <1b>[57409;6u -> list sel. 0
+/ <1b>[47;2u <1b>[57410;5u <1b>[57410;6u -> list sel/ 0
+0 <1b>[48;2u <1b>[57399;1u <1b>[57399;2u <1b>[57399;5u <1b>[57399;6u -> list sel0 0
+1 <1b>[49;2u <1b>[57400;1u <1b>[57400;2u <1b>[57400;5u <1b>[57400;6u -> list sel1 0
+2 <1b>[50;2u <1b>[57401;1u <1b>[57401;2u <1b>[57401;5u <1b>[57401;6u -> list sel2 0
+3 <1b>[51;2u <1b>[57402;1u <1b>[57402;2u <1b>[57402;5u <1b>[57402;6u -> list sel3 0
+4 <1b>[52;2u <1b>[57403;1u <1b>[57403;2u <1b>[57403;5u <1b>[57403;6u -> list sel4 0
+5 <1b>[53;2u <1b>[57404;1u <1b>[57404;2u <1b>[57404;5u <1b>[57404;6u -> list sel5 0
+6 <1b>[54;2u <1b>[57405;1u <1b>[57405;2u <1b>[57405;5u <1b>[57405;6u -> list sel6 0
+7 <1b>[55;2u <1b>[57406;1u <1b>[57406;2u <1b>[57406;5u <1b>[57406;6u -> list sel7 0
+8 <1b>[56;2u <1b>[57407;1u <1b>[57407;2u <1b>[57407;5u <1b>[57407;6u -> list sel8 0
+9 <1b>[57;2u <1b>[57408;1u <1b>[57408;2u <1b>[57408;5u <1b>[57408;6u -> list sel9 0
+= <1b>[61;2u <1b>[57415;5u <1b>[57415;6u -> list sel= 0
+<1b>[B <1b>[1;2B <1b>[1;3B <1b>[1;4B <1b>[1;5B <1b>[1;6B <1b>[1;7B <1b>[1;8B <1b>[6~ <1b>[6;2~ <1b>[6;3~ <1b>[6;4~ <1b>[6;5~ <1b>[6;6~ <1b>[6;7~ <1b>[6;8~ -> list sel 1
+rest 30AD330675D5AAC7
+
+# connect empty, 22 keys do 2 things
+<03> <1b><03> <11> <1b><11> <1b>[67;5u <1b>[67;6u <1b>[67;7u <1b>[67;8u <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[99;6u <1b>[99;8u <1b>[113;6u <1b>[113;8u -> cmd True
+N <1b>N n <1b>n <1b>[78;1u <1b>[78;3u -> screen Connect EditingProfile 0  
+rest E3B0C44298FC1C14
+
+# connect list, 60 keys do 6 things
+<03> <1b><03> <11> <1b><11> <1b>[67;5u <1b>[67;6u <1b>[67;7u <1b>[67;8u <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[99;6u <1b>[99;8u <1b>[113;6u <1b>[113;8u -> cmd True
+<0a> <1b><0a> <0d> <1b><0d> <1b>[13;2u <1b>[13;4u <1b>[13;5u <1b>[13;6u <1b>[13;7u <1b>[13;8u -> cmd True, screen Connect Connecting 0  
+D <1b>D d <1b>d <1b>[68;1u <1b>[68;3u -> screen Connect ConfirmingDelete 0  
+E <1b>E e <1b>e <1b>[69;1u <1b>[69;3u -> screen Connect EditingProfile 0 dev 
+N <1b>N n <1b>n <1b>[78;1u <1b>[78;3u -> screen Connect EditingProfile 0  
+<1b>[B <1b>[1;2B <1b>[1;3B <1b>[1;4B <1b>[1;5B <1b>[1;6B <1b>[1;7B <1b>[1;8B <1b>[F <1b>[1;2F <1b>[1;3F <1b>[1;4F <1b>[1;5F <1b>[1;6F <1b>[1;7F <1b>[1;8F -> screen Connect ChoosingProfile 1  
+rest E3B0C44298FC1C14
+
+# connect delete, 36 keys do 3 things
+<03> <1b><03> <11> <1b><11> <1b>[67;5u <1b>[67;6u <1b>[67;7u <1b>[67;8u <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[99;6u <1b>[99;8u <1b>[113;6u <1b>[113;8u -> cmd True
+<1b> N <1b>N n <1b>n <1b>[78;1u <1b>[78;3u <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> screen Connect ChoosingProfile 0  
+Y <1b>Y y <1b>y <1b>[89;1u <1b>[89;3u -> cmd True, screen Connect ChoosingProfile 0  
+rest E3B0C44298FC1C14
+
+# connect edit, 285 keys do 105 things
+<08> <1b><08> <1b>[127;2u <1b>[127;4u -> screen Connect EditingProfile 0 de 
+<11> <1b><11> <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[113;6u <1b>[113;8u -> cmd True
+<15> <1b><15> <17> <1b><17> <1b>[85;5u <1b>[85;6u <1b>[85;7u <1b>[85;8u <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[117;6u <1b>[117;8u <1b>[119;6u <1b>[119;8u <1b>[127;5u <1b>[127;6u <1b>[127;7u <1b>[127;8u -> screen Connect EditingProfile 0  
+<1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> screen Connect ChoosingProfile 0  
+* <1b>[42;2u <1b>[56:42;2u <1b>[57411;5u <1b>[57411;6u -> screen Connect EditingProfile 0 dev* 
++ <1b>[43;2u <1b>[61:43;2u <1b>[57413;5u <1b>[57413;6u -> screen Connect EditingProfile 0 dev+ 
+, <1b>[44;2u <1b>[57416;1u <1b>[57416;2u <1b>[57416;5u <1b>[57416;6u -> screen Connect EditingProfile 0 dev, 
+- <1b>[45;2u <1b>[57412;5u <1b>[57412;6u -> screen Connect EditingProfile 0 dev- 
+. <1b>[46;2u <1b>[57409;1u <1b>[57409;2u <1b>[57409;5u <1b>[57409;6u -> screen Connect EditingProfile 0 dev. 
+/ <1b>[47;2u <1b>[57410;5u <1b>[57410;6u -> screen Connect EditingProfile 0 dev/ 
+0 <1b>[48;2u <1b>[57399;1u <1b>[57399;2u <1b>[57399;5u <1b>[57399;6u -> screen Connect EditingProfile 0 dev0 
+1 <1b>[49;2u <1b>[57400;1u <1b>[57400;2u <1b>[57400;5u <1b>[57400;6u -> screen Connect EditingProfile 0 dev1 
+2 <1b>[50;2u <1b>[57401;1u <1b>[57401;2u <1b>[57401;5u <1b>[57401;6u -> screen Connect EditingProfile 0 dev2 
+3 <1b>[51;2u <1b>[57402;1u <1b>[57402;2u <1b>[57402;5u <1b>[57402;6u -> screen Connect EditingProfile 0 dev3 
+4 <1b>[52;2u <1b>[57403;1u <1b>[57403;2u <1b>[57403;5u <1b>[57403;6u -> screen Connect EditingProfile 0 dev4 
+5 <1b>[53;2u <1b>[57404;1u <1b>[57404;2u <1b>[57404;5u <1b>[57404;6u -> screen Connect EditingProfile 0 dev5 
+6 <1b>[54;2u <1b>[57405;1u <1b>[57405;2u <1b>[57405;5u <1b>[57405;6u -> screen Connect EditingProfile 0 dev6 
+7 <1b>[55;2u <1b>[57406;1u <1b>[57406;2u <1b>[57406;5u <1b>[57406;6u -> screen Connect EditingProfile 0 dev7 
+8 <1b>[56;2u <1b>[57407;1u <1b>[57407;2u <1b>[57407;5u <1b>[57407;6u -> screen Connect EditingProfile 0 dev8 
+9 <1b>[57;2u <1b>[57408;1u <1b>[57408;2u <1b>[57408;5u <1b>[57408;6u -> screen Connect EditingProfile 0 dev9 
+= <1b>[61;2u <1b>[57415;5u <1b>[57415;6u -> screen Connect EditingProfile 0 dev= 
+rest C7D198E3612CF622
+
+# connect password, 279 keys do 104 things
+<03> <1b><03> <11> <1b><11> <1b>[67;5u <1b>[67;6u <1b>[67;7u <1b>[67;8u <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[99;6u <1b>[99;8u <1b>[113;6u <1b>[113;8u -> cmd True
+<0a> <1b><0a> <0d> <1b><0d> <1b>[13;2u <1b>[13;4u <1b>[13;5u <1b>[13;6u <1b>[13;7u <1b>[13;8u -> cmd True, screen Connect Connecting 0  
+<1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> screen Connect ChoosingProfile 0  
+* <1b>[42;2u <1b>[56:42;2u <1b>[57411;5u <1b>[57411;6u -> screen Connect Password 0  *
++ <1b>[43;2u <1b>[61:43;2u <1b>[57413;5u <1b>[57413;6u -> screen Connect Password 0  +
+, <1b>[44;2u <1b>[57416;1u <1b>[57416;2u <1b>[57416;5u <1b>[57416;6u -> screen Connect Password 0  ,
+- <1b>[45;2u <1b>[57412;5u <1b>[57412;6u -> screen Connect Password 0  -
+. <1b>[46;2u <1b>[57409;1u <1b>[57409;2u <1b>[57409;5u <1b>[57409;6u -> screen Connect Password 0  .
+/ <1b>[47;2u <1b>[57410;5u <1b>[57410;6u -> screen Connect Password 0  /
+0 <1b>[48;2u <1b>[57399;1u <1b>[57399;2u <1b>[57399;5u <1b>[57399;6u -> screen Connect Password 0  0
+1 <1b>[49;2u <1b>[57400;1u <1b>[57400;2u <1b>[57400;5u <1b>[57400;6u -> screen Connect Password 0  1
+2 <1b>[50;2u <1b>[57401;1u <1b>[57401;2u <1b>[57401;5u <1b>[57401;6u -> screen Connect Password 0  2
+3 <1b>[51;2u <1b>[57402;1u <1b>[57402;2u <1b>[57402;5u <1b>[57402;6u -> screen Connect Password 0  3
+4 <1b>[52;2u <1b>[57403;1u <1b>[57403;2u <1b>[57403;5u <1b>[57403;6u -> screen Connect Password 0  4
+5 <1b>[53;2u <1b>[57404;1u <1b>[57404;2u <1b>[57404;5u <1b>[57404;6u -> screen Connect Password 0  5
+6 <1b>[54;2u <1b>[57405;1u <1b>[57405;2u <1b>[57405;5u <1b>[57405;6u -> screen Connect Password 0  6
+7 <1b>[55;2u <1b>[57406;1u <1b>[57406;2u <1b>[57406;5u <1b>[57406;6u -> screen Connect Password 0  7
+8 <1b>[56;2u <1b>[57407;1u <1b>[57407;2u <1b>[57407;5u <1b>[57407;6u -> screen Connect Password 0  8
+9 <1b>[57;2u <1b>[57408;1u <1b>[57408;2u <1b>[57408;5u <1b>[57408;6u -> screen Connect Password 0  9
+= <1b>[61;2u <1b>[57415;5u <1b>[57415;6u -> screen Connect Password 0  =
+rest 44DBD108B55016AA
+
+# connect failed, 48 keys do 3 things
+<03> <1b><03> <11> <1b><11> <1b>[67;5u <1b>[67;6u <1b>[67;7u <1b>[67;8u <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[99;6u <1b>[99;8u <1b>[113;6u <1b>[113;8u -> cmd True
+<0a> <1b><0a> <0d> <1b><0d> R <1b>R r <1b>r <1b>[15~ <1b>[15;2~ <1b>[15;3~ <1b>[15;4~ <1b>[15;5~ <1b>[15;6~ <1b>[15;7~ <1b>[15;8~ <1b>[82;1u <1b>[82;3u <1b>[13;2u <1b>[13;4u <1b>[13;5u <1b>[13;6u <1b>[13;7u <1b>[13;8u -> cmd True, screen Connect Connecting 0  
+<1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> screen Connect ChoosingProfile 0  
+rest E3B0C44298FC1C14
+
+# connecting, 24 keys do 2 things
+<03> <1b><03> <11> <1b><11> <1b>[67;5u <1b>[67;6u <1b>[67;7u <1b>[67;8u <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[99;6u <1b>[99;8u <1b>[113;6u <1b>[113;8u -> cmd True
+<1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> screen Connect Failed 0  
+rest E3B0C44298FC1C14
+
+# connect from a buffer, 261 keys do 103 things
+<11> <1b><11> <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[113;6u <1b>[113;8u -> cmd True, screen Main ChoosingProfile 0  
+<1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> screen Main ChoosingProfile 0  
+* <1b>[42;2u <1b>[56:42;2u <1b>[57411;5u <1b>[57411;6u -> screen Connect EditingProfile 0 * 
++ <1b>[43;2u <1b>[61:43;2u <1b>[57413;5u <1b>[57413;6u -> screen Connect EditingProfile 0 + 
+, <1b>[44;2u <1b>[57416;1u <1b>[57416;2u <1b>[57416;5u <1b>[57416;6u -> screen Connect EditingProfile 0 , 
+- <1b>[45;2u <1b>[57412;5u <1b>[57412;6u -> screen Connect EditingProfile 0 - 
+. <1b>[46;2u <1b>[57409;1u <1b>[57409;2u <1b>[57409;5u <1b>[57409;6u -> screen Connect EditingProfile 0 . 
+/ <1b>[47;2u <1b>[57410;5u <1b>[57410;6u -> screen Connect EditingProfile 0 / 
+0 <1b>[48;2u <1b>[57399;1u <1b>[57399;2u <1b>[57399;5u <1b>[57399;6u -> screen Connect EditingProfile 0 0 
+1 <1b>[49;2u <1b>[57400;1u <1b>[57400;2u <1b>[57400;5u <1b>[57400;6u -> screen Connect EditingProfile 0 1 
+2 <1b>[50;2u <1b>[57401;1u <1b>[57401;2u <1b>[57401;5u <1b>[57401;6u -> screen Connect EditingProfile 0 2 
+3 <1b>[51;2u <1b>[57402;1u <1b>[57402;2u <1b>[57402;5u <1b>[57402;6u -> screen Connect EditingProfile 0 3 
+4 <1b>[52;2u <1b>[57403;1u <1b>[57403;2u <1b>[57403;5u <1b>[57403;6u -> screen Connect EditingProfile 0 4 
+5 <1b>[53;2u <1b>[57404;1u <1b>[57404;2u <1b>[57404;5u <1b>[57404;6u -> screen Connect EditingProfile 0 5 
+6 <1b>[54;2u <1b>[57405;1u <1b>[57405;2u <1b>[57405;5u <1b>[57405;6u -> screen Connect EditingProfile 0 6 
+7 <1b>[55;2u <1b>[57406;1u <1b>[57406;2u <1b>[57406;5u <1b>[57406;6u -> screen Connect EditingProfile 0 7 
+8 <1b>[56;2u <1b>[57407;1u <1b>[57407;2u <1b>[57407;5u <1b>[57407;6u -> screen Connect EditingProfile 0 8 
+9 <1b>[57;2u <1b>[57408;1u <1b>[57408;2u <1b>[57408;5u <1b>[57408;6u -> screen Connect EditingProfile 0 9 
+= <1b>[61;2u <1b>[57415;5u <1b>[57415;6u -> screen Connect EditingProfile 0 = 
+rest 0B2993A70C962460
+
+# switching, 592 keys do 52 things
+<00> <1b><00> <1b>/ <1b>[32;5u <1b>[32;6u <1b>[32;7u <1b>[32;8u <1b>[47;4u <1b>[47:63;4u <1b>[47;7u <1b>[47;8u <1b>[50;6u <1b>[50;8u <1b>[57410;7u <1b>[57410;8u -> cmd True, notice Reading the schema; keywords only until it arrives…
+<01> <1b><01> <1b>[65;5u <1b>[65;6u <1b>[65;7u <1b>[65;8u <1b>[97;6u <1b>[97;8u -> text 42 42 SELECT 1; SELECT 2; SELECT one, two three;
+<02> <11> <1b><11> <1b>F <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[S <1b>[66;5u <1b>[66;6u <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[98;6u <1b>[113;6u <1b>[113;8u -> cmd True
+<1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, list 0
+<03> <1b><03> <1b> <1b>[67;5u <1b>[67;6u <1b>[67;7u <1b>[67;8u <1b>[99;6u <1b>[99;8u <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> notice Cancelled.
+<1b><07> <1b><0b> <1b>G <1b>K <1b>P <1b>g <1b>k <1b>p <1b>[24~ <1b>[24;3~ <1b>[24;4~ <1b>[24;7~ <1b>[24;8~ <1b>[71;3u <1b>[71;7u <1b>[71;8u <1b>[75;3u <1b>[75;7u <1b>[75;8u <1b>[80;3u <1b>[103;8u <1b>[107;8u -> notice SELECT is a keyword.
+<08> <1b><08> <1b>[127;2u <1b>[127;4u <1b>[127;5u <1b>[127;6u <1b>[127;7u <1b>[127;8u -> cmd True, text 41 9 
+<09> <1b><09> <1b>[Z <1b>[1;3Z <1b>[1;7Z <1b>[9;7u -> cmd True, text 46 14 
+<0b> <1b>[75;5u <1b>[75;6u <1b>[107;6u -> cmd True, text 33 10 
+<0e> <14> <1b><14> <1b>[78;5u <1b>[78;6u <1b>[84;5u <1b>[84;6u <1b>[84;7u <1b>[84;8u <1b>[110;6u <1b>[116;6u <1b>[116;8u -> notice New buffer, text 0 0 , buffer 1 of 2
+<0f> <1b><0f> <1b>[79;5u <1b>[79;6u <1b>[79;7u <1b>[79;8u <1b>[111;6u <1b>[111;8u -> cmd True, overlay OpenFileOverlay
+<10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay
+<13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay
+<15> <1b><15> <1b>[85;5u <1b>[85;6u <1b>[85;7u <1b>[85;8u <1b>[117;6u <1b>[117;8u -> cmd True, notice Reading databases…
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> notice Closed [No Name], text 0 0 
+<1b><18> <1b>X <1b>x <1b>[88;3u <1b>[88;7u <1b>[88;8u <1b>[120;8u -> notice The cursor is not on a * in a select list.
+<1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
+<1b>[A <1b>[1;5H <1b>[1;7H <1b>[5~ <1b>[5;3~ -> text 42 0 
+<1b>[1;2A <1b>[1;6H <1b>[1;8H <1b>[5;2~ <1b>[5;4~ -> text 42 0 SELECT 1; 
+<1b>[3~ <1b>[3;2~ <1b>[3;3~ <1b>[3;4~ -> cmd True, text 41 10 
+<1b>[3;5~ <1b>[3;6~ <1b>[3;7~ <1b>[3;8~ -> cmd True, text 35 10 
+<1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Results
+<1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ -> tab Messages
+rest 6060343FA7C79BA4
+

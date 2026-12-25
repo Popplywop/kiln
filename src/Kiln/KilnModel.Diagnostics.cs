@@ -18,7 +18,7 @@ internal sealed partial record KilnModel
 
     private Step ShowStats()
     {
-        if (!Results.Stats.HasData) return Say("No statistics yet: Alt+S includes them with every run.");
+        if (!Results.Stats.HasData) return Say($"No statistics yet: {Press(KeyCommands.ToggleStatistics)} includes them with every run.");
         return (this with { Results = Results.WithTab(ResultsTab.Stats), Focus = Pane.Results, Maximized = Maximized == Pane.Editor ? null : Maximized }).Relayout();
     }
 }

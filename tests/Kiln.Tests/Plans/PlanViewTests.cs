@@ -183,7 +183,7 @@ public class PlanViewTests
     public void TheStatementDetailsListMissingIndexAndWarningsBeforeAnythingElse()
     {
         var m = Shown("missing-index-implicit-convert");
-        var lines = PlanDetails.Lines(m.Results.Plan.Selected).Select(l => l.PlainText).ToList();
+        var lines = PlanDetails.Lines(m.Results.Plan.Selected, m.MissingIndexHint).Select(l => l.PlainText).ToList();
 
         Assert.StartsWith(PlanTree.WarningMark + " Cardinality Estimate affected: CONVERT_IMPLICIT", lines[0]);
         Assert.StartsWith("Missing index (improves by about 83.39%)", lines[1]);
@@ -197,7 +197,7 @@ public class PlanViewTests
     {
         var m = Shown("missing-index-implicit-convert");
         var scan = m.Results.Plan.Refs["p0.0:2"];
-        var lines = PlanDetails.Lines(scan).Select(l => l.PlainText).ToList();
+        var lines = PlanDetails.Lines(scan, "").Select(l => l.PlainText).ToList();
 
         Assert.Contains("Operator: Clustered Index Scan", lines);
         Assert.Contains(lines, l => l.StartsWith("Cost: 0.5423 own, 98.9% of the statement"));
@@ -211,7 +211,7 @@ public class PlanViewTests
     {
         var m = Frame.Settle(PlanModelTests.WithEstimatedPlan("actual", PlanModelTests.InMain()) with { Focus = Pane.Results });
         var scan = m.Results.Plan.Refs.Values.First(r => r.Operator?.PhysicalOp == "Clustered Index Scan");
-        var lines = PlanDetails.Lines(scan).Select(l => l.PlainText).ToList();
+        var lines = PlanDetails.Lines(scan, "").Select(l => l.PlainText).ToList();
         Assert.Contains(lines, l => l.StartsWith("Actual rows: 22,105 of 30,502 estimated (×0.72)"));
         Assert.Contains(lines, l => l.StartsWith("Reads: 1,238 logical, 0 physical"));
         Assert.Contains("Actual plan", Draw(Shown("actual")).First(l => l.Contains("statement")));

@@ -25,7 +25,7 @@ internal sealed record RestoredSession(IReadOnlyList<ScriptBuffer> Buffers, int 
         var full = Path.GetFullPath(path);
         for (var i = 0; i < Buffers.Count; i++)
         {
-            if (Buffers[i].Editor.Path is { } p && string.Equals(Path.GetFullPath(p), full, StringComparison.Ordinal))
+            if (Buffers[i].Editor.Path is { } p && Settings.SettingsDisk.SamePath(p, full))
                 return this with { ActiveIndex = i };
         }
         var buffer = new ScriptBuffer { Id = NextBufferId, Editor = editor };
@@ -116,7 +116,7 @@ internal static class SessionRestorer
         return editor with { Version = editor.Version + 1, SavedLines = onDisk.SavedLines, AtSavedText = false };
     }
 
-    private static bool SameText(string a, string b) => string.Equals(a.ReplaceLineEndings("\n"), b.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+    private static bool SameText(string a, string b) => string.Equals(EditorState.WithNewlines(a), EditorState.WithNewlines(b), StringComparison.Ordinal);
 
     private static ConnectionTarget? TargetOf(SessionBuffer entry)
     {

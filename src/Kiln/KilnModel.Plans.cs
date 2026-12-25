@@ -19,6 +19,7 @@ internal sealed partial record KilnModel
 
     private Step EstimatedPlan(bool statement)
     {
+        if (NotAScript() is { } refused) return refused;
         if (statement)
             return PlanStatement() is { } p ? StartRun(p.Script, p.StartLine, p.LastLine, PlanMode.Estimated) : Say("No statement under the cursor.");
         var all = PlanScript();
@@ -35,7 +36,7 @@ internal sealed partial record KilnModel
 
     private Step ShowPlan()
     {
-        if (!Results.Plan.HasPlan) return Say("No plan yet: Ctrl+L shows the estimated plan.");
+        if (!Results.Plan.HasPlan) return Say($"No plan yet: {Press(KeyCommands.EstimatedPlan)} shows the estimated plan.");
         return (this with { Results = Results.WithTab(ResultsTab.Plan), Focus = Pane.Results, Maximized = Maximized == Pane.Editor ? null : Maximized }).Relayout();
     }
 
@@ -57,7 +58,7 @@ internal sealed partial record KilnModel
         var paneWidth = Width - (ExplorerShown ? ExplorerWidth : 0) - (Boxed ? 2 : 0);
         var geometry = Views.PlanView.Geometry(paneWidth, Layout.ResultsRows - Layout.Chrome - PaneLayout.TabBarRows);
         if (geometry.InnerRows == 0) return this;
-        var lines = Views.PlanView.DetailLines(node, geometry.InnerWidth).Count;
+        var lines = Views.PlanView.DetailLines(node, geometry.InnerWidth, MissingIndexHint).Count;
         var step = Math.Max(1, geometry.InnerRows / 2);
         return this with { Results = Results with { Plan = Results.Plan.ScrolledDetails(direction * step, lines, geometry.InnerRows) } };
     }

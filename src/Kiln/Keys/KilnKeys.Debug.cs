@@ -38,8 +38,9 @@ internal static partial class KilnKeys
     /// <summary>Stop debugging; asks whether to commit or roll back when a transaction is open.</summary>
     public static readonly KeyBinding StopDebugging = new("shift+F5", "debug: stop", new KeyPattern(ConsoleKey.F5, Shift: true, Alt: false, Ctrl: false));
 
-    /// <summary>Add a watch expression.</summary>
-    public static readonly KeyBinding AddWatch = new("shift+F9", "debug: add watch…", new KeyPattern(ConsoleKey.F9, Shift: true, Alt: false, Ctrl: false));
+    /// <summary>Add a watch expression. The letters and Insert only in the Watch tab.</summary>
+    public static readonly KeyBinding AddWatch = new("shift+F9", "debug: add watch…", new KeyPattern(ConsoleKey.F9, Shift: true, Alt: false, Ctrl: false),
+        KeyPattern.OfChar('a'), KeyPattern.OfChar('i'), KeyPattern.Of(ConsoleKey.Insert));
 
     /// <summary>Remove every breakpoint.</summary>
     public static readonly KeyBinding ClearBreakpoints = new("", "debug: clear all breakpoints");
@@ -49,37 +50,4 @@ internal static partial class KilnKeys
 
     /// <summary>Remove every watch.</summary>
     public static readonly KeyBinding ClearWatches = new("", "debug: clear all watches");
-
-    private static KeyMap DebugBindings(KeyMap map, KeyContext c)
-    {
-        return map
-            .On(c.Debugging ? Continue : Continue with { Patterns = [] }, () => new DebugGoMsg(DebugMode.Continue))
-            .On(StopDebugging with { Enabled = c.Debugging }, () => new StopDebugMsg())
-            .On(StartDebugging with { Enabled = !c.Debugging }, () => new StartDebugMsg())
-            .On(StartDebuggingWithRollback with { Enabled = !c.Debugging }, () => new StartDebugMsg(Rollback: true))
-            .On(StepOver, () => new DebugGoMsg(DebugMode.StepOver))
-            .On(StepInto, () => new DebugGoMsg(DebugMode.StepInto))
-            .On(StepOut with { Enabled = c.Debugging }, () => new DebugGoMsg(DebugMode.StepOut))
-            // The line it marks is the editor's, so elsewhere it has no key; the palette still has the command.
-            .On(c.Focus == Pane.Editor ? ToggleBreakpoint : ToggleBreakpoint with { Patterns = [] }, () => new ToggleBreakpointMsg())
-            .On(AddWatch, () => new AddWatchMsg())
-            .On(ClearBreakpoints, () => new ClearBreakpointsMsg())
-            .On(ShowCallStack with { Enabled = c.Debugging }, () => new ShowCallStackMsg())
-            .On(ClearWatches, () => new RemoveWatchMsg(null));
-    }
-
-    // While debugging the help bar is the debugger's: these are the keys that matter, and the editor is read-only.
-    private static IReadOnlyList<KeyBinding> DebugHelp(KeyContext c) =>
-    [
-        Continue with { HelpDescription = "continue" },
-        StepOver with { HelpKey = "F10", HelpDescription = "step" },
-        StepInto with { HelpKey = "F11", HelpDescription = "into" },
-        StepOut with { HelpKey = "shift+F11", HelpDescription = "out" },
-        StopDebugging with { HelpDescription = "stop" },
-        ToggleBreakpoint with { Enabled = c.Focus == Pane.Editor, HelpDescription = "breakpoint" },
-        AddWatch with { HelpDescription = "watch" },
-        Cancel with { Enabled = c.Running, HelpDescription = "cancel step" },
-        SwitchFocus with { HelpDescription = "pane" },
-        ToggleTab with { HelpDescription = "tab" },
-    ];
 }

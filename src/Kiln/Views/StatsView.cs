@@ -2,6 +2,7 @@ using ConsoleForge.Layout;
 using ConsoleForge.Styling;
 using ConsoleForge.Widgets;
 
+using Kiln.Keys;
 using Kiln.Stats;
 
 namespace Kiln.Views;
@@ -17,10 +18,10 @@ internal static class StatsView
     }
 
     /// <summary>The tab's body: the lines from the scroll position, as many as fit.</summary>
-    public static IWidget Body(StatsState stats)
+    public static IWidget Body(KilnModel m, StatsState stats)
     {
         var lines = stats.Lines;
-        if (lines.Count == 0) return new TextBlock("No statistics. Alt+S includes STATISTICS IO and TIME with every run.", Theming.Muted);
+        if (lines.Count == 0) return new TextBlock($"No statistics. {m.Press(KeyCommands.ToggleStatistics)} includes STATISTICS IO and TIME with every run.", Theming.Muted);
 
         var first = Math.Clamp(stats.Top, 0, lines.Count - 1);
         var count = Math.Min(Math.Max(1, stats.Viewport), lines.Count - first);

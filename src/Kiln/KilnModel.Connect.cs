@@ -1,6 +1,7 @@
 using ConsoleForge.Core;
 
 using Kiln.Connection;
+using Kiln.Keys;
 
 namespace Kiln;
 
@@ -34,11 +35,13 @@ internal sealed partial record KilnModel
 
     private Step UpdateConnect(IMsg msg)
     {
-        // Ctrl+C quits here, but not in the form, where it is as likely to be a reach for copy.
-        if (msg is KeyMsg { Ctrl: true, Key: ConsoleKey.Q } or KeyMsg { Ctrl: true, Key: ConsoleKey.C } && !(Connect.Phase == ConnectPhase.EditingProfile && msg is KeyMsg { Key: ConsoleKey.C }))
+        // What the letters of the list are for, and quitting, which works in all of it.
+        var command = msg is KeyMsg pressed ? On(Connect.Phase == ConnectPhase.ChoosingProfile ? KeySurface.Connections : KeySurface.Connect, pressed) : null;
+        // Ctrl+C quits here too, but not in the form, where it is as likely to be a reach for copy.
+        if (command == KeyCommands.Quit || (command is null && msg is KeyMsg { Ctrl: true, Key: ConsoleKey.C } && Connect.Phase != ConnectPhase.EditingProfile))
         {
-            // With buffers behind the form Ctrl+Q asks about their unsaved changes like anywhere else; Ctrl+C is the form's.
-            if (Connect.ReturnTo is not null) return msg is KeyMsg { Key: ConsoleKey.Q } ? LeaveForm().QuitRequested() : this;
+            // With buffers behind the form quitting asks about their unsaved changes like anywhere else; Ctrl+C is the form's.
+            if (Connect.ReturnTo is not null) return command == KeyCommands.Quit ? LeaveForm().QuitRequested() : this;
             return (this, Cmd.Quit());
         }
 
@@ -49,18 +52,11 @@ internal sealed partial record KilnModel
         switch (Connect.Phase)
         {
             case ConnectPhase.ChoosingProfile when msg is KeyMsg key:
-                if (key.Key == ConsoleKey.Enter && Connect.Profiles.Count > 0)
-                    return Begin(ConnectionTarget.FromProfile(Connect.Profiles[Connect.ProfileList.SelectedIndex]));
                 var selected = Connect.ProfileList.SelectedIndex;
-                switch (key.Character)
-                {
-                    case 'n' or 'N':
-                        return EditProfile(ProfileForm.New());
-                    case 'e' or 'E' when Connect.Profiles.Count > 0:
-                        return EditProfile(ProfileForm.From(Connect.Profiles[selected], selected));
-                    case 'd' or 'D' when Connect.Profiles.Count > 0:
-                        return this with { Connect = Connect with { Phase = ConnectPhase.ConfirmingDelete, Note = null } };
-                }
+                if (command == KeyCommands.ConnectionNew) return EditProfile(ProfileForm.New());
+                if (command == KeyCommands.ConnectionEdit && Connect.Profiles.Count > 0) return EditProfile(ProfileForm.From(Connect.Profiles[selected], selected));
+                if (command == KeyCommands.ConnectionDelete && Connect.Profiles.Count > 0) return this with { Connect = Connect with { Phase = ConnectPhase.ConfirmingDelete, Note = null } };
+                if (command is null && key.Key == ConsoleKey.Enter && Connect.Profiles.Count > 0) return Begin(ConnectionTarget.FromProfile(Connect.Profiles[selected]));
                 return this with { Connect = Connect with { ProfileList = Connect.ProfileList.HandleKey(key), Note = null } };
 
             case ConnectPhase.ConfirmingDelete when msg is KeyMsg key:
