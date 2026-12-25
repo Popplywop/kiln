@@ -64,6 +64,7 @@ internal static class KilnView
     public const string ExplorerKey = "explorer";
 
     private static readonly StyledText ErrorMarker = new([new StyledSpan("●", Theming.Error)]);
+    private static readonly StyledText WarningMarker = new([new StyledSpan("●", Theming.Warning)]);
     private static readonly StyledText RunErrorMarker = new([new StyledSpan("✗", Theming.Error)]);
     private static readonly StyledText RunningMarker = new([new StyledSpan("▶", Theming.Success)]);
 
@@ -138,7 +139,7 @@ internal static class KilnView
         {
             var line = row + 1;
             if (e.RunErrorLines.Contains(line)) markers[row] = RunErrorMarker;
-            else if (e.ErrorLines.Contains(line)) markers[row] = ErrorMarker;
+            else if (e.ErrorOn(line) is { } error) markers[row] = error.IsWarning ? WarningMarker : ErrorMarker;
             else if (e.RunLines is { } r && line >= r.From && line <= r.To) markers[row] = RunningMarker;
         }
         DebugView.AddMarkers(m, markers, e.ScrollRow, last);

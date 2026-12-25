@@ -73,8 +73,9 @@ internal static class StatusBar
         if (m.Editor.Errors.Count > 0)
         {
             var n = m.Editor.Errors.Count;
-            parts.Add(($"✗ {n} parse error{(n == 1 ? "" : "s")}", Theming.Error));
-            if (m.Editor.ErrorOn(m.Editor.Text.CursorRow + 1) is { } here) parts.Add((here.Message, Theming.Error));
+            var what = m.Editor.Language == Editor.EditorLanguage.Sql ? "parse error" : "problem";
+            parts.Add(($"✗ {n} {what}{(n == 1 ? "" : "s")}", m.Editor.Errors.All(e => e.IsWarning) ? Theming.Warning : Theming.Error));
+            if (m.Editor.ErrorOn(m.Editor.Text.CursorRow + 1) is { } here) parts.Add((here.Message, here.IsWarning ? Theming.Warning : Theming.Error));
         }
 
         var first = m.Editor.Vim is not null;

@@ -1,12 +1,16 @@
 # Settings
 
-Kiln reads `settings.json` from its settings folder. Everything is optional; this shows the defaults:
+"Open settings" in the palette (Ctrl+P), or `:settings`, opens `settings.json`. Save it and it applies at once, in every buffer.
+Only `mouse` waits for the next start.
+
+The file is in the settings folder:
 
 | | Settings folder |
 |---|---|
 | Windows | `%USERPROFILE%\.config\kiln` |
 | Linux | `~/.config/kiln` |
 
+Everything is optional; this shows the defaults:
 
 ```json
 {
@@ -41,7 +45,12 @@ Kiln reads `settings.json` from its settings folder. Everything is optional; thi
 | `keys` | [Your own keys](keys.md#change-a-key) |
 | `explorer.visible` | `null` shows it in windows of 100 columns or more |
 
-Most can be changed from the palette, which saves them for you.
+Most can also be changed from the palette, which saves them for you. That changes the one value in the file and leaves the rest,
+your comments included, as it is.
+
+- Comments (`//` and `/* */`) and a comma after the last value are fine.
+- A wrong name or value is marked at its line, and the status bar says why. The rest of the file still counts.
+- A file that isn't valid JSON is saved but not applied. Kiln doesn't write to it until you have fixed it.
 
 ## Formatting
 

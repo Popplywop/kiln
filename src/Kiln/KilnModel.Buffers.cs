@@ -193,6 +193,7 @@ internal sealed partial record KilnModel
             case Debugging.WatchesEvaluatedMsg m: index = IndexOfRun(m.RunId); break;
             case Debugging.DebugEndedMsg m: index = IndexOfBuffer(m.BufferId); break;
             case HighlightDueMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
+            case SettingsLinkMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
             case HighlightedMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
             case DiagnosticsMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
             case FormattedMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
@@ -357,10 +358,6 @@ internal sealed partial record KilnModel
         model = model.Relayout().Say("Closed " + gone.Editor.DisplayName);
         return (model, Commands.CloseSession(gone.Session, gone.Run?.Handle));
     }
-
-    // Applies a setting that belongs to the window (Vim on or off) to every buffer's editor.
-    private ImmutableList<ScriptBuffer> WithEditors(Func<EditorState, EditorState> change) =>
-        Buffers.Select(b => b with { Editor = change(b.Editor) }).ToImmutableList();
 }
 
 /// <summary>One buffer as the tab strip and picker show it.</summary>

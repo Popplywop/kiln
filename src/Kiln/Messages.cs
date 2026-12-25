@@ -31,11 +31,14 @@ internal sealed record SaveConnectionMsg : IMsg;
 /// <summary>Typing paused: tokenize and parse the buffer as it was at <paramref name="Version"/>.</summary>
 internal sealed record HighlightDueMsg(int Version, int BufferId = 0) : IMsg;
 
-/// <summary>Styled lines for the buffer at <paramref name="Version"/>.</summary>
-internal sealed record HighlightedMsg(int Version, IReadOnlyList<StyledText> Lines, int BufferId = 0) : IMsg;
+/// <summary>Styled lines for the buffer at <paramref name="Version"/>, read as <paramref name="Language"/>: the buffer may have been saved under another extension since.</summary>
+internal sealed record HighlightedMsg(int Version, IReadOnlyList<StyledText> Lines, int BufferId = 0, Editor.EditorLanguage Language = Editor.EditorLanguage.Sql) : IMsg;
 
-/// <summary>Parse errors of the buffer at <paramref name="Version"/>.</summary>
-internal sealed record DiagnosticsMsg(int Version, IReadOnlyList<ScriptError> Errors, int BufferId = 0) : IMsg;
+/// <summary>Parse errors of the buffer at <paramref name="Version"/>, read as <paramref name="Language"/>.</summary>
+internal sealed record DiagnosticsMsg(int Version, IReadOnlyList<ScriptError> Errors, int BufferId = 0, Editor.EditorLanguage Language = Editor.EditorLanguage.Sql) : IMsg;
+
+/// <summary>The buffer's file, <paramref name="Path"/>, turned out to be the settings file under another name (a symbolic link); it is to be read as such.</summary>
+internal sealed record SettingsLinkMsg(string Path, int BufferId = 0) : IMsg;
 
 /// <summary>Format the selection when there is one, the whole buffer otherwise.</summary>
 internal sealed record FormatMsg : IMsg;
@@ -135,7 +138,8 @@ internal sealed record ClockMsg(DateTimeOffset Now) : IMsg;
 internal sealed record SaveMsg : IMsg;
 
 /// <summary>The buffer as it was at <paramref name="Version"/> is on disk at <paramref name="Path"/>.</summary>
-internal sealed record SavedMsg(string Path, int Version, int BufferId = 0) : IMsg;
+/// <remarks><paramref name="Settings"/> is there when that is the settings file: what is then to be applied.</remarks>
+internal sealed record SavedMsg(string Path, int Version, int BufferId = 0, SettingsEditedMsg? Settings = null) : IMsg;
 
 /// <summary>Writing failed.</summary>
 internal sealed record SaveFailedMsg(string Error, int BufferId = 0) : IMsg;
@@ -216,12 +220,6 @@ internal sealed record ToggleVimMsg : IMsg;
 
 /// <summary>Vim's yanks and deletes going to the system clipboard, or not: flip it and remember it.</summary>
 internal sealed record ToggleVimClipboardMsg : IMsg;
-
-/// <summary>The settings were written to disk.</summary>
-internal sealed record SettingsSavedMsg : IMsg;
-
-/// <summary>Writing the settings failed.</summary>
-internal sealed record SettingsSaveFailedMsg(string Error) : IMsg;
 
 // ── Interface ────────────────────────────────────────────────────────────────
 

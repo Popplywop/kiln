@@ -49,6 +49,7 @@ internal enum Pane
 /// <param name="OnWatch">The debugger's Watch tab is in front of the results pane.</param>
 /// <param name="OnCallStack">The debugger's Call stack tab is in front of the results pane.</param>
 /// <param name="Surface">What reads the keys: the window's panes, or a dialog or screen with commands of its own.</param>
+/// <param name="Json">The buffer holds JSON, not a script, so running it is not suggested.</param>
 internal readonly record struct KeyContext(
     Pane Focus, bool Running, bool HasSelection, bool HasRows, bool CanUndo = false, bool CanRedo = false,
     bool Finding = false, bool Replacing = false, VimMode? Vim = null, bool VimBusy = false,
@@ -56,7 +57,7 @@ internal readonly record struct KeyContext(
     bool HasPlan = false, bool OnPlan = false, bool MissingIndex = false, bool ActualPlan = false, bool Completing = false,
     bool ExplorerAvailable = false, bool Errors = false, bool ErrorSelected = false, bool GridFiltered = false, bool OnGrid = false,
     bool Statistics = false, bool HasStats = false, bool Debugging = false, bool NodeOffDatabase = false,
-    bool ExplorerFiltered = false, bool OnWatch = false, bool OnCallStack = false, KeySurface Surface = KeySurface.Window)
+    bool ExplorerFiltered = false, bool OnWatch = false, bool OnCallStack = false, KeySurface Surface = KeySurface.Window, bool Json = false)
 {
     /// <summary>The editor has the keyboard and Vim reads its keys.</summary>
     public bool VimEditing => Vim is not null && Focus == Pane.Editor && !Finding;

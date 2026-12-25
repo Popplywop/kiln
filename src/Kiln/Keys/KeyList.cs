@@ -12,7 +12,7 @@ internal static class KeyList
     [
         ("run", "Run"), ("edit", "Edit"), ("find", "Find and replace"), ("error", "Errors"), ("file", "Files"), ("buffer", "Buffers"), ("connection", "Connections"),
         ("transaction", "Transactions"), ("pane", "Panes"), ("results", "Results"), ("grid", "Results grid"), ("cellViewer", "Cell viewer"), ("plan", "Execution plan"), ("stats", "Statistics"),
-        ("explorer", "Object explorer"), ("debug", "Debugger"), ("activity", "Activity monitor"), ("history", "Query history"), ("settings", "Settings"), ("help", "Help"),
+        ("explorer", "Object explorer"), ("debug", "Debugger"), ("activity", "Activity monitor"), ("history", "Query history"), ("settings", "Settings"), ("palette", "Command palette"), ("help", "Help"), ("app", "Kiln"),
     ];
 
     /// <summary>The list with the keys <paramref name="settings"/> leave in use, a <c>*</c> at those they change, and what is wrong in them.</summary>
@@ -23,7 +23,7 @@ internal static class KeyList
         var table = settings.Keys.Table;
         var text = new StringBuilder();
         text.Append("Every command, its keys and what it does. Change them under \"keys\" in ").Append(path).Append(":\n\n");
-        text.Append("  \"keys\": { \"run.script\": [\"f5\", \"ctrl+e\"], \"file.quit\": [] }\n");
+        text.Append("  \"keys\": { \"run.script\": [\"f5\", \"ctrl+e\"], \"app.quit\": [] }\n");
 
         var problems = KeySettings.Problems(settings);
         if (problems.Count > 0)

@@ -38,7 +38,7 @@ internal static class KeySettings
         {
             if (KeyCommands.Find(property.Name) is not { } command)
             {
-                var near = Closest.To(property.Name, KeyCommands.All.Select(c => c.Name));
+                var near = ClosestName.To(property.Name, KeyCommands.All.Select(c => c.Name));
                 problems.Add(new([Property, property.Name], $"There is no command called \"{property.Name}\"{(near is null ? "; kiln --keys lists them" : $"; did you mean \"{near}\"?")}{(near is null ? "." : "")} It is ignored."));
                 continue;
             }

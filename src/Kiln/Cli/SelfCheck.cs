@@ -98,6 +98,11 @@ internal static class SelfCheck
             var settings = new SettingsStore(Path.Combine(directory, "settings.json"));
             settings.Save(new KilnSettings { Vim = true, Snippets = new Dictionary<string, SnippetSetting?> { ["x"] = new() { Body = "SELECT 1" } }, Keys = KeyOverrides.Parse("""{ "run.script": "f13" }""") });
             Expect(settings.Load(out var problem) is { Vim: true, History: true } s && s.Snippets["x"]?.Body == "SELECT 1" && s.Keys.Table.IsSet(KeyCommands.Run), problem ?? "settings");
+            // Reading value by value goes through the serializer's metadata, which is where an ahead-of-time build differs.
+            var reading = SettingsText.Read("{ \"vmi\": 1, \"maxRows\": \"x\", \"confirmDangerous\": \"never\", \"format\": { \"indent\": 2 }, }");
+            Expect(reading is { Problems.Count: 2, Settings: { ConfirmDangerous: DangerGuard.Never, Format.Indent: 2 } }, reading.Summary ?? "settings problems");
+            new SettingsWriter().Write(settings.Path, new SettingChange(1, ["explorer", "width"], "33"), out _);
+            Expect(settings.Load(out problem) is { Vim: true, Explorer.Width: 33 }, problem ?? "settings change");
 
             var profile = new ConnectionProfile("check", "server", Encrypt: EncryptMode.Strict, Environment: ConnectionEnvironment.Prod);
             var profiles = new ProfileStore(Path.Combine(directory, "connections.json"));

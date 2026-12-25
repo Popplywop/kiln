@@ -164,7 +164,8 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         Debugging: Debugging,
         ExplorerFiltered: Explorer.FilterText.Length > 0,
         OnWatch: Results.Tab == ResultsTab.Watch,
-        OnCallStack: Results.Tab == ResultsTab.CallStack);
+        OnCallStack: Results.Tab == ResultsTab.CallStack,
+        Json: Editor.Language == Kiln.Editor.EditorLanguage.Json);
 
     /// <summary>
     /// The first model for a launch: connecting at once when the target is known (and needs no

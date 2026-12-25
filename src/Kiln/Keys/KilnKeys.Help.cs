@@ -67,7 +67,7 @@ internal static class KeyHints
                 VimMode.CommandLine or VimMode.Search => [new("esc", "normal")],
                 _ => [new("i", "insert"), new(":", "command"), new("/", "search"), new("u", "undo")],
             };
-            return [cancel, .. mode, Key(KeyCommands.Run, "run"), Key(KeyCommands.Save, "save"), Key(KeyCommands.NextPane, "pane"), explorer, palette, quit];
+            return [cancel, .. mode, KeyIf(!c.Json, KeyCommands.Run, "run"), Key(KeyCommands.Save, "save"), Key(KeyCommands.NextPane, "pane"), explorer, palette, quit];
         }
         if (c.Focus == Pane.Explorer)
         {
@@ -84,8 +84,8 @@ internal static class KeyHints
         [
             cancel,
             .. results ? new[] { PaneKey(KeyCommands.ViewCell, "view cell"), PaneKey(KeyCommands.Sort, "sort"), PaneKey(KeyCommands.FilterRows, "filter") } : [],
-            Key(KeyCommands.Run, "run"),
-            Key(KeyCommands.RunStatement, "run statement"),
+            KeyIf(!c.Json, KeyCommands.Run, "run"),
+            KeyIf(!c.Json, KeyCommands.RunStatement, "run statement"),
             Key(KeyCommands.Save, "save"),
             KeyIf(c.Focus == Pane.Editor && c.CanUndo, KeyCommands.Undo, "undo"),
             Key(KeyCommands.NextPane, "pane"),

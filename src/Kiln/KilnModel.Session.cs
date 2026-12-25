@@ -150,11 +150,8 @@ internal sealed partial record KilnModel
     private Step ToggleRestoreSession()
     {
         var on = !StoredSettings.RestoreSession;
-        var settings = StoredSettings with { RestoreSession = on };
-        var next = (this with { StoredSettings = settings }).Say(on ? "Session restore on" : "Session restore off");
-        // Off forgets what is kept, so turning it on again later does not bring back a session from long ago.
-        var session = on ? SessionCommands.Save(SessionFiles, SessionNow()) : SessionCommands.Clear(SessionFiles);
-        return (next with { SessionSavePending = false }, Cmd.Batch(session, Commands.SaveSettings(SettingsPath, settings)));
+        var (next, save) = WithSetting(StoredSettings with { RestoreSession = on }, "restoreSession");
+        return ((next with { SessionSavePending = false }).Say(on ? "Session restore on" : "Session restore off"), Cmd.Batch(SessionKept(on), save));
     }
 
     // ── Buffers that have not connected yet ──────────────────────────────────

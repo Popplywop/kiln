@@ -43,6 +43,7 @@ internal sealed partial record KilnModel
     private Step OpenSnippets()
     {
         if (Focus != Pane.Editor) return Say("Snippets go in the editor.");
+        if (NotAScript() is { } refused) return refused;
         var entries = SnippetList.Select(s => new CommandPaletteEntry(s.Name, s.Description ?? "", Cmd.Msg(new InsertSnippetMsg(s.Name)))).ToList();
         if (entries.Count == 0) return Say("No snippets.");
         return this with { Overlay = new PickerOverlay("Insert snippet", CommandPaletteState.From(entries, Math.Min(entries.Count, 12))) };
@@ -52,6 +53,7 @@ internal sealed partial record KilnModel
     // Insert mode, where the stops are tabbed through.
     private Step InsertSnippet(string name)
     {
+        if (NotAScript() is { } refused) return refused;
         if (SnippetLibrary.Find(SnippetList, name) is not { } snippet) return Say($"No snippet named {name}.", error: true);
         var model = this;
         if (model.Editor.Vim is { } vim && vim.Mode != VimMode.Insert)
@@ -67,7 +69,7 @@ internal sealed partial record KilnModel
     // one before. Null when Tab is not for snippets, which leaves it to the completion list and then the editor.
     private Step? SnippetKey(KeyMsg key)
     {
-        if (key is not { Key: ConsoleKey.Tab, Ctrl: false, Alt: false } || Screen != Screen.Main || Focus != Pane.Editor || Overlay is not null || Find is not null) return null;
+        if (key is not { Key: ConsoleKey.Tab, Ctrl: false, Alt: false } || Screen != Screen.Main || Focus != Pane.Editor || Overlay is not null || Find is not null || Editor.Language != EditorLanguage.Sql) return null;
         if (Editor.Vim is { Mode: not VimMode.Insert }) return null;
 
         if (!key.Shift && !Editor.Text.HasSelection && SnippetTyped() is { } typed)

@@ -122,14 +122,15 @@ public sealed class SnippetCompletionAndSettingsTests : IDisposable
     }
 
     [Fact]
-    public void A_body_that_is_not_text_makes_the_file_ignored_with_the_reason()
+    public void A_body_that_is_not_text_is_reported_and_costs_only_itself()
     {
         Directory.CreateDirectory(_dir);
         var path = Path.Combine(_dir, "settings.json");
         File.WriteAllText(path, """{ "vim": true, "snippets": { "a": { "body": 5 } } }""");
         var settings = new SettingsStore(path).Load(out var problem);
-        Assert.False(settings.Vim);
-        Assert.Contains("settings.json", problem);
+        Assert.True(settings.Vim);
+        Assert.Equal("", settings.Snippets["a"]!.Body);
+        Assert.Equal("settings.json, line 1: \"body\" is a text or a list of lines, not 5; it is ignored.", problem);
     }
 
     [Fact]

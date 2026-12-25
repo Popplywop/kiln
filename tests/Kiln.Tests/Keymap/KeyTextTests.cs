@@ -2,6 +2,8 @@ using ConsoleForge.Core;
 
 using Kiln.Keys;
 
+using Kiln.Settings;
+
 namespace Kiln.Tests.Keymap;
 
 /// <summary>Keys as text, and back.</summary>
@@ -170,5 +172,5 @@ public class KeyTextTests
     [InlineData("debug.stepover", "debug.stepOver")]
     [InlineData("quit", null)]
     [InlineData("something.else.entirely", null)]
-    public void Finds_the_name_that_was_meant(string text, string? expected) => Assert.Equal(expected, Closest.To(text, KeyCommands.All.Select(c => c.Name)));
+    public void Finds_the_name_that_was_meant(string text, string? expected) => Assert.Equal(expected, ClosestName.To(text, KeyCommands.All.Select(c => c.Name)));
 }

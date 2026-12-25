@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
 
 using Kiln.Data.Scripting;
 using Kiln.Keys;
@@ -9,7 +8,8 @@ namespace Kiln.Settings;
 
 /// <summary>
 /// What the user has chosen to keep between runs. A plain value with no passwords or paths worth
-/// protecting; the file is read once at launch and rewritten by a command when a setting changes.
+/// protecting; the file is read at launch and when it is saved in the editor (<see cref="SettingsText"/>), and a setting Kiln
+/// changes itself is changed in its text by a command (<see cref="SettingsWriter"/>).
 /// </summary>
 /// <remarks>
 /// The properties here and in the records below have <c>set</c> only for the generated JSON reader: it gives an
@@ -115,11 +115,11 @@ internal sealed class SnippetBodyConverter : JsonConverter<string>
     {
         if (reader.TokenType == JsonTokenType.String) return reader.GetString() ?? "";
         if (reader.TokenType == JsonTokenType.Null) return "";
-        if (reader.TokenType != JsonTokenType.StartArray) throw new JsonException("A snippet's body is a string or an array of strings.");
+        if (reader.TokenType != JsonTokenType.StartArray) throw new JsonException("a text or a list of lines");
         var lines = new List<string>();
         while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
         {
-            if (reader.TokenType != JsonTokenType.String) throw new JsonException("A snippet's body is a string or an array of strings.");
+            if (reader.TokenType != JsonTokenType.String) throw new JsonException("a text or a list of lines");
             lines.Add(reader.GetString() ?? "");
         }
         return string.Join('\n', lines);
@@ -154,7 +154,7 @@ internal sealed record ExplorerSettings
 /// </summary>
 internal sealed record FormatSettings
 {
-    /// <summary><c>"upper"</c> (default), <c>"lower"</c> or <c>"pascal"</c>; anything else means upper.</summary>
+    /// <summary><c>"upper"</c> (default), <c>"lower"</c> or <c>"pascal"</c>.</summary>
     [JsonConverter(typeof(KeywordCaseConverter))]
     public KeywordCase KeywordCase { get; set; } = KeywordCase.Upper;
 
@@ -177,31 +177,15 @@ internal sealed record FormatSettings
     };
 }
 
-/// <summary>Reads and writes <see cref="KeywordCase"/> as a camelCase word, and reads an unknown word as the default.</summary>
-internal sealed class KeywordCaseConverter : JsonConverter<KeywordCase>
+/// <summary>Reads and writes <see cref="KeywordCase"/> as a camelCase word.</summary>
+internal sealed class KeywordCaseConverter : WordConverter<KeywordCase>;
+
+/// <summary>
+/// <c>settings.json</c> as a whole: read at launch, and written out in full where nobody's text is at stake. A change of one
+/// setting goes through <see cref="SettingsWriter"/>, which keeps the rest of the file as it is.
+/// </summary>
+internal sealed class SettingsStore
 {
-    public override KeywordCase Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
-        reader.TokenType == JsonTokenType.String && Enum.TryParse<KeywordCase>(reader.GetString(), ignoreCase: true, out var value)
-            && Enum.IsDefined(value) ? value : KeywordCase.Upper;
-
-    public override void Write(Utf8JsonWriter writer, KeywordCase value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(JsonNamingPolicy.CamelCase.ConvertName(value.ToString()));
-}
-
-/// <summary>Reads and writes <see cref="KilnSettings"/> as <c>settings.json</c>, next to the saved connections.</summary>
-internal sealed partial class SettingsStore
-{
-    // Generated, not reflection: an ahead-of-time compiled Kiln has none.
-    private static readonly JsonTypeInfo<KilnSettings> Json = new SettingsJson(new JsonSerializerOptions
-    {
-        WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        DefaultIgnoreCondition = JsonIgnoreCondition.Never,
-    }).KilnSettings;
-
-    [JsonSerializable(typeof(KilnSettings))]
-    private sealed partial class SettingsJson : JsonSerializerContext;
-
     /// <summary>A store over <paramref name="path"/>.</summary>
     public SettingsStore(string path)
     {
@@ -217,22 +201,24 @@ internal sealed partial class SettingsStore
         System.IO.Path.GetDirectoryName(Data.Connections.ProfileStore.DefaultPath)!, "settings.json");
 
     /// <summary>
-    /// The settings in the file. A missing file gives the defaults; so does one that cannot be read or
-    /// parsed, with <paramref name="problem"/> saying why, because a preference file is not worth
-    /// refusing to start over.
+    /// The settings in the file. A missing file gives the defaults, and so does one that cannot be read, because a preference
+    /// file is not worth refusing to start over. <paramref name="problem"/> says what is wrong with it: the whole file, or the
+    /// first setting that was not taken as written.
     /// </summary>
     public KilnSettings Load(out string? problem)
     {
         problem = null;
         if (!File.Exists(Path)) return new KilnSettings();
+        var name = System.IO.Path.GetFileName(Path);
         try
         {
-            using var stream = File.OpenRead(Path);
-            return JsonSerializer.Deserialize(stream, Json) ?? new KilnSettings();
+            var reading = SettingsText.Read(SettingsDisk.Read(Path).Text);
+            if (reading.Summary is { } summary) problem = $"{name}, {summary}" + (reading.Fault is null ? "" : " The defaults are used until it is fixed.");
+            return reading.Settings;
         }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            problem = $"Ignoring {System.IO.Path.GetFileName(Path)}: {e.Message}";
+            problem = $"Ignoring {name}: {e.Message}";
             return new KilnSettings();
         }
     }
@@ -241,12 +227,6 @@ internal sealed partial class SettingsStore
     public void Save(KilnSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        var full = System.IO.Path.GetFullPath(Path);
-        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(full)!);
-
-        // A sibling then a rename, so a crash never leaves half a file.
-        var temp = full + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(settings, Json));
-        File.Move(temp, full, overwrite: true);
+        SettingsDisk.Replace(Path, SettingsText.Write(settings), SettingsDisk.Utf8);
     }
 }

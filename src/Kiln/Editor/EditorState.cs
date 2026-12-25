@@ -63,6 +63,12 @@ internal sealed record EditorState
     /// <summary>File the buffer was loaded from or saved to; null for a new buffer.</summary>
     public string? Path { get; init; }
 
+    /// <summary>Whether the file is <c>settings.json</c> reached by another name (a symbolic link), which its path alone does not show.</summary>
+    public bool IsSettingsFile { get; init; }
+
+    /// <summary>What the text is. Whatever is about T-SQL asks this first.</summary>
+    public EditorLanguage Language => IsSettingsFile ? EditorLanguage.Json : EditorLanguages.Of(Path);
+
     /// <summary>Line ending the file uses, kept so saving does not rewrite every line.</summary>
     public string Newline { get; init; } = "\n";
 
@@ -352,6 +358,70 @@ internal sealed record EditorState
         SavedLines = version == Version ? Text.Lines : null,
         AtSavedText = version == Version,
     };
+
+    // ── Kiln's own edits of the settings file ────────────────────────────────
+
+    /// <summary>
+    /// The buffer with its text replaced by <paramref name="text"/>, which differs in one place: one undo step, and the cursor,
+    /// the selection and the window stay on the text they were on.
+    /// </summary>
+    private EditorState WithTextReplaced(string text)
+    {
+        var old = FullText;
+        text = text.ReplaceLineEndings("\n");
+        if (text == old) return this;
+        var shorter = Math.Min(old.Length, text.Length);
+        var before = old.AsSpan().CommonPrefixLength(text);
+        var after = 0;
+        while (after < shorter - before && old[^(after + 1)] == text[^(after + 1)]) after++;
+
+        var next = KilnModel.Replaced(Text, text);
+        (int Row, int Col) Moved(int row, int col)
+        {
+            var offset = OffsetOf(row, col);
+            if (offset > before) offset = offset >= old.Length - after ? offset + text.Length - old.Length : Math.Min(offset, text.Length - after);
+            var line = text.AsSpan(0, offset).Count('\n');
+            return (line, offset - (text.AsSpan(0, offset).LastIndexOf('\n') + 1));
+        }
+
+        var (cursorRow, cursorCol) = Moved(Text.CursorRow, Text.CursorCol);
+        next = next with { CursorRow = cursorRow, CursorCol = cursorCol };
+        // After the cursor: an anchor where the cursor still is would be dropped as no selection.
+        if (Text.SelectionAnchor is { } anchor) next = next with { SelectionAnchor = Moved(anchor.Row, anchor.Col) };
+        var top = Moved(Math.Min(ScrollRow, Text.Lines.Count - 1), 0).Row;
+        return (With(next, out _) with { ScrollRow = top }).Reveal();
+    }
+
+    /// <summary>
+    /// The buffer with a change Kiln is also making in the file itself. A buffer without unsaved changes stays without;
+    /// <see cref="SavedLines"/> stay the old ones until the file is written, for <see cref="WithoutSave"/>.
+    /// </summary>
+    public EditorState WithKilnsEdit(string text)
+    {
+        var next = WithTextReplaced(text);
+        return IsDirty ? next : next with { SavedVersion = next.Version };
+    }
+
+    /// <summary>That change did not get into the file: a buffer said to have no unsaved changes has one.</summary>
+    public EditorState WithoutSave() =>
+        IsDirty || SavedLines is null || SameLines(Text.Lines, SavedLines) ? this : this with { SavedVersion = -1, AtSavedText = false };
+
+    /// <summary>Whether the text is <paramref name="fileText"/>, line endings aside.</summary>
+    public bool Holds(string fileText) => FullText == fileText.ReplaceLineEndings("\n");
+
+    /// <summary>
+    /// The buffer now that its file is known to read <paramref name="fileText"/>. The same text is saved text. With
+    /// <paramref name="adopt"/> a buffer without unsaved changes takes over what differs (someone else edited the file), and one
+    /// with them learns what it would be going back to.
+    /// </summary>
+    public EditorState MatchedTo(string fileText, bool adopt)
+    {
+        if (Holds(fileText)) return this with { SavedVersion = Version, SavedLines = Text.Lines, AtSavedText = true };
+        if (!adopt) return this;
+        if (IsDirty) return this with { SavedLines = Open(Path, fileText).SavedLines };
+        var next = WithTextReplaced(fileText);
+        return next with { Newline = Open(Path, fileText).Newline, SavedVersion = next.Version, SavedLines = next.Text.Lines, AtSavedText = true };
+    }
 
     // ── Vim ──────────────────────────────────────────────────────────────────
 

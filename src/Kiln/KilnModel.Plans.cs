@@ -19,6 +19,7 @@ internal sealed partial record KilnModel
 
     private Step EstimatedPlan(bool statement)
     {
+        if (NotAScript() is { } refused) return refused;
         if (statement)
             return PlanStatement() is { } p ? StartRun(p.Script, p.StartLine, p.LastLine, PlanMode.Estimated) : Say("No statement under the cursor.");
         var all = PlanScript();

@@ -38,8 +38,8 @@ internal static class KeyCommands
         new("run.cancel", KilnKeys.Cancel, new CancelRunMsg()) { Offered = c => c.Running },
         new("run.script", KilnKeys.Run, new RunScriptMsg()),
         new("run.statement", KilnKeys.RunStatement, new RunStatementMsg()),
-        new("run.estimatedPlan", KilnKeys.EstimatedPlan, new EstimatedPlanMsg()) { Offered = c => !c.Running },
-        new("run.estimatedStatementPlan", KilnKeys.EstimatedStatementPlan, new EstimatedStatementPlanMsg()) { Offered = c => !c.Running },
+        new("plan.estimate", KilnKeys.EstimatedPlan, new EstimatedPlanMsg()) { Offered = c => !c.Running },
+        new("plan.estimateStatement", KilnKeys.EstimatedStatementPlan, new EstimatedStatementPlanMsg()) { Offered = c => !c.Running },
         new("run.toggleActualPlan", KilnKeys.ToggleActualPlan(false), new ToggleActualPlanMsg())
         {
             About = "include the actual plan with every run, or stop",
@@ -125,9 +125,9 @@ internal static class KeyCommands
         new("settings.toggleAutocomplete", KilnKeys.ToggleAutocomplete, new ToggleAutocompleteMsg()),
         new("settings.toggleVim", KilnKeys.ToggleVim, new ToggleVimMsg()),
         new("settings.toggleVimClipboard", KilnKeys.ToggleVimClipboard, new ToggleVimClipboardMsg()),
-        new("help.commands", KilnKeys.Palette, new OpenPaletteMsg()) { About = "list every command (the palette)" },
+        new("palette.open", KilnKeys.Palette, new OpenPaletteMsg()) { About = "list every command (the palette)" },
         new("help.keys", KilnKeys.ListKeys, new ListKeysMsg()) { About = "list every command and its keys in a new buffer" },
-        new("file.quit", KilnKeys.Quit, new QuitRequestedMsg()) { Elsewhere = c => c.Surface is KeySurface.Connections or KeySurface.Connect },
+        new("app.quit", KilnKeys.Quit, new QuitRequestedMsg()) { Elsewhere = c => c.Surface is KeySurface.Connections or KeySurface.Connect },
 
         InGrid("grid.copyCell", KilnKeys.CopyCell, new CopyCellMsg()),
         InGrid("grid.copyRowWithHeaders", KilnKeys.CopyRowWithHeaders, new CopyRowMsg(true)),
@@ -171,6 +171,7 @@ internal static class KeyCommands
         new("edit.expandStar", KilnKeys.ExpandStar, new ExpandStarMsg()) { Offered = Editing },
         new("edit.showHover", KilnKeys.Hover, new HoverMsg()) { About = "what is the name under the cursor?", Offered = Editing },
         new("settings.toggleCursorLine", KilnKeys.ToggleCursorLine, new ToggleCursorLineMsg()),
+        new("settings.open", KilnKeys.OpenSettings, new OpenSettingsMsg()),
 
         // From here on nothing is in the palette: nine entries for the buffers would fill it, and the rest are keys of one place.
         .. Enumerable.Range(1, 9).Select(GoToBuffer),
@@ -202,8 +203,8 @@ internal static class KeyCommands
 
     // Those the rest of Kiln asks for by hand: to read a dialog's key, or to say in a sentence which key does something.
     private static KeyCommand Get(string name) => ByName[name];
-    public static readonly KeyCommand Cancel = Get("run.cancel"), Run = Get("run.script"), RunStatement = Get("run.statement"), EstimatedPlan = Get("run.estimatedPlan"),
-        ToggleActualPlan = Get("run.toggleActualPlan"), ToggleStatistics = Get("run.toggleStatistics"), Export = Get("results.export"), Commands = Get("help.commands"), Quit = Get("file.quit");
+    public static readonly KeyCommand Cancel = Get("run.cancel"), Run = Get("run.script"), RunStatement = Get("run.statement"), EstimatedPlan = Get("plan.estimate"),
+        ToggleActualPlan = Get("run.toggleActualPlan"), ToggleStatistics = Get("run.toggleStatistics"), Export = Get("results.export"), Commands = Get("palette.open"), Quit = Get("app.quit");
     public static readonly KeyCommand StartDebugging = Get("debug.start"), Continue = Get("debug.continue"), StopDebugging = Get("debug.stop"), StepOver = Get("debug.stepOver"),
         StepInto = Get("debug.stepInto"), StepOut = Get("debug.stepOut"), ToggleBreakpoint = Get("debug.toggleBreakpoint"), AddWatch = Get("debug.addWatch"),
         RemoveWatch = Get("debug.removeWatch"), ShowWatchRows = Get("debug.showWatchRows"), ShowFrame = Get("debug.showFrame");

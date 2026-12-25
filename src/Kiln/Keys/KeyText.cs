@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text;
 
+using Kiln.Settings;
+
 namespace Kiln.Keys;
 
 /// <summary>
@@ -144,7 +146,7 @@ internal static class KeyText
         {
             // "ctrl-f5" is how some write it.
             if (rest.Contains('-', StringComparison.Ordinal) && TryParse(text.Replace('-', '+'), out var dashed, out _)) error = $"is not a key; write \"{Setting(dashed)}\"";
-            else error = "is not a key" + (Closest.To(rest, Keys.Keys) is { } near ? $"; did you mean \"{Setting(new KeyChord(Keys[near], '\0', ctrl, shift, alt))}\"?" : "");
+            else error = "is not a key" + (ClosestName.To(rest, Keys.Keys) is { } near ? $"; did you mean \"{Setting(new KeyChord(Keys[near], '\0', ctrl, shift, alt))}\"?" : "");
             return false;
         }
         chord = new KeyChord(key, '\0', ctrl, shift, alt);

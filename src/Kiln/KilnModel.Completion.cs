@@ -189,11 +189,11 @@ internal sealed partial record KilnModel
     private Step ToggleAutocomplete()
     {
         var on = !StoredSettings.Autocomplete;
-        var settings = StoredSettings with { Autocomplete = on };
-        var next = (this with { StoredSettings = settings, Completion = on ? Completion : null }).Say(on ? "Autocomplete on" : "Autocomplete off");
+        var (changed, save) = WithSetting(StoredSettings with { Autocomplete = on }, "autocomplete");
+        var next = (changed with { Completion = on ? Completion : null }).Say(on ? "Autocomplete on" : "Autocomplete off");
         // Turning it on is also the moment to read the schema it needs.
         var (model, load) = on ? next.SchemaRequested(force: false, announce: false) : (next, null);
-        return (model, Cmd.Batch(load, Commands.SaveSettings(SettingsPath, settings)));
+        return (model, Cmd.Batch(load, save));
     }
 
     // ── Opening, filtering, picking ──────────────────────────────────────────
@@ -201,6 +201,7 @@ internal sealed partial record KilnModel
     /// <summary>What completion offers at the cursor, as a list ready to show, or null when there is nothing.</summary>
     internal CompletionState? CompletionAtCursor()
     {
+        if (Editor.Language != Kiln.Editor.EditorLanguage.Sql) return null;
         var text = Editor.FullText;
         var offset = Editor.CursorOffset;
         var result = SqlCompleter.Complete(text, offset, CurrentSchema, CompletionOptionsNow());
@@ -216,6 +217,7 @@ internal sealed partial record KilnModel
     private Step Complete()
     {
         if (Focus != Pane.Editor) return this;
+        if (NotAScript() is { } refused) return refused;
         // With the setting off the schema has not been read; asking for the list is the reason to.
         var known = CompletionKey is { } key && Schemas.ContainsKey(key);
         var (model, load) = known ? (this, null) : SchemaRequested(force: true, announce: false);

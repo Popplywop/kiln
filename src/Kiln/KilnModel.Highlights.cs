@@ -14,7 +14,7 @@ internal sealed partial record KilnModel
 
     /// <summary>The cursor line on or off, remembered for the next launch.</summary>
     internal Step SetCursorLine(bool on) =>
-        Remember(this, StoredSettings with { CursorLine = on }, on ? "Cursor line on" : "Cursor line off");
+        Remember(this, StoredSettings with { CursorLine = on }, on ? "Cursor line on" : "Cursor line off", "cursorLine");
 
     /// <summary>
     /// <c>:set cursorline</c> and its kin, with Vim's short name <c>cul</c>: on, off (<c>no</c>), flipped (<c>!</c> or <c>inv</c>),

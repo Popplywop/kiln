@@ -98,6 +98,11 @@ Same rules as ConsoleForge, applied to an app:
   released), its default keys, and when it works. The key map, palette, conflicts, `kiln --keys` and the test of
   `docs/keys.md` come from that list. Keys are the user's to change, so no text names one: use `Press` or `KeyLine`, and in
   a dialog ask `On(surface, key)` which command a key is. Typing, moving and a dialog's Enter, Esc and answers are fixed.
+- **settings.json is the user's text.** It is only ever changed one value at a time, in the text (`SettingsText.Set`), and only
+  by `SettingsWriter`; never parse it and write it out again. A handler that changes a setting calls `WithSetting(settings, path)`,
+  which puts it in force, in the file and in the buffer that has the file open. Code reads settings from `StoredSettings` when it
+  needs them; one that is copied elsewhere must be carried over in `WithSettingsApplied`, or saving the file does not apply it.
+- **A buffer may not be SQL.** `Editor.Language` says so; a command about T-SQL starts with `NotAScript()`.
 - **T-SQL is parsed with ScriptDom**, not regexes: `GO` batches, the statement under the
   cursor, and later formatting and validation.
 

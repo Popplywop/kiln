@@ -67,7 +67,7 @@ public sealed class KeySettingsTests : IDisposable
         foreach (var command in KeyCommands.All)
         {
             var settings = Settings($$"""{ "{{command.Name}}": "f19" }""");
-            Assert.All(KeySettings.Problems(settings), p => Assert.True(command.Name == "help.commands" && p.IsWarning, p.Message));
+            Assert.All(KeySettings.Problems(settings), p => Assert.True(command.Name == "palette.open" && p.IsWarning, p.Message));
             var table = settings.Keys.Table;
             for (var i = 0; i < states.Count; i++)
             {
@@ -89,7 +89,7 @@ public sealed class KeySettingsTests : IDisposable
     // The window asks the map and the dialogs ask Find: they have to say the same.
     [Theory]
     [InlineData("{}")]
-    [InlineData("""{ "run.script": "f9", "debug.stepOver": "f5", "grid.sort": "f10", "edit.copy": "ctrl+p", "results.nextSet": ["n", "alt+n"], "help.commands": [], "buffer.close": "ctrl+u", "pane.next": "alt+c" }""")]
+    [InlineData("""{ "run.script": "f9", "debug.stepOver": "f5", "grid.sort": "f10", "edit.copy": "ctrl+p", "results.nextSet": ["n", "alt+n"], "palette.open": [], "buffer.close": "ctrl+u", "pane.next": "alt+c" }""")]
     public void The_map_and_the_lookup_agree(string json)
     {
         var table = Table(json);
@@ -316,14 +316,14 @@ public sealed class KeySettingsTests : IDisposable
     // ── The palette ──────────────────────────────────────────────────────────
 
     [Theory]
-    [InlineData("""{ "help.commands": [] }""", "F1")]
-    [InlineData("""{ "help.commands": "ctrl+shift+p" }""", "ctrl+shift+p/F1")]
-    [InlineData("""{ "help.commands": [], "run.script": "f1" }""", "F1")]
+    [InlineData("""{ "palette.open": [] }""", "F1")]
+    [InlineData("""{ "palette.open": "ctrl+shift+p" }""", "ctrl+shift+p/F1")]
+    [InlineData("""{ "palette.open": [], "run.script": "f1" }""", "F1")]
     [InlineData("""{ "run.script": "f1", "file.save": "ctrl+p" }""", "F1")]
     public void The_palette_always_has_a_key(string json, string label)
     {
         var settings = Settings(json);
-        Assert.Contains(KeySettings.Problems(settings), p => p.IsWarning && p.Path[1] == "help.commands" && p.Message.Contains("F1", StringComparison.Ordinal));
+        Assert.Contains(KeySettings.Problems(settings), p => p.IsWarning && p.Path[1] == "palette.open" && p.Message.Contains("F1", StringComparison.Ordinal));
         foreach (var c in KeyContexts.All.Where(c => c.Surface == KeySurface.Window))
         {
             var map = KilnKeys.For(c, settings.Keys.Table);
@@ -338,7 +338,7 @@ public sealed class KeySettingsTests : IDisposable
         var table = Table("""{ "run.script": "f1" }""");
         Assert.IsType<RunScriptMsg>(KilnKeys.For(Editor, table).Handle(Press("f1")));
         Assert.IsType<OpenPaletteMsg>(KilnKeys.For(Editor, table).Handle(Press("ctrl+p")));
-        Assert.IsType<RunScriptMsg>(KilnKeys.For(Editor, Table("""{ "run.script": "f1", "help.commands": "f13" }""")).Handle(Press("f1")));
+        Assert.IsType<RunScriptMsg>(KilnKeys.For(Editor, Table("""{ "run.script": "f1", "palette.open": "f13" }""")).Handle(Press("f1")));
     }
 
     // ── Terminals and Vim ────────────────────────────────────────────────────
@@ -389,11 +389,11 @@ public sealed class KeySettingsTests : IDisposable
     public void Another_setting_saved_keeps_the_keys_as_they_were_written()
     {
         var store = new SettingsStore(Path.Combine(_dir, "settings.json"));
-        File.WriteAllText(store.Path, """{ "vim": true, "keys": { "run.script": ["f13", 5], "run.scirpt": "x", "file.quit": null } }""");
+        File.WriteAllText(store.Path, """{ "vim": true, "keys": { "run.script": ["f13", 5], "run.scirpt": "x", "app.quit": null } }""");
         var loaded = store.Load(out var problem);
-        Assert.Null(problem);
+        Assert.Contains("line 1: 5 is not a key", problem, StringComparison.Ordinal);
         Assert.Equal("f13", InUse(loaded.Keys.Table, "run.script"));
-        Assert.Equal("", InUse(loaded.Keys.Table, "file.quit"));
+        Assert.Equal("", InUse(loaded.Keys.Table, "app.quit"));
 
         store.Save(loaded with { Vim = false });
         var again = store.Load(out _);
@@ -403,15 +403,16 @@ public sealed class KeySettingsTests : IDisposable
     }
 
     [Theory]
-    [InlineData("""{ "vim": true, "keys": null }""")]
-    [InlineData("""{ "vim": true, "keys": 5 }""")]
-    [InlineData("""{ "vim": true, "keys": { "run.script": { "a": [] } } }""")]
-    public void Nothing_in_keys_costs_the_rest_of_the_file(string json)
+    [InlineData("""{ "vim": true, "keys": null }""", null)]
+    [InlineData("""{ "vim": true, "keys": 5 }""", "\"keys\" is an object")]
+    [InlineData("""{ "vim": true, "keys": { "run.script": { "a": [] } } }""", "run.script")]
+    public void Nothing_in_keys_costs_the_rest_of_the_file(string json, string? reported)
     {
         var store = new SettingsStore(Path.Combine(_dir, "settings.json"));
         File.WriteAllText(store.Path, json);
         var loaded = store.Load(out var problem);
-        Assert.Null(problem);
+        if (reported is null) Assert.Null(problem);
+        else Assert.Contains(reported, problem, StringComparison.Ordinal);
         Assert.True(loaded.Vim);
         Assert.Equal("f5, ctrl+e", InUse(loaded.Keys.Table, "run.script"));
     }
@@ -436,10 +437,10 @@ public sealed class KeySettingsTests : IDisposable
     [Fact]
     public void The_list_has_every_command_the_keys_in_use_and_what_is_wrong()
     {
-        var text = KeyList.Text(Settings("""{ "run.script": "f13", "run.scirpt": "f5", "file.quit": [] }"""), "/x/settings.json");
+        var text = KeyList.Text(Settings("""{ "run.script": "f13", "run.scirpt": "f5", "app.quit": [] }"""), "/x/settings.json");
         Assert.All(KeyCommands.All, c => Assert.Contains($" {c.Name} ", text));
         Assert.Matches("(?m)^\\* run\\.script +f13 +run script or selection$", text);
-        Assert.Matches("(?m)^\\* file\\.quit +quit$", text);
+        Assert.Matches("(?m)^\\* app\\.quit +quit$", text);
         Assert.Matches("(?m)^  file\\.save +ctrl\\+s +save$", text);
         Assert.Contains("run.scirpt: There is no command", text);
         Assert.Contains("/x/settings.json", text);

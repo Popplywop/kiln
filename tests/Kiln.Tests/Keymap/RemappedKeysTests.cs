@@ -313,7 +313,7 @@ public partial class RemappedKeysTests
     public void The_connect_screen_takes_its_new_keys_and_can_always_be_left()
     {
         ConnectionProfile[] saved = [new("dev", "localhost")];
-        var m = With(KilnModel.Start(ConnectState.Choose(saved), new EditorState()) with { Width = 120, Height = 30 }, """{ "connection.new": "+", "connection.delete": "delete", "file.quit": "f13" }""");
+        var m = With(KilnModel.Start(ConnectState.Choose(saved), new EditorState()) with { Width = 120, Height = 30 }, """{ "connection.new": "+", "connection.delete": "delete", "app.quit": "f13" }""");
         Assert.Equal(ConnectPhase.EditingProfile, Press(m, "+").Connect.Phase);
         Assert.Equal(ConnectPhase.ChoosingProfile, Press(m, "n").Connect.Phase);
         Assert.Equal(ConnectPhase.ConfirmingDelete, Press(m, "delete").Connect.Phase);
@@ -324,7 +324,7 @@ public partial class RemappedKeysTests
         Assert.NotNull(Step(m, new KeyMsg(ConsoleKey.F13, null)).Cmd);
         Assert.Null(Step(m, new KeyMsg(ConsoleKey.Q, '\x11', Ctrl: true)).Cmd);
         Assert.NotNull(Step(m, new KeyMsg(ConsoleKey.C, '\x03', Ctrl: true)).Cmd);
-        Assert.Contains("ctrl+c quit", Screen(With(m, """{ "file.quit": [] }""")));
+        Assert.Contains("ctrl+c quit", Screen(With(m, """{ "app.quit": [] }""")));
 
         var none = With(KilnModel.Start(ConnectState.Choose([]), new EditorState()) with { Width = 120, Height = 30 }, """{ "connection.new": [] }""");
         Assert.Contains("Start Kiln with", Screen(none));
@@ -334,7 +334,7 @@ public partial class RemappedKeysTests
     [Fact]
     public void An_open_dialog_has_the_keys_whatever_they_were_given()
     {
-        var m = With(Editing(), """{ "run.script": "f13", "help.commands": "f14" }""");
+        var m = With(Editing(), """{ "run.script": "f13", "palette.open": "f14" }""");
         var palette = Press(m, "f14");
         Assert.IsType<PaletteOverlay>(palette.Overlay);
         Assert.Null(Press(palette, "f13").Run);

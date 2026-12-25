@@ -13,7 +13,7 @@ Every key below can be changed in [`settings.json`](settings.md), by the command
   "keys": {
     "run.script": "ctrl+enter",
     "debug.stepOver": ["f10", "alt+n"],
-    "file.quit": []
+    "app.quit": []
   }
 }
 ```
@@ -69,8 +69,8 @@ One without a key is in the palette.
 | F5, Ctrl+E | Run the selection or script | `run.script` |
 | F8, Ctrl+Enter | Run the statement under the cursor | `run.statement` |
 | Esc, Ctrl+C | Cancel | `run.cancel` |
-| Ctrl+L | Estimated plan | `run.estimatedPlan` |
-| | Estimated plan of the statement | `run.estimatedStatementPlan` |
+| Ctrl+L | Estimated plan | `plan.estimate` |
+| | Estimated plan of the statement | `plan.estimateStatement` |
 | Alt+M | Actual plan with every run | `run.toggleActualPlan` |
 | Alt+S | IO and time with every run | `run.toggleStatistics` |
 | | Query timeout for this buffer | `run.setTimeout` |
@@ -122,7 +122,7 @@ One without a key is in the palette.
 |---|---|---|
 | Ctrl+O | Open | `file.open` |
 | Ctrl+S | Save | `file.save` |
-| Ctrl+Q | Quit | `file.quit` |
+| Ctrl+Q | Quit | `app.quit` |
 | Ctrl+N, Ctrl+T | New | `buffer.new` |
 | Ctrl+W | Close | `buffer.close` |
 | Ctrl+PageDown, Ctrl+Tab | Next | `buffer.next` |
@@ -241,9 +241,10 @@ One without a key is in the palette.
 
 | Keys | Does | Name |
 |---|---|---|
-| Ctrl+P, F1 | List every command (the palette) | `help.commands` |
+| Ctrl+P, F1 | List every command (the palette) | `palette.open` |
 | | List every key in a new buffer | `help.keys` |
 | | Vim keys on or off | `settings.toggleVim` |
+| | Open `settings.json` | `settings.open` |
 | | Vim shares the clipboard, or not | `settings.toggleVimClipboard` |
 | | The list opens by itself, or not | `settings.toggleAutocomplete` |
 | | Tint the cursor's line, or not | `settings.toggleCursorLine` |

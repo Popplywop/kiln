@@ -14,6 +14,7 @@ internal sealed partial record KilnModel
     internal Step Format(bool selection)
     {
         if (Focus != Pane.Editor) return this;
+        if (NotAScript() is { } refused) return refused;
         if (Debugging) return Say(ReadOnlyWhileDebugging);
         if (string.IsNullOrWhiteSpace(Editor.FullText)) return Say("Nothing to format.");
         return (this, Formatting.Run(PlanFormat(selection), ActiveId));

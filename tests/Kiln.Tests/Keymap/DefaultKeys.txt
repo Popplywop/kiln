@@ -113,6 +113,7 @@ palette: alt+F12/alt+p | peek definition | PeekDefinitionMsg { }
 palette: alt+x | expand * to columns | ExpandStarMsg { }
 palette: alt+k | hover info | HoverMsg { }
 palette:  | toggle cursor line | ToggleCursorLineMsg { }
+palette:  | open settings (settings.json) | OpenSettingsMsg { }
 help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
 ## Editor, running
 - ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
@@ -649,6 +650,7 @@ palette: alt+F12/alt+p | peek definition | PeekDefinitionMsg { }
 palette: alt+x | expand * to columns | ExpandStarMsg { }
 palette: alt+k | hover info | HoverMsg { }
 palette:  | toggle cursor line | ToggleCursorLineMsg { }
+palette:  | open settings (settings.json) | OpenSettingsMsg { }
 help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
 ## Editor with Vim, running
 - ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
@@ -1130,6 +1132,7 @@ palette:  | set max rows… | PromptMaxRowsMsg { }
 palette: alt+s | include statistics IO/TIME (off) | ToggleStatisticsMsg { }
 palette: alt+t | activity monitor… | ActivityMsg { }
 palette:  | toggle cursor line | ToggleCursorLineMsg { }
+palette:  | open settings (settings.json) | OpenSettingsMsg { }
 help: enter view cell · s sort · / filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
 ## Grid, running
 - CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
@@ -1398,6 +1401,7 @@ palette:  | set max rows… | PromptMaxRowsMsg { }
 palette: alt+s | include statistics IO/TIME (off) | ToggleStatisticsMsg { }
 palette: alt+t | activity monitor… | ActivityMsg { }
 palette:  | toggle cursor line | ToggleCursorLineMsg { }
+palette:  | open settings (settings.json) | OpenSettingsMsg { }
 help: F5 run · F8 run statement · ctrl+s save · F6 pane · m index script · F7 tab · [ ] set · ctrl+p commands · ctrl+q quit
 ## Plan, running
 - CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
@@ -1654,6 +1658,7 @@ palette:  | set max rows… | PromptMaxRowsMsg { }
 palette: alt+s | include statistics IO/TIME (off) | ToggleStatisticsMsg { }
 palette: alt+t | activity monitor… | ActivityMsg { }
 palette:  | toggle cursor line | ToggleCursorLineMsg { }
+palette:  | open settings (settings.json) | OpenSettingsMsg { }
 help:  view cell ·  sort ·  filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
 ## Another results tab, running
 - CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
@@ -1919,6 +1924,7 @@ palette:  | set max rows… | PromptMaxRowsMsg { }
 palette: alt+s | include statistics IO/TIME (off) | ToggleStatisticsMsg { }
 palette: alt+t | activity monitor… | ActivityMsg { }
 palette:  | toggle cursor line | ToggleCursorLineMsg { }
+palette:  | open settings (settings.json) | OpenSettingsMsg { }
 help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
 ## Explorer, running
 - ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
@@ -2386,4 +2392,4 @@ help: s select · S select + run · c script · n new query · i insert name · 
 + help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · shift+F9 watch · esc cancel step · F6 pane · F7 tab
 
 # 4480 combinations
-4F953F431B59E416EC9D940A664934E1B9E514EBB7CA2060359C8B214A775975
+A0F277E5A84857E1533A69DBBFC533895A90E48348C7587A0CD24104779FAEF7

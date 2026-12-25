@@ -67,6 +67,7 @@ Keys you [set yourself](keys.md#change-a-key) follow the same rule: Vim's come f
 | `:fmt`, `:snippet name` | Format, insert a snippet |
 | `:activity` | Activity monitor |
 | `:keys` | Every command and its keys |
+| `:settings` | Open [`settings.json`](settings.md) |
 
 **Debugging**
 
