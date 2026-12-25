@@ -17,10 +17,14 @@ internal static class KeySettings
     public static IReadOnlyList<SettingsProblem> Problems(KilnSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        return settings.Vim ? [.. settings.Keys.Problems, .. VimProblems(settings.Keys.Table)] : settings.Keys.Problems;
+        return settings.Keys.Problems(settings.Vim);
     }
 
-    /// <summary>The table and the problems of the <c>keys</c> object <paramref name="json"/>; null is an absent one.</summary>
+    /// <summary>What the keys of <paramref name="table"/> do to each other, with Vim's keys on or off: that decides which commands can work at the same time.</summary>
+    internal static IReadOnlyList<SettingsProblem> Clashes(KeyTable table, bool vim) =>
+        !table.IsCustom ? [] : [.. Conflicts(table, vim), .. F1Kept(table, vim), .. vim ? VimProblems(table) : []];
+
+    /// <summary>The table of the <c>keys</c> object <paramref name="json"/>, and what is wrong in how it is written; null is an absent one.</summary>
     internal static (KeyTable Table, IReadOnlyList<SettingsProblem> Problems) Read(string? json)
     {
         if (json is null) return (KeyTable.Default, []);
@@ -47,10 +51,7 @@ internal static class KeySettings
             else keys.Remove(command.Name);
         }
 
-        var table = keys.Count == 0 ? KeyTable.Default : new KeyTable(keys);
-        problems.AddRange(Conflicts(table));
-        problems.AddRange(F1Kept(table, vim: false));
-        return (table, problems);
+        return (keys.Count == 0 ? KeyTable.Default : new KeyTable(keys), problems);
     }
 
     // ── One command's keys ───────────────────────────────────────────────────
@@ -127,7 +128,7 @@ internal static class KeySettings
 
     // For every key of every command: whether it does the command in each of the states it could, by asking the table what it
     // does. A default loses to a key that was given away; of two commands given the same one, the first in the list has it.
-    private static IEnumerable<SettingsProblem> Conflicts(KeyTable table)
+    private static IEnumerable<SettingsProblem> Conflicts(KeyTable table, bool vim)
     {
         var given = table.Given.ToList();
         var said = new HashSet<(KeyCommand Winner, KeyCommand Loser, KeyChord Key)>();
@@ -139,7 +140,7 @@ internal static class KeySettings
                 foreach (var press in key.Chord.Presses().Where(p => given.Any(g => !ReferenceEquals(g.Key, key) && g.Key.Matches(p))))
                 {
                     var exact = press == key.Chord.Press();
-                    foreach (var c in KeyContexts.With(vim: false).Where(c => IsHeard(loser, key, c)))
+                    foreach (var c in KeyContexts.With(vim).Where(c => IsHeard(loser, key, c)))
                     {
                         if (table.Find(press, c) is not { } winner || ReferenceEquals(winner, loser)) continue;
                         var taken = given.FirstOrDefault(g => ReferenceEquals(g.Command, winner) && g.Key.Matches(press)).Key;
@@ -152,7 +153,7 @@ internal static class KeySettings
                             yield return Warning(loser, exact ? $"{name} is also given to {winner.Name}, which has it wherever both work."
                                 : $"{name} is also given to {winner.Name}, as {KeyText.Title(taken.Chord)}: many terminals send the same for both.");
                         else
-                            yield return Warning(winner, exact ? $"{name} is taken from {loser.Name} ({loser.About}), which {Left(table.InUse(loser), key.Chord)}."
+                            yield return Warning(winner, exact ? $"{name} is taken from {loser.Name} ({loser.About}), which {Left(table.InUse(loser, vim), key.Chord)}."
                                 : $"{name} is taken from {loser.Name} ({loser.About}) in the many terminals that send the same for it as for {KeyText.Title(taken.Chord)}.");
                     }
                 }
@@ -172,7 +173,7 @@ internal static class KeySettings
         if (kept.Count == 0) yield break;
         yield return Warning(KeyCommands.Commands, table.KeysOf(KeyCommands.Commands).All(k => k.Chord == F1)
             ? "The list of commands cannot be left without a key, so F1 still opens it."
-            : vim ? "Vim has its other keys in some modes, so F1 opens the list of commands there."
+            : kept.All(c => c.VimEditing) ? "Vim has its other keys in some modes, so F1 opens the list of commands there."
             : "None of its keys is sure to open the list of commands everywhere, so F1 does too.");
         foreach (var (command, key) in table.Given)
         {
@@ -205,9 +206,6 @@ internal static class KeySettings
             var never = KeyContexts.All.Where(c => c.VimEditing).All(c => !command.Hears(key.Chord, c));
             yield return Warning(command, $"{KeyText.Title(key.Chord)} is one of Vim's keys, which come first in the editor{(never ? "" : " (it works in Insert mode)")}.");
         }
-        // Unless it has been said for the editor without Vim.
-        if (!KeyContexts.With(vim: false).Any(table.KeepsF1))
-            foreach (var problem in F1Kept(table, vim: true)) yield return problem;
     }
 
     // ── What a key did before ────────────────────────────────────────────────

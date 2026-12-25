@@ -388,6 +388,16 @@ public sealed class KeySettingsTests : IDisposable
         Assert.DoesNotContain(new KeyChord(ConsoleKey.F1), table.InUse(KeyCommands.Commands));
     }
 
+    // Select all is not there with Vim, so what it was given is the next command's, which then takes it from another.
+    [Fact]
+    public void What_clashes_with_vim_on_is_worked_out_with_vim_on()
+    {
+        var settings = Settings("""{ "edit.selectAll": "alt+6", "edit.insertSnippet": "alt+6" }""");
+        Assert.Contains(KeySettings.Problems(settings), p => p.Path[1] == "edit.insertSnippet" && p.Message.StartsWith("Alt+6 is also given to edit.selectAll", StringComparison.Ordinal));
+        Assert.Contains(KeySettings.Problems(settings with { Vim = true }), p => p.Path[1] == "edit.insertSnippet" && p.Message.StartsWith("Alt+6 is taken from buffer.goTo6", StringComparison.Ordinal));
+        Assert.DoesNotContain(KeySettings.Problems(settings with { Vim = true }), p => p.Message.Contains("edit.selectAll", StringComparison.Ordinal));
+    }
+
     // Most terminals send the same for Ctrl+/ and Ctrl+7, and for Ctrl+Space and Ctrl+2: whichever is written first.
     [Theory]
     [InlineData("""{ "run.script": "ctrl+/", "file.save": "ctrl+7" }""", "Ctrl+7 is also given to run.script")]
@@ -539,7 +549,7 @@ public sealed class KeySettingsTests : IDisposable
     {
         var options = new System.Text.Json.JsonSerializerOptions { ReadCommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true };
         var keys = System.Text.Json.JsonSerializer.Deserialize<KeyOverrides>("""{ /* mine */ "run.script": ["f13", /* or */ "f14",], } // end""", options)!;
-        Assert.Empty(keys.Problems);
+        Assert.Empty(keys.Problems(vim: false));
         Assert.Equal("f13, f14", InUse(keys.Table, "run.script"));
     }
 

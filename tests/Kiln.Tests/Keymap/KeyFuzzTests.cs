@@ -71,8 +71,7 @@ public class KeyFuzzTests
                     }
                 }
             }
-            // Vim's keys are not clashes between commands: which of those there are is worked out for the editor without it.
-            if (vim ? !happened.IsSubsetOf(said) : !happened.SetEquals(said)) Fail($"happened: {string.Join(" ", happened)}");
+            if (!happened.SetEquals(said)) Fail($"happened: {string.Join(" ", happened)}");
             if (palettesF1 && !problems.Any(p => p.Path[1] == KeyCommands.Commands.Name && p.Message.Contains("F1", StringComparison.Ordinal))) Fail("F1 is kept for the palette");
             foreach (var command in lostF1)
                 if (!problems.Any(p => p.Path[1] == command && p.Message.Contains("F1 stays", StringComparison.Ordinal))) Fail($"{command} does not get F1");
