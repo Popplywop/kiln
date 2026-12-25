@@ -3,7 +3,7 @@
 Step through T-SQL one statement at a time, on any SQL Server you can query. Nothing is installed on the server.
 
 > [!WARNING]
-> Use it on development servers. The session holds a transaction open, so locks stay while you are paused.
+> Changes are kept, as in a normal run. To try a script without keeping them, [debug with rollback](#debug-with-rollback).
 
 ## Start
 
@@ -40,7 +40,23 @@ A table shows its size. **Enter opens the rows** in a grid that refreshes as you
 
 ## When it ends
 
-Everything runs in one transaction, so nothing is kept unless you say so. At the end, Kiln asks: **c** commits, **r** rolls back. Enter commits, except on a connection tagged `prod`, where it rolls back.
+Each statement commits as it would in a normal run, so there is nothing to answer. If you stop halfway, what already ran stays.
+
+If the script left a transaction open, Kiln asks whether to commit it (**c**) or roll it back (**r**).
+
+On a connection tagged `prod`, Kiln asks before it starts: **d** debugs, **r** debugs with rollback.
+
+## Debug with rollback
+
+A dry run: pick **debug with rollback** in the palette, or type `:debug rollback`. Everything runs in one transaction, and at the end you choose: **c** commits, **r** rolls back. Enter commits, except on `prod`, where it rolls back.
+
+It has a price:
+
+- Locks stay while you are paused, so others may have to wait.
+- `COMMIT` in your script isn't permanent until you commit at the end.
+- `ROLLBACK` in your script undoes everything so far. Kiln says so and starts a new transaction.
+- An error can undo everything so far, for example with `XACT_ABORT ON`.
+- `CREATE DATABASE`, `BACKUP` and others that SQL Server refuses inside a transaction don't run.
 
 If the buffer already has a transaction open, finish that one first.
 
@@ -72,10 +88,9 @@ Kiln handles the control flow itself and sends each statement as its own batch. 
 
 | | While debugging |
 |---|---|
-| **Table variables** | Become temp tables, so a rollback empties them |
+| **Table variables** | Become temp tables, so a rollback undoes them too |
 | **Cursors** | Are made `GLOBAL`. Cursor variables aren't supported |
-| **`COMMIT` in your script** | Isn't permanent until you commit at the end |
-| **`ROLLBACK` in your script** | Undoes everything so far; Kiln says so and starts a new transaction |
+| **After an error dooms a transaction** (`XACT_STATE()` is -1) | It is already rolled back, so the `CATCH` can write where a real run would refuse. `@@TRANCOUNT`, `XACT_STATE()`, `COMMIT` and `ROLLBACK` behave as usual |
 | **`@@ROWCOUNT`** | Isn't reset by an `IF` or `WHILE` condition |
 | **Temp tables in a procedure** | Share names with the caller's |
 | **`EXECUTE AS` on a procedure** | Is ignored; your own permissions apply |

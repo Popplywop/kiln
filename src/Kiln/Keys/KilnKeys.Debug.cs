@@ -14,6 +14,9 @@ internal static partial class KilnKeys
     public static readonly KeyBinding StartDebugging = new("alt+F5/alt+d", "debug script or selection",
         KeyPattern.WithAlt(ConsoleKey.F5), KeyPattern.WithAlt(ConsoleKey.D));
 
+    /// <summary>Start debugging in a transaction that can be rolled back at the end.</summary>
+    public static readonly KeyBinding StartDebuggingWithRollback = new("", "debug with rollback (dry run)");
+
     /// <summary>Toggle a breakpoint on the cursor's line, while the editor has the keys; in the other panes F9 does nothing. Plain F9 only: Shift+F9 is a watch, Ctrl+F9 maximizes.</summary>
     public static readonly KeyBinding ToggleBreakpoint = new("F9", "toggle breakpoint", KeyPattern.Plain(ConsoleKey.F9));
 
@@ -32,7 +35,7 @@ internal static partial class KilnKeys
     /// <summary>Run to the next breakpoint or the end.</summary>
     public static readonly KeyBinding Continue = new("F5", "debug: continue", new KeyPattern(ConsoleKey.F5, Shift: false, Alt: false));
 
-    /// <summary>Stop debugging; asks whether to commit or roll back.</summary>
+    /// <summary>Stop debugging; asks whether to commit or roll back when a transaction is open.</summary>
     public static readonly KeyBinding StopDebugging = new("shift+F5", "debug: stop", new KeyPattern(ConsoleKey.F5, Shift: true, Alt: false, Ctrl: false));
 
     /// <summary>Add a watch expression.</summary>
@@ -53,6 +56,7 @@ internal static partial class KilnKeys
             .On(c.Debugging ? Continue : Continue with { Patterns = [] }, () => new DebugGoMsg(DebugMode.Continue))
             .On(StopDebugging with { Enabled = c.Debugging }, () => new StopDebugMsg())
             .On(StartDebugging with { Enabled = !c.Debugging }, () => new StartDebugMsg())
+            .On(StartDebuggingWithRollback with { Enabled = !c.Debugging }, () => new StartDebugMsg(Rollback: true))
             .On(StepOver, () => new DebugGoMsg(DebugMode.StepOver))
             .On(StepInto, () => new DebugGoMsg(DebugMode.StepInto))
             .On(StepOut with { Enabled = c.Debugging }, () => new DebugGoMsg(DebugMode.StepOut))

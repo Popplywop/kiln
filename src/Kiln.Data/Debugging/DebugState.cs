@@ -208,10 +208,14 @@ public sealed record DebugState
     /// <summary>A session at the start of <paramref name="program"/>, paused at its first statement (or finished, for one with none).</summary>
     /// <param name="program">The script, compiled.</param>
     /// <param name="tag">Makes the temp tables of the frames it steps into unique to the session.</param>
-    public static DebugAdvance Start(DebugProgram program, string tag = "0")
+    /// <param name="system">
+    /// What the session starts with: <see cref="SystemValues.AsItRuns"/> to run the script as it is; null for rollback mode, in a
+    /// transaction of the debugger's.
+    /// </param>
+    public static DebugAdvance Start(DebugProgram program, string tag = "0", SystemValues? system = null)
     {
         ArgumentNullException.ThrowIfNull(program);
-        var state = new DebugState { Frames = [new DebugFrame(program, 0, [], [])], Mode = DebugMode.StepInto, Tag = tag };
+        var state = new DebugState { Frames = [new DebugFrame(program, 0, [], [])], Mode = DebugMode.StepInto, Tag = tag, System = system ?? new SystemValues() };
         return state.Run(first: false, DebugBreakpoints.None);
     }
 
@@ -301,7 +305,8 @@ public sealed record DebugState
         if (phase == DebugPhase.Return && s.Returning is { } returned)
             s = s with { System = returned with { TranCount = outcome.System?.TranCount ?? s.System.TranCount, XactState = outcome.System?.XactState ?? returned.XactState }, Returning = null };
         else if (phase != DebugPhase.Bind && outcome.System is { } system)
-            s = s with { System = system, Returning = null };
+            s = s with { System = system with { RollbackMode = System.RollbackMode, Doomed = System.Doomed }, Returning = null };
+        s = s.WithDoomed(outcome);
 
         if (outcome.Caught is { } caught)
         {
@@ -423,14 +428,20 @@ public sealed record DebugState
                     // Declared once per batch however often a loop passes it, as T-SQL does.
                     s = s.MoveTo(frame.Pc + 1);
                     continue;
-                case ExecuteInstruction { Kind: StatementKind.Commit or StatementKind.Rollback } x when s.System.ScriptTranCount == 0:
+                case ExecuteInstruction { Kind: StatementKind.Rollback } when s.System.Doomed > 0:
+                    // The server has done it already, when the batch the error was in ended.
+                    s = (s with { System = s.System with { Doomed = 0, RowCount = 0, Error = 0 } }).MoveTo(frame.Pc + 1);
+                    continue;
+                case ExecuteInstruction { Kind: StatementKind.Commit or StatementKind.Rollback } x when s.System.ScriptTranCount == 0 || s.System.Doomed > 0:
                     {
-                        // Sent, it would end the debugger's own transaction; the server says this when there is none.
+                        // Sent, it would end the debugger's own transaction in rollback mode; the server says this when there is none.
                         var commit = x.Kind == StatementKind.Commit;
-                        var refused = new CaughtError(commit ? 3902 : 3903,
-                            $"The {(commit ? "COMMIT" : "ROLLBACK")} TRANSACTION request has no corresponding BEGIN TRANSACTION.",
+                        var doomed = s.System.Doomed > 0;
+                        var refused = new CaughtError(doomed ? 3930 : commit ? 3902 : 3903,
+                            doomed ? "The current transaction cannot be committed and cannot support operations that write to the log file. Roll back the transaction."
+                                : $"The {(commit ? "COMMIT" : "ROLLBACK")} TRANSACTION request has no corresponding BEGIN TRANSACTION.",
                             16, 1, x.Span!.Value.StartLine - x.BatchStartLine + 1, null, x.Span.Value.StartLine);
-                        s = s.Raise(refused, ins, catchable: true, abortsBatch: false, fromKiln: true);
+                        s = s.Raise(refused, ins, catchable: true, abortsBatch: doomed, fromKiln: true);
                         if (s.Status == DebugStatus.Paused) return new DebugAdvance(s, null);
                         if (s.Pending is { } unwinding) return new DebugAdvance(s, unwinding);
                         continue;
@@ -767,10 +778,29 @@ public sealed record DebugState
         var count = outcome.System?.TranCount ?? outcome.TranCount;
         if (count is not { } now) return this;
         var s = this with { System = System with { TranCount = now } };
-        // The debugger's transaction was the outermost; a ROLLBACK (or XACT_ABORT) of the script's ended it too.
-        if (System.TranCount >= 1 && now == 0)
-            s = s with { Notes = s.Notes.Add("The script rolled back the debugger's transaction with its own (ROLLBACK, or an error under XACT_ABORT): everything done so far is undone. A new one starts with the next statement.") };
+        if (System.RollbackMode && System.TranCount >= 1 && now == 0) s = s with { Notes = s.Notes.Add(EndedOurs) };
         return s;
+    }
+
+    // The debugger's transaction is the outermost; a ROLLBACK (or XACT_ABORT) of the script's ends it too.
+    private const string EndedOurs = "The script rolled back the debugger's transaction with its own (ROLLBACK, or an error under XACT_ABORT): everything done so far is undone. A new one starts with the next statement.";
+
+    // An error that a CATCH took doomed the transaction: the capture row still saw it, but the server rolled it back right
+    // after, when the statement's batch ended. The script goes on seeing it, as it would in a real run.
+    private DebugState WithDoomed(DebugOutcome outcome)
+    {
+        if (outcome.System is { XactState: -1 } seen)
+        {
+            var own = Math.Max(0, seen.TranCount - (System.RollbackMode ? 1 : 0));
+            var s = this with { System = System with { TranCount = 0, XactState = 0, Doomed = own } };
+            if (System.RollbackMode) s = s with { Notes = s.Notes.Add(EndedOurs) };
+            return own == 0 ? s : s with
+            {
+                Notes = s.Notes.Add("The error doomed the transaction (XACT_STATE() is -1), and the server has rolled it back. Until ROLLBACK or the end of the batch, a real run would refuse to write anything; here it is written."),
+            };
+        }
+        // A new transaction of the script's: what it sees is the server's again.
+        return System.Doomed > 0 && System.TranCount > (System.RollbackMode ? 1 : 0) ? this with { System = System with { Doomed = 0 } } : this;
     }
 
     private DebugState EndBatch(EndBatchInstruction e)
@@ -778,7 +808,7 @@ public sealed record DebugState
         var frame = Frame;
         // A module's body is one batch: the end of it is the procedure's return, which keeps what its last statement left.
         var system = frame.Program.Module is not null ? System
-            : new SystemValues(Identity: System.Identity, TranCount: System.TranCount, XactState: System.XactState, FetchStatus: System.FetchStatus);
+            : System with { RowCount = 0, Error = 0, ScopeIdentity = null, Doomed = 0 };
         var next = frame.Iteration < e.Repeat
             ? frame with { Pc = e.BatchStart, Iteration = frame.Iteration + 1, Variables = [], Caught = [] }
             // The last batch keeps its variables, so the Locals still show how the script ended.

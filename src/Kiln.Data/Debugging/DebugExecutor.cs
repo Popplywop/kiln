@@ -75,6 +75,10 @@ public sealed class DebugExecutor(SqlSession session, QueryRunOptions? options =
                 case QueryCancelled:
                     cancelled = true;
                     continue;
+                // "Uncommittable transaction is detected at the end of the batch": the batch is one statement only because of the
+                // debugger, and the capture row already told it (DebugState.WithDoomed).
+                case QueryError { Number: 3998 } when captureDone:
+                    continue;
                 case QueryError q:
                     error ??= new CaughtError(q.Number, q.Message, q.Severity, q.State, q.LineNumber > 0 ? q.LineNumber : null, q.Procedure, q.ScriptLine);
                     yield return new DebugQueryEvent(q);
@@ -146,7 +150,7 @@ public sealed class DebugExecutor(SqlSession session, QueryRunOptions? options =
                     break;
             }
         }
-        if (error is not null) error = await WithLostWorkAsync(error).ConfigureAwait(false);
+        if (error is not null) error = await WithLostWorkAsync(request, error).ConfigureAwait(false);
         return new WatchValue(expression, error is null ? value : null, type, error);
     }
 
@@ -179,7 +183,7 @@ public sealed class DebugExecutor(SqlSession session, QueryRunOptions? options =
                     break;
             }
         }
-        if (error is not null) error = await WithLostWorkAsync(error).ConfigureAwait(false);
+        if (error is not null) error = await WithLostWorkAsync(request, error).ConfigureAwait(false);
         return new WatchValue(expression, null, "", error) { Rows = error is null ? new WatchRows(columns, rows, more) : null };
     }
 
@@ -188,18 +192,26 @@ public sealed class DebugExecutor(SqlSession session, QueryRunOptions? options =
     /// script left), then runs <paramref name="cleanupSql"/>, after the rollback so a rollback cannot bring back what it
     /// drops. Returns the transactions left open (normally 0).
     /// </summary>
+    /// <param name="commit">Commit or roll back; null leaves an open transaction as it is.</param>
+    /// <param name="cleanupSql">What removes the debugger's leftovers, or null.</param>
+    /// <param name="cancellationToken">Cancels it.</param>
     /// <exception cref="InvalidOperationException">The server refused (a doomed transaction cannot be committed).</exception>
-    public async Task<int> EndAsync(bool commit, string? cleanupSql, CancellationToken cancellationToken = default)
+    public async Task<int?> EndAsync(bool? commit, string? cleanupSql, CancellationToken cancellationToken = default)
     {
-        var left = await session.EndTransactionAsync(commit, cancellationToken).ConfigureAwait(false);
-        if (cleanupSql is not null)
-            await foreach (var _ in new QueryRunner(session, options).RunAsync(cleanupSql, 1, cancellationToken).ConfigureAwait(false)) { }
+        var left = commit is { } c
+            ? await session.EndTransactionAsync(c, cancellationToken).ConfigureAwait(false)
+            : await session.ReadTranCountAsync(cancellationToken).ConfigureAwait(false);
+        if (cleanupSql is null) return left;
+        await foreach (var _ in new QueryRunner(session, options).RunAsync(cleanupSql, 1, cancellationToken).ConfigureAwait(false)) { }
+        // Under SET IMPLICIT_TRANSACTIONS ON the cleanup itself opens one.
+        if (left == 0 && await session.ReadTranCountAsync(cancellationToken).ConfigureAwait(false) > 0)
+            left = await session.EndTransactionAsync(commit: true, cancellationToken).ConfigureAwait(false);
         return left;
     }
 
     // Some errors (a failed conversion) roll the transaction back whatever the settings. Nothing can stop that, so it is said.
-    private async Task<string> WithLostWorkAsync(string error) =>
-        await TranCountAsync().ConfigureAwait(false) == 0 ? "This watch's error rolled back the script's changes so far: " + error : error;
+    private async Task<string> WithLostWorkAsync(DebugRequest request, string error) =>
+        request.System.TranCount > 0 && await TranCountAsync().ConfigureAwait(false) == 0 ? "This watch's error rolled back the script's changes so far: " + error : error;
 
     private async Task<int?> TranCountAsync()
     {

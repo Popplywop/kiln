@@ -88,7 +88,7 @@ public class DebugSubscriptionTests
         Assert.Equal(ResultsTab.Messages, m.Results.Tab);
         Assert.Contains(m.Results.Log, l => l.Text.Contains("connection reset", StringComparison.Ordinal));
         // The session can still be stopped: the end question opens.
-        Assert.IsType<DebugEndOverlay>(Send(m, Key(ConsoleKey.F5, null, shift: true)).Overlay);
+        Assert.True(Send(m, Key(ConsoleKey.F5, null, shift: true)).Debugger.Session!.Ending);
     }
 
     [Fact]

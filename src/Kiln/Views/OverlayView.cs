@@ -34,6 +34,7 @@ internal static class OverlayView
         ConfirmTransactionOverlay t => SafetyView.Transactions(m, t),
         ConfirmDangerousOverlay d => SafetyView.Dangerous(m, d),
         Debugging.DebugEndOverlay e => DebugView.End(m, e),
+        Debugging.DebugProdOverlay => DebugView.Prod(m),
         Debugging.WatchPromptOverlay w => DebugView.WatchPrompt(m, w),
         Debugging.WatchRowsOverlay r => WatchRowsView.Render(m, r),
         BuffersOverlay b => Buffers(m, b),

@@ -24,13 +24,33 @@ public sealed record DebugVariable(string Name, string Type, object? Value, stri
 /// <param name="Error"><c>@@ERROR</c>.</param>
 /// <param name="ScopeIdentity"><c>SCOPE_IDENTITY()</c>.</param>
 /// <param name="Identity"><c>@@IDENTITY</c>.</param>
-/// <param name="TranCount">The session's <c>@@TRANCOUNT</c>, the debugger's own transaction included.</param>
-/// <param name="XactState"><c>XACT_STATE()</c>.</param>
+/// <param name="TranCount">The session's <c>@@TRANCOUNT</c>, the debugger's own transaction included when there is one.</param>
+/// <param name="XactState">The session's <c>XACT_STATE()</c>; what the script sees is <see cref="ScriptXactState"/>.</param>
 /// <param name="FetchStatus"><c>@@FETCH_STATUS</c>.</param>
 public sealed record SystemValues(long RowCount = 0, int Error = 0, object? ScopeIdentity = null, object? Identity = null, int TranCount = 1, int XactState = 1, int FetchStatus = -1)
 {
-    /// <summary>How many transactions the script itself has open: the session's less the debugger's.</summary>
-    public int ScriptTranCount => Math.Max(0, TranCount - 1);
+    /// <summary>
+    /// The debugger keeps a transaction of its own open around the script, so everything can be rolled back at the end.
+    /// False for a session that runs the script as it is, where each statement commits as it would in a normal run.
+    /// </summary>
+    public bool RollbackMode { get; init; } = true;
+
+    /// <summary>
+    /// The transactions the script had open when an error doomed them (<c>XACT_STATE()</c> -1), or 0. The server rolls a doomed
+    /// transaction back at the end of the batch, which here is one statement; in a real run it lives on, unusable, until the
+    /// script's ROLLBACK or the end of its batch. This is what the script is shown until then.
+    /// </summary>
+    public int Doomed { get; init; }
+
+    /// <summary>What the script's <c>@@TRANCOUNT</c> is: the session's less the debugger's, or the doomed transaction's.</summary>
+    public int ScriptTranCount => Doomed > 0 ? Doomed : Math.Max(0, TranCount - (RollbackMode ? 1 : 0));
+
+    /// <summary>What the script's <c>XACT_STATE()</c> is.</summary>
+    public int ScriptXactState => Doomed > 0 ? -1 : ScriptTranCount == 0 ? 0 : XactState;
+
+    /// <summary>What a session starts with that runs the script as it is, on a connection with <paramref name="openTransactions"/> open.</summary>
+    public static SystemValues AsItRuns(int openTransactions = 0) =>
+        new(TranCount: openTransactions, XactState: openTransactions > 0 ? 1 : 0) { RollbackMode = false };
 }
 
 /// <summary>An error as <c>ERROR_MESSAGE()</c> and its kin report it in a CATCH block.</summary>

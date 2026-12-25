@@ -5,12 +5,13 @@ using Kiln.Data.Debugging;
 namespace Kiln.Debugging;
 
 /// <summary>Start debugging the selection, or the whole buffer (Alt+F5).</summary>
-internal sealed record StartDebugMsg : IMsg;
+/// <param name="Rollback">In a transaction that can be rolled back at the end; null asks on a prod connection and is no elsewhere.</param>
+internal sealed record StartDebugMsg(bool? Rollback = null) : IMsg;
 
 /// <summary>Move a paused debug session on: step over, into, out, or continue. With no session, the steps start one.</summary>
 internal sealed record DebugGoMsg(DebugMode Mode) : IMsg;
 
-/// <summary>Stop debugging: the session asks whether to commit or roll back (Shift+F5).</summary>
+/// <summary>Stop debugging; asks whether to commit or roll back when there is a transaction to answer for (Shift+F5).</summary>
 internal sealed record StopDebugMsg : IMsg;
 
 /// <summary>Set or clear the breakpoint on a line; the cursor's when <paramref name="Line"/> is null (F9).</summary>
@@ -34,8 +35,8 @@ internal sealed record DebugStepDoneMsg(int RunId, DebugOutcome Outcome) : IMsg;
 /// <summary>The watch expressions have been evaluated.</summary>
 internal sealed record WatchesEvaluatedMsg(int RunId, IReadOnlyList<WatchValue> Values) : IMsg;
 
-/// <summary>The debug session's transaction was committed or rolled back (or could not be: <paramref name="Error"/>).</summary>
-internal sealed record DebugEndedMsg(int BufferId, bool Commit, int? Remaining, string? Error) : IMsg;
+/// <summary>The debug session's transaction was committed or rolled back (or could not be: <paramref name="Error"/>); <paramref name="Commit"/> is null when there was none to end.</summary>
+internal sealed record DebugEndedMsg(int BufferId, bool? Commit, int? Remaining, string? Error) : IMsg;
 
 /// <summary>What a debug run sends to the server: a statement of the script, or the watches.</summary>
 internal abstract record DebugWork;
@@ -52,6 +53,10 @@ internal sealed record DebugWatchWork(IReadOnlyList<(string Expression, DebugReq
 /// <param name="Finished">The script ran to its end (otherwise the user stopped it).</param>
 /// <param name="RollbackByDefault">Enter rolls back: the connection is tagged prod.</param>
 internal sealed record DebugEndOverlay(bool Finished, bool RollbackByDefault) : Overlay;
+
+/// <summary>"Debug on prod?": as it is, or in a transaction that can be rolled back.</summary>
+/// <param name="Request">What was asked to be debugged.</param>
+internal sealed record DebugProdOverlay(KilnModel.RunRequest Request) : Overlay;
 
 /// <summary>The prompt for a watch expression.</summary>
 internal sealed record WatchPromptOverlay(TextInputState Input) : Overlay;

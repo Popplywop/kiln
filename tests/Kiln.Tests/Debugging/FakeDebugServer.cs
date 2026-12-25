@@ -174,7 +174,7 @@ internal sealed partial class FakeDebugServer : IDebugExecutor
         if (expr.Equals("@__kiln_error_number", StringComparison.OrdinalIgnoreCase)) return (long?)r.Handling?.Number;
         if (expr.Equals("@__kiln_error_procedure", StringComparison.OrdinalIgnoreCase)) return r.Handling?.Procedure;
         if (expr.Equals("@__kiln_error_line", StringComparison.OrdinalIgnoreCase)) return (long?)r.Handling?.Line;
-        if (expr.Equals("(@@TRANCOUNT - 1)", StringComparison.Ordinal)) return (long)(r.System.TranCount - 1);
+        if (expr.Equals("(@@TRANCOUNT + @__kiln_tran_offset)", StringComparison.Ordinal)) return (long)r.System.ScriptTranCount;
         long total = 0;
         var sign = 1;
         foreach (var token in Tokens().Matches(expr).Select(t => t.Value))
@@ -248,11 +248,11 @@ internal static class DebugDriver
         return state;
     }
 
-    public static DebugState Start(string script, FakeDebugServer server)
+    public static DebugState Start(string script, FakeDebugServer server, SystemValues? system = null)
     {
         var compiled = DebugCompiler.Compile(script);
         Assert.Empty(compiled.Errors);
-        return Settle(DebugState.Start(compiled.Program!), server);
+        return Settle(DebugState.Start(compiled.Program!, system: system), server);
     }
 
     public static DebugState Go(this DebugState state, DebugMode mode, FakeDebugServer server, params int[] breakpoints) =>

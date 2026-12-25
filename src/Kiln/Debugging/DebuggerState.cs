@@ -71,6 +71,9 @@ internal sealed record DebugSession
     /// <summary>Editor lines the debugged text covers.</summary>
     public (int From, int To) Lines { get; init; }
 
+    /// <summary>A transaction was open on the connection before debugging started, so ending leaves it alone.</summary>
+    public bool OpenBefore { get; init; }
+
     /// <summary>The watch values as of the last pause, in the order of <see cref="DebuggerState.Watches"/>.</summary>
     public ImmutableList<WatchValue> WatchValues { get; init; } = [];
 
