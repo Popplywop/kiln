@@ -205,28 +205,58 @@ internal sealed class SettingsStore
     /// file is not worth refusing to start over. <paramref name="problem"/> says what is wrong with it: the whole file, or the
     /// first setting that was not taken as written.
     /// </summary>
-    public KilnSettings Load(out string? problem)
+    public KilnSettings Load(out string? problem) => Load(out problem, out _);
+
+    /// <inheritdoc cref="Load(out string?)"/>
+    /// <remarks>
+    /// When the file cannot be read (<paramref name="unread"/>), the settings that write scripts to disk are off, not at their
+    /// defaults, unless the text certainly has them on: whoever turned them off must not find them on over a missing comma.
+    /// </remarks>
+    public KilnSettings Load(out string? problem, out bool unread)
     {
         problem = null;
-        if (!File.Exists(Path)) return new KilnSettings();
+        unread = false;
         var name = System.IO.Path.GetFileName(Path);
         try
         {
-            var reading = SettingsText.Read(SettingsDisk.Read(Path).Text);
-            if (reading.Summary is { } summary) problem = $"{name}, {summary}" + (reading.Fault is null ? "" : " The defaults are used until it is fixed.");
-            return reading.Settings;
+            if (SettingsDisk.ReadSettled(Path) is not { } bytes) return new KilnSettings();
+            var text = SettingsDisk.Decoded(bytes).Text;
+            var reading = SettingsText.Read(text);
+            unread = reading.Fault is not null;
+            if (!unread)
+            {
+                if (reading.Summary is { } summary) problem = $"{name}, {summary}";
+                return reading.Settings;
+            }
+            var settings = Careful(SettingsText.Certain(text, "history"), SettingsText.Certain(text, "restoreSession"));
+            problem = $"{name}, line {reading.Errors[0].Line}: {Until(settings)} {reading.Errors[0].Message}";
+            return settings;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            problem = $"Ignoring {name}: {e.Message}";
-            return new KilnSettings();
+            unread = true;
+            var settings = Careful(null, null);
+            problem = $"Ignoring {name}: {Until(settings)} {e.Message}";
+            return settings;
         }
     }
+
+    private static KilnSettings Careful(bool? history, bool? restoreSession) => new() { History = history ?? false, RestoreSession = restoreSession ?? false };
+
+    // First what it means, since the status bar may not have room for the rest.
+    private static string Until(KilnSettings settings) => settings switch
+    {
+        { History: false, RestoreSession: false } => "history and session are off, the rest at its default, until it is fixed.",
+        { History: false } => "history is off, the rest at its default, until it is fixed.",
+        { RestoreSession: false } => "the session is not kept, the rest at its default, until it is fixed.",
+        _ => "the defaults are used until it is fixed.",
+    };
 
     /// <summary>Replaces the file's contents with <paramref name="settings"/>, atomically.</summary>
     public void Save(KilnSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        SettingsDisk.MakeFolderOf(Path);
         SettingsDisk.Replace(Path, SettingsText.Write(settings), SettingsDisk.Utf8);
     }
 }

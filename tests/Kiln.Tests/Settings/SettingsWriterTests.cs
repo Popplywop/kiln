@@ -95,9 +95,9 @@ public sealed class SettingsWriterTests : IDisposable
         var writer = new SettingsWriter();
         File.WriteAllText(File1, "{ \"vim\": false }");
         writer.Write(File1, Change(5, "vim", "true"), out _);
-        Assert.Equal("{ \"vim\": true, \"maxRows\": 1 }", writer.Save(File1, "{ \"vim\": false, \"maxRows\": 1 }", upTo: 4));
+        Assert.Equal("{ \"vim\": true, \"maxRows\": 1 }", writer.Save(File1, "{ \"vim\": false, \"maxRows\": 1 }", upTo: 4).Text);
         // And one it already had, or that the user has since written otherwise, does not come back when its write is late.
-        Assert.Equal("{ \"vim\": false }", writer.Save(File1, "{ \"vim\": false }", upTo: 6));
+        Assert.Equal("{ \"vim\": false }", writer.Save(File1, "{ \"vim\": false }", upTo: 6).Text);
         Assert.Equal("{ \"vim\": false }", writer.Write(File1, Change(6, "vim", "true"), out _));
         Assert.Equal("{ \"vim\": false }", File.ReadAllText(File1));
     }
@@ -138,10 +138,126 @@ public sealed class SettingsWriterTests : IDisposable
     public void The_file_is_made_with_the_defaults_once()
     {
         var path = Path.Combine(_dir, "new", "settings.json");
-        Assert.True(new SettingsWriter().Create(path));
+        Assert.True(new SettingsWriter().Create(path, SettingsText.Default));
         Assert.Equal(SettingsText.Default, File.ReadAllText(path));
         File.WriteAllText(path, "{}");
-        Assert.False(new SettingsWriter().Create(path));
+        Assert.False(new SettingsWriter().Create(path, SettingsText.Default));
         Assert.Equal("{}", File.ReadAllText(path));
+    }
+
+    // ── Other windows and other programs ─────────────────────────────────────
+
+    [Fact]
+    public async Task A_write_waits_for_another_window_and_then_starts_from_what_that_one_left()
+    {
+        File.WriteAllText(File1, "{ \"vim\": false }");
+        var writer = new SettingsWriter { Patience = TimeSpan.FromMinutes(1) };
+        Task<string?> write;
+        using (SettingsLock.Hold(File1, TimeSpan.Zero)!)
+        {
+            write = Task.Run(() => writer.Write(File1, Change(1, "vim", "true"), out _), TestContext.Current.CancellationToken);
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+            Assert.False(write.IsCompleted);
+            File.WriteAllText(File1, "{ \"vim\": false, \"maxRows\": 3 }");
+        }
+        Assert.Equal("{ \"vim\": true, \"maxRows\": 3 }", await write);
+    }
+
+    [Fact]
+    public void A_window_that_does_not_let_go_does_not_stop_this_one_for_good()
+    {
+        using var held = SettingsLock.Hold(File1, TimeSpan.Zero);
+        Assert.NotNull(held);
+        Assert.Null(SettingsLock.Hold(File1, TimeSpan.FromMilliseconds(30)));
+        Assert.NotNull(new SettingsWriter { Patience = TimeSpan.FromMilliseconds(30) }.Write(File1, Change(1, "vim", "true"), out _));
+        Assert.True(new SettingsStore(File1).Load(out _).Vim);
+    }
+
+    [Fact]
+    public void Where_there_can_be_no_lock_nobody_waits_for_one()
+    {
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Null(SettingsLock.Hold(Path.Combine(_dir, "nowhere", "settings.json"), TimeSpan.FromMinutes(10)));
+        Assert.True(waited.Elapsed < TimeSpan.FromMinutes(5));
+    }
+
+    [Fact]
+    public void A_file_seen_half_written_is_looked_at_again()
+    {
+        File.WriteAllText(File1, "");
+        var pauses = 0;
+        var bytes = SettingsDisk.ReadSettled(File1, _ => File.WriteAllText(File1, ++pauses == 1 ? "{ \"vi" : "{ \"vim\": true }"));
+        Assert.Equal((2, "{ \"vim\": true }"), (pauses, Encoding.UTF8.GetString(bytes!)));
+
+        // One that stays like that is what it is, and one that has been like that for a while is not waited for.
+        File.WriteAllText(File1, "{ \"vi");
+        Assert.Equal(5, SettingsDisk.ReadSettled(File1, _ => pauses++)!.Length);
+        Assert.InRange(pauses, 3, 20);
+        File.SetLastWriteTimeUtc(File1, DateTime.UtcNow.AddMinutes(-1));
+        Assert.Equal(5, SettingsDisk.ReadSettled(File1, _ => Assert.Fail("waited"))!.Length);
+        Assert.Null(SettingsDisk.ReadSettled(Path.Combine(_dir, "none")));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" \n")]
+    public void A_file_that_is_gone_or_empty_starts_from_what_it_was(string? left)
+    {
+        if (left is not null) File.WriteAllText(File1, left);
+        var file = new SettingsWriter().Write(File1, [Change(1, "vim", "true")], () => "// mine\n{ \"vim\": false }", out _);
+        Assert.Equal("// mine\n{ \"vim\": true }", file!.Text);
+        Assert.Equal(file.Text, File.ReadAllText(File1));
+    }
+
+    [Fact]
+    public void A_file_changed_since_it_was_read_is_not_replaced()
+    {
+        File.WriteAllText(File1, "theirs");
+        Assert.False(SettingsDisk.Replace(File1, "ours", SettingsDisk.Utf8, new("before"u8.ToArray())));
+        Assert.False(SettingsDisk.Replace(File1, "ours", SettingsDisk.Utf8, new(null)));
+        Assert.Equal("theirs", File.ReadAllText(File1));
+        Assert.True(SettingsDisk.Replace(File1, "ours", SettingsDisk.Utf8, new("theirs"u8.ToArray())));
+        Assert.Equal([File1], Directory.GetFiles(_dir));
+    }
+
+    [Fact]
+    public void A_read_only_file_is_refused_by_name_and_nothing_is_left_behind()
+    {
+        File.WriteAllText(File1, "{ \"vim\": false }");
+        File.SetAttributes(File1, FileAttributes.ReadOnly);
+        try
+        {
+            Assert.Equal("settings.json is read-only.", Assert.Throws<UnauthorizedAccessException>(() => new SettingsWriter().Write(File1, Change(1, "vim", "true"), out _)).Message);
+            Assert.Throws<UnauthorizedAccessException>(() => new SettingsWriter().Save(File1, "{ }", 0));
+            Assert.Equal("{ \"vim\": false }", File.ReadAllText(File1));
+            Assert.DoesNotContain(Directory.GetFiles(_dir), f => f.EndsWith(".tmp", StringComparison.Ordinal));
+        }
+        finally { File.SetAttributes(File1, FileAttributes.Normal); }
+    }
+
+    [Fact]
+    public void A_text_the_user_saves_also_goes_into_a_file_whose_folder_cannot_be_written()
+    {
+        if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess) return; // A folder's permissions stop neither.
+        File.WriteAllText(File1, "{ }");
+        File.SetUnixFileMode(_dir, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        try
+        {
+            new SettingsWriter().Save(File1, "{ \"vim\": true }", 0);
+            Assert.Equal("{ \"vim\": true }", File.ReadAllText(File1));
+        }
+        finally { File.SetUnixFileMode(_dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); }
+    }
+
+    [Fact]
+    public void An_older_text_of_the_same_buffer_does_not_replace_a_newer_one()
+    {
+        var writer = new SettingsWriter();
+        writer.Save(File1, "{ \"maxRows\": 2 }", 0, bufferId: 1, version: 5);
+        var late = writer.Save(File1, "{ \"maxRows\": 1 }", 0, bufferId: 1, version: 4);
+        Assert.Equal(("{ \"maxRows\": 2 }", 5), (late.Text, late.Version));
+        Assert.Equal("{ \"maxRows\": 2 }", File.ReadAllText(File1));
+        Assert.Equal("{ }", writer.Save(File1, "{ }", 0, bufferId: 2, version: 1).Text);
     }
 }

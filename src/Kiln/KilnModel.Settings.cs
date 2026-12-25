@@ -23,6 +23,15 @@ internal sealed partial record KilnModel
     /// <summary>The number of the last of <see cref="SettingChanges"/>.</summary>
     public int LastSettingChange { get; init; }
 
+    /// <summary>The last of them known to be in the file, or replaced there by what the user saved.</summary>
+    public int SettingsInFile { get; init; }
+
+    /// <summary>The newest state of the file that was heard of (<see cref="SettingsWrite.Order"/>).</summary>
+    public int SettingsFileOrder { get; init; }
+
+    /// <summary>The newest state of the file, saved by the user, that is in force.</summary>
+    public int SettingsApplied { get; init; }
+
     /// <summary>Whether the terminal was told at launch to report the mouse, which cannot be changed until the next.</summary>
     public bool MouseReported { get; init; } = true;
 
@@ -79,7 +88,7 @@ internal sealed partial record KilnModel
     private Step OpenSettings()
     {
         var at = AllBuffers.FindIndex(b => HoldsSettings(b.Editor));
-        if (at < 0) return (this, Commands.OpenSettings(SettingsPath, SettingsWriter));
+        if (at < 0) return (this, Commands.OpenSettings(SettingsPath, SettingsWriter, MissingSettings(StoredSettings)));
         var model = SwitchTo(at);
         return (model with { Focus = Pane.Editor, Maximized = model.Maximized == Pane.Results ? null : model.Maximized }).Relayout();
     }
@@ -88,7 +97,7 @@ internal sealed partial record KilnModel
     {
         // Opened some other way while it was being read.
         if (AllBuffers.Exists(b => HoldsSettings(b.Editor))) return OpenSettings();
-        var notice = opened.Created ? "Made settings.json with the defaults" : "Opened settings.json";
+        var notice = opened.Created ? opened.Text == SettingsText.Default ? "Made settings.json with the defaults" : "Made settings.json with the settings in use" : "Opened settings.json";
         var (m, cmd) = Capture().IsUntouched ? Replaced(opened.Path, opened.Text, notice) : NewBuffer(opened.Path, opened.Text, notice);
         var model = (KilnModel)m;
         // Whoever opens a file that does not work is there to mend it.
@@ -107,30 +116,53 @@ internal sealed partial record KilnModel
     {
         var change = new SettingChange(LastSettingChange + 1, path, SettingsText.Raw(settings, path));
         var next = this with { StoredSettings = settings, LastSettingChange = change.Number, SettingChanges = SettingChanges.SetItem(change.Name, change) };
-        // Text that does not parse, half typed, is left alone; what the user makes of it is what will count.
-        var (model, colours) = next.OnSettingsBuffers(e => SettingsText.Set(e.FullText, change.Path, change.Raw, out _) is { } text ? e.WithKilnsEdit(text) : e);
-        var save = Commands.SaveSetting(SettingsPath, SettingsWriter, change);
+        // Each write brings what the ones before it have not been heard to have written, so their order on the thread pool does not matter.
+        var save = Commands.SaveSettings(SettingsPath, SettingsWriter, next.UnsavedSettings, MissingSettings(settings));
+        var (model, colours) = next.OnSettingsBuffers(e => e.WithChange(change));
         return (model, Cmd.Batch(save, colours) ?? save);
     }
 
-    private Step OnSettingsSaved(SettingsSavedMsg saved) =>
-        // Only the last change's file is what the buffers should be like by now.
-        OnSettingsBuffers(e => e.MatchedTo(saved.Text, adopt: saved.Number == LastSettingChange));
+    /// <summary>Kiln's own changes that are not known to be in the file, in the order they were made.</summary>
+    private IReadOnlyList<SettingChange> UnsavedSettings => [.. SettingChanges.Values.Where(c => c.Number > SettingsInFile).OrderBy(c => c.Number)];
+
+    // A buffer that has just taken in the file: it lacks what the file lacks.
+    private EditorState WithUnsavedSettings(EditorState editor) =>
+        HoldsSettings(editor) && UnsavedSettings is { Count: > 0 } unsaved ? editor with { Ungiven = [.. unsaved.Select(c => (c, editor.FullText))] } : editor;
+
+    // What a file that has gone starts from: what the open buffer last knew to be in it, else the settings in force.
+    private Func<string> MissingSettings(KilnSettings settings)
+    {
+        var holder = AllBuffers.Find(b => HoldsSettings(b.Editor))?.Editor;
+        return () => holder?.SavedLines is { } lines && string.Join(holder.Newline, lines) is var text && !string.IsNullOrWhiteSpace(text) ? text : SettingsText.Write(settings);
+    }
+
+    private Step OnSettingsSaved(SettingsSavedMsg saved)
+    {
+        var file = saved.File;
+        var next = this with { SettingsInFile = Math.Max(SettingsInFile, file.UpTo), SettingsFileOrder = Math.Max(SettingsFileOrder, file.Order) };
+        // Only the newest text is what the buffers should be like, and only once it has every change in it that they have.
+        return next.OnSettingsBuffers(e => e.MatchedTo(file.Text, adopt: file.Order >= SettingsFileOrder && file.UpTo >= LastSettingChange));
+    }
 
     // ── The user saves the file ──────────────────────────────────────────────
 
     private Step OnSettingsEdited(SettingsEditedMsg edited)
     {
+        // The answer to an older save, overtaken by a newer one that is applied already.
+        if (edited.File.Order < SettingsApplied) return this;
         // A setting flipped in Kiln after the text was taken is newer than what the text says of it.
-        var text = SettingChanges.Values.Where(c => c.Number > edited.UpTo).Aggregate(edited.Text, (t, c) => SettingsText.Set(t, c.Path, c.Raw, out _) ?? t);
+        var text = SettingChanges.Values.Where(c => c.Number > edited.File.UpTo).OrderBy(c => c.Number).Aggregate(edited.File.Text, (t, c) => SettingsText.Set(t, c.Path, c.Raw, out _) ?? t);
         var reading = SettingsText.Read(text);
         var (marked, _) = OnSettingsBuffers(e => e.Holds(text) ? e.MatchedTo(text, adopt: false).WithErrors(reading.Errors) : e);
+        marked = marked with { SettingsApplied = edited.File.Order };
         if (reading.Fault is not null)
             return marked.Say($"Saved, not applied: {reading.Summary}", error: true);
 
+        marked = marked with { SettingsInFile = Math.Max(SettingsInFile, edited.File.UpTo) };
         var (model, cmd) = marked.WithSettingsApplied(reading.Settings);
         var later = reading.Settings.Mouse != StoredSettings.Mouse && reading.Settings.Mouse != MouseReported;
         var notice = (reading.Summary is { } summary ? $"Saved and applied, except {summary}" : "Saved and applied settings.json.")
+            + (edited.Kept.Count > 0 ? $" Kept as changed in Kiln: {string.Join(", ", edited.Kept)}." : "")
             + (later ? " \"mouse\" changes the next time Kiln starts." : "");
         return (model.Say(notice, error: reading.Problems.Any(p => !p.IsWarning)), cmd);
     }

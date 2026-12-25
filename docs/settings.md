@@ -50,7 +50,12 @@ your comments included, as it is.
 
 - Comments (`//` and `/* */`) and a comma after the last value are fine.
 - A wrong name or value is marked at its line, and the status bar says why. The rest of the file still counts.
-- A file that isn't valid JSON is saved but not applied. Kiln doesn't write to it until you have fixed it.
+- A file that isn't valid JSON is saved but not applied. Kiln doesn't write to it until you have fixed it. What you changed from
+  the palette in the meantime goes in when you save the fixed file.
+- If the file is broken when Kiln starts, the defaults are used, but history and session restore stay off unless the file clearly
+  has them on.
+- A read-only file is never written; the change then lasts until you quit.
+- Two windows of Kiln can change settings side by side. They take turns with `settings.json.lock`, an empty file you can ignore.
 
 ## Formatting
 

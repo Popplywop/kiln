@@ -62,6 +62,50 @@ internal static partial class SettingsText
         return new SettingsReading(settings, null, problems, root);
     }
 
+    /// <summary>Whether <paramref name="text"/> can be read, whatever is in it.</summary>
+    public static bool Reads(string text) => Parsed(text).Root is not null;
+
+    /// <summary>
+    /// What a text that cannot be read as a whole certainly says about the outermost setting <paramref name="name"/>, which is true or
+    /// false: it is written before the mistake, and not mentioned again after. Null when that cannot be said.
+    /// </summary>
+    public static bool? Certain(string text, string name)
+    {
+        bool? found = null;
+        var end = 0;
+        var bytes = Encoding.UTF8.GetBytes(text);
+        try
+        {
+            var reader = new Utf8JsonReader(bytes, new JsonReaderOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+            while (reader.Read())
+            {
+                if (reader.CurrentDepth != 1 || reader.TokenType != JsonTokenType.PropertyName || !reader.ValueTextEquals(name) || !reader.Read()) continue;
+                found = reader.TokenType switch { JsonTokenType.True => true, JsonTokenType.False => false, _ => null };
+                end = (int)reader.BytesConsumed;
+            }
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException) { }
+        var rest = Encoding.UTF8.GetString(bytes.AsSpan(end));
+        // A name can also be spelled with escapes.
+        return rest.Contains(name, StringComparison.Ordinal) || rest.Contains("\\u", StringComparison.Ordinal) ? null : found;
+    }
+
+    /// <summary>
+    /// Whether the setting at <paramref name="path"/> is written in <paramref name="text"/> as it was in <paramref name="then"/>, which
+    /// may be a text that does not read: the user has not touched it in between.
+    /// </summary>
+    public static bool IsAsIn(string text, string then, IReadOnlyList<string> path)
+    {
+        var part = Parsed(text).Root;
+        JsonMember? member = null;
+        foreach (var name in path)
+        {
+            member = part?.Member(name);
+            part = member?.Value;
+        }
+        return member is null ? !then.Contains($"\"{path[^1]}\"", StringComparison.Ordinal) : then.Contains(text[member.NameStart..member.Value.End], StringComparison.Ordinal);
+    }
+
     // The root, which must be an object; anything else is as good as not JSON.
     private static (JsonPart? Root, JsonFault? Fault) Parsed(string text)
     {
@@ -153,7 +197,8 @@ internal static partial class SettingsText
             JsonSerializer.Deserialize("{" + JsonSerializer.Serialize(name, StringJson.Default.String) + ":" + raw + "}", owner);
             return null;
         }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException)
+        // An argument: half a surrogate pair, which is no text to give the serializer.
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or ArgumentException)
         {
             var type = property?.PropertyType;
             if (type == typeof(bool)) return "true or false";

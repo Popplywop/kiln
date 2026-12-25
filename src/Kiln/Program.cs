@@ -21,7 +21,7 @@ try { profiles = ProfileStore.Default().Load(); }
 catch (InvalidDataException e) { Console.Error.WriteLine(e.Message); return 1; }
 
 // A settings file that cannot be read is reported in the status bar and otherwise ignored.
-var settings = new SettingsStore(SettingsStore.DefaultPath).Load(out var settingsProblem);
+var settings = new SettingsStore(SettingsStore.DefaultPath).Load(out var settingsProblem, out var settingsUnread);
 
 if (options.ListKeys)
 {
@@ -62,7 +62,9 @@ notice = settingsProblem ?? notice;
 // The last session's buffers come back unless told not to; a file named on the command line is put in front of them.
 var sessionFiles = new SessionStore(SessionStore.DefaultDirectory);
 RestoredSession? restored = null;
-if (settings.RestoreSession && !options.NoRestore)
+// Settings that cannot be read do not say that there is to be no session. There being one says that it was kept, and leaving it on disk
+// would lose it as soon as the file is mended and the session is kept again.
+if ((settings.RestoreSession || settingsUnread) && !options.NoRestore)
 {
     restored = SessionRestorer.Restore(sessionFiles, out var sessionProblem);
     notice ??= sessionProblem;

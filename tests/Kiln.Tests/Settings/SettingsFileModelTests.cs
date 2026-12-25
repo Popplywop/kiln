@@ -494,7 +494,7 @@ public sealed class SettingsFileModelTests : IDisposable
         File.WriteAllText(SettingsPath, "{ \"vim\": true, // mine\n \"maxRows\" 5 }");
         new SettingsStore(SettingsPath).Load(out var problem);
         Assert.StartsWith("settings.json, line 2: ", problem);
-        Assert.EndsWith("The defaults are used until it is fixed.", problem);
+        Assert.Contains("history and session are off, the rest at its default, until it is fixed.", problem);
         var m = await Play(InMain(), new ToggleVimMsg());
         Assert.NotNull(m.Editor.Vim);
         Assert.Equal("{ \"vim\": true, // mine\n \"maxRows\" 5 }", File.ReadAllText(SettingsPath));

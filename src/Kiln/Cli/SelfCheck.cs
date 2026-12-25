@@ -101,7 +101,7 @@ internal static class SelfCheck
             // Reading value by value goes through the serializer's metadata, which is where an ahead-of-time build differs.
             var reading = SettingsText.Read("{ \"vmi\": 1, \"maxRows\": \"x\", \"confirmDangerous\": \"never\", \"format\": { \"indent\": 2 }, }");
             Expect(reading is { Problems.Count: 2, Settings: { ConfirmDangerous: DangerGuard.Never, Format.Indent: 2 } }, reading.Summary ?? "settings problems");
-            new SettingsWriter().Write(settings.Path, new SettingChange(1, ["explorer", "width"], "33"), out _);
+            new SettingsWriter().Write(settings.Path, [new SettingChange(1, ["explorer", "width"], "33")], () => "", out _);
             Expect(settings.Load(out problem) is { Vim: true, Explorer.Width: 33 }, problem ?? "settings change");
 
             var profile = new ConnectionProfile("check", "server", Encrypt: EncryptMode.Strict, Environment: ConnectionEnvironment.Prod);

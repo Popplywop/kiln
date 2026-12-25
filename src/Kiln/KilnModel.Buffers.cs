@@ -283,7 +283,7 @@ internal sealed partial record KilnModel
         return new ScriptBuffer
         {
             Id = NextBufferId,
-            Editor = editor,
+            Editor = WithUnsavedSettings(editor),
             Results = new ResultsState().WithGridViewport(Results.Viewport, Results.ViewportWidth).WithLogRows(Layout.LogRows),
             // Opens in the database this buffer is in; SPID 0 marks that it has no session yet.
             Info = Info is null ? null : Info with { Database = Session?.Database ?? Info.Database, Spid = 0 },

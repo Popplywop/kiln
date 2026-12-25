@@ -14,12 +14,12 @@ internal sealed record SettingsOpenedMsg(string Path, string Text, bool Created)
 internal sealed record SettingsOpenFailedMsg(string Error) : IMsg;
 
 /// <summary>The settings file was saved from the editor and is to be applied.</summary>
-/// <param name="Text">What was written.</param>
-/// <param name="UpTo">The last of Kiln's own changes that text has in it; later ones still count.</param>
-internal sealed record SettingsEditedMsg(string Text, int UpTo) : IMsg;
+/// <param name="File">The file as it was written.</param>
+/// <param name="Kept">The settings Kiln changed while the text could not be read, which were put in it on the way.</param>
+internal sealed record SettingsEditedMsg(Settings.SettingsWrite File, IReadOnlyList<string> Kept) : IMsg;
 
-/// <summary>Kiln's own change number <paramref name="Number"/> is in the settings file, which now reads <paramref name="Text"/>.</summary>
-internal sealed record SettingsSavedMsg(int Number, string Text) : IMsg;
+/// <summary>Kiln's own changes are in the settings file.</summary>
+internal sealed record SettingsSavedMsg(Settings.SettingsWrite File) : IMsg;
 
 /// <summary>Kiln's own change of a setting is not in the file.</summary>
 internal sealed record SettingsSaveFailedMsg(string Error) : IMsg;

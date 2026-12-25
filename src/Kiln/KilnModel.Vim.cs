@@ -155,7 +155,7 @@ internal sealed partial record KilnModel
         if (ShowingModule) return Say(ModuleNotSaved, error: true);
         var full = PathPrompt.Resolve(path, BaseDirectory, HomeDirectory);
         var existing = force || IndexOfPath(full) == ActiveIndex ? ExistingFile.Replace : ExistingFile.Refuse;
-        return (this, SaveTo(full, existing));
+        return SaveTo(full, existing);
     }
 
     // The same two ways out as the "Save changes?" prompt's S: straight to disk when the buffer has a
@@ -163,7 +163,7 @@ internal sealed partial record KilnModel
     private Step SaveThen(PendingAction then)
     {
         if (Editor.Path is null) return SavePrompt(then);
-        return (this with { AfterSave = then }, SaveTo(Editor.Path));
+        return (this with { AfterSave = then }).SaveTo(Editor.Path);
     }
 
     // Goes through the open prompt's own flow, so a missing or binary file, the size limit and the

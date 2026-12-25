@@ -5,6 +5,7 @@ using Kiln.Data.Execution;
 using Kiln.Editor;
 using Kiln.Keys;
 using Kiln.Results;
+using Kiln.Settings;
 
 namespace Kiln;
 
@@ -525,7 +526,7 @@ internal sealed partial record KilnModel
         var model = (this with { Overlay = null }).SwitchTo(i);
         var next = new SaveAllAction(then);
         if (model.Editor.Path is null) return model.SavePrompt(next);
-        return (model with { AfterSave = next }, model.SaveTo(model.Editor.Path));
+        return (model with { AfterSave = next }).SaveTo(model.Editor.Path);
     }
 
     // ── Files ────────────────────────────────────────────────────────────────
@@ -534,12 +535,12 @@ internal sealed partial record KilnModel
     {
         if (ShowingModule) return Say(ModuleNotSaved, error: true);
         if (Editor.Path is null) return SavePrompt();
-        return (this, SaveTo(Editor.Path));
+        return SaveTo(Editor.Path);
     }
 
     private Step OnSaved(SavedMsg saved)
     {
-        var next = (this with { Editor = Editor.MarkSaved(saved.Path, saved.Version) with { IsSettingsFile = saved.Settings is not null }, AfterSave = null }).Say("Saved " + Path.GetFileName(saved.Path));
+        var next = (this with { Editor = Editor.MarkSaved(saved.Path, saved.Version) with { IsSettingsFile = saved.Settings is not null }, AfterSave = null, SettingsFileOrder = Math.Max(SettingsFileOrder, saved.Settings?.File.Order ?? 0) }).Say("Saved " + Path.GetFileName(saved.Path));
         ICmd? recolour = null;
         if (next.Editor.Language != Editor.Language)
         {
@@ -554,8 +555,16 @@ internal sealed partial record KilnModel
     }
 
     /// <summary>Writes the buffer to <paramref name="path"/>.</summary>
-    private ICmd SaveTo(string path, ExistingFile existing = ExistingFile.Replace) =>
-        Commands.Save(path, Editor.FileText, Editor.Version, ActiveId, existing, new(SettingsPath, SettingsWriter, LastSettingChange));
+    private Step SaveTo(string path, ExistingFile existing = ExistingFile.Replace)
+    {
+        var editor = Editor;
+        IReadOnlyList<string> kept = [];
+        // The settings file saved as itself: with what Kiln changed while its text could not be read.
+        if (HoldsSettings(editor) && SettingsDisk.SamePath(path, editor.Path!)) editor = editor.WithUngiven(out kept); // it holds a file, so it has a path
+        return (this with { Editor = editor }, Cmd.Batch(
+            Commands.Save(path, editor.FileText, editor.Version, ActiveId, existing, new(SettingsPath, SettingsWriter, LastSettingChange, kept)),
+            kept.Count > 0 ? Highlighting.Schedule(editor.Version, ActiveId) : null));
+    }
 
     /// <summary>Carries out what was waiting for the buffer to be saved or given up.</summary>
     private Step Perform(PendingAction action, bool force = false)
@@ -587,7 +596,7 @@ internal sealed partial record KilnModel
     private Step Replaced(string? path, string text, string notice)
     {
         if (Debugging) return Say($"Stop debugging first ({Press(KeyCommands.StopDebugging)}).", error: true);
-        var editor = Editor.Replaced(path, text);
+        var editor = WithUnsavedSettings(Editor.Replaced(path, text));
         // The find bar's matches belong to the old text, so it closes.
         // Breakpoints belong to the old text's lines.
         var next = (this with { Editor = editor, Focus = Pane.Editor, Find = null, Debugger = Debugger with { Breakpoints = [] } }).Relayout().Say(notice);
@@ -611,7 +620,7 @@ internal sealed partial record KilnModel
                         // With several buffers to save each is switched to in turn, so one without a file can ask for a path.
                         if (confirm.Dirty is not null) return SaveAll(confirm.Then);
                         if (Editor.Path is null) return SavePrompt(confirm.Then);
-                        return (this with { Overlay = null, AfterSave = confirm.Then }, SaveTo(Editor.Path));
+                        return (this with { Overlay = null, AfterSave = confirm.Then }).SaveTo(Editor.Path);
                     case "d" or "n":
                         return Perform(confirm.Then);
                     case "c":

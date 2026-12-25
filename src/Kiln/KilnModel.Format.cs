@@ -82,7 +82,7 @@ internal sealed partial record KilnModel
     // their identity (so the highlight, error gutter and undo diff stay small) and the cursor row is not lost.
     internal static TextAreaState Replaced(TextAreaState t, string text)
     {
-        var after = text.ReplaceLineEndings("\n").Split('\n');
+        var after = EditorState.WithNewlines(text).Split('\n');
         var before = t.Lines;
         var top = 0;
         while (top < before.Count && top < after.Length && string.Equals(before[top], after[top], StringComparison.Ordinal)) top++;

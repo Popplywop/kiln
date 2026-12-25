@@ -66,6 +66,13 @@ internal sealed record EditorState
     /// <summary>Whether the file is <c>settings.json</c> reached by another name (a symbolic link), which its path alone does not show.</summary>
     public bool IsSettingsFile { get; init; }
 
+    /// <summary>
+    /// Settings Kiln changed that this buffer, which holds the settings file, was not given, because its text did not read or came from
+    /// a file without them. Each with the text as it then was: what the user has since written about a setting counts, and what
+    /// was there already does not (<see cref="WithUngiven"/>).
+    /// </summary>
+    public ImmutableList<(Settings.SettingChange Change, string Then)> Ungiven { get; init; } = [];
+
     /// <summary>What the text is. Whatever is about T-SQL asks this first.</summary>
     public EditorLanguage Language => IsSettingsFile ? EditorLanguage.Json : EditorLanguages.Of(Path);
 
@@ -136,7 +143,7 @@ internal sealed record EditorState
     {
         // The reducer splits on \n, \r\n and \r; remembering which the file used keeps a Windows file Windows.
         var newline = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
-        var lines = new TextAreaState(text.ReplaceLineEndings("\n").Split('\n'));
+        var lines = new TextAreaState(WithNewlines(text).Split('\n'));
         return new EditorState
         {
             Path = path,
@@ -147,6 +154,12 @@ internal sealed record EditorState
             SavedLines = lines.Lines,
         };
     }
+
+    /// <summary>
+    /// <paramref name="text"/> with its line breaks as <c>\n</c>, the way the editor's text is. Only those that end a line in it: not a
+    /// form feed, U+0085 or U+2028, which <see cref="string.ReplaceLineEndings()"/> also takes and which can be part of a string.
+    /// </summary>
+    internal static string WithNewlines(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
 
     /// <summary>
     /// This buffer replaced by <paramref name="text"/> read from <paramref name="path"/> (null for a new,
@@ -368,7 +381,7 @@ internal sealed record EditorState
     private EditorState WithTextReplaced(string text)
     {
         var old = FullText;
-        text = text.ReplaceLineEndings("\n");
+        text = WithNewlines(text);
         if (text == old) return this;
         var shorter = Math.Min(old.Length, text.Length);
         var before = old.AsSpan().CommonPrefixLength(text);
@@ -389,17 +402,44 @@ internal sealed record EditorState
         // After the cursor: an anchor where the cursor still is would be dropped as no selection.
         if (Text.SelectionAnchor is { } anchor) next = next with { SelectionAnchor = Moved(anchor.Row, anchor.Col) };
         var top = Moved(Math.Min(ScrollRow, Text.Lines.Count - 1), 0).Row;
-        return (With(next, out _) with { ScrollRow = top }).Reveal();
+        var state = With(next, out _) with { ScrollRow = top };
+        // Vim's other end of a Visual selection is its own.
+        if (state.Vim is { VisualAnchor: { } end } vim) state = state with { Vim = vim with { VisualAnchor = Moved(end.Row, end.Col) } };
+        return state.Reveal();
     }
 
     /// <summary>
-    /// The buffer with a change Kiln is also making in the file itself. A buffer without unsaved changes stays without;
-    /// <see cref="SavedLines"/> stay the old ones until the file is written, for <see cref="WithoutSave"/>.
+    /// The buffer with <paramref name="change"/>, which Kiln is also making in the file itself, and those it still had to get. A
+    /// buffer without unsaved changes stays without; <see cref="SavedLines"/> stay the old ones until the file is written, for
+    /// <see cref="WithoutSave"/>. Text that does not read, half typed, is left alone and gets it later.
     /// </summary>
-    public EditorState WithKilnsEdit(string text)
+    public EditorState WithChange(Settings.SettingChange change)
     {
-        var next = WithTextReplaced(text);
+        var others = Ungiven.RemoveAll(u => u.Change.Name == change.Name);
+        var ready = (this with { Ungiven = others }).WithUngiven(out _);
+        if (Settings.SettingsText.Set(ready.FullText, change.Path, change.Raw, out _) is not { } text) return this with { Ungiven = others.Add((change, FullText)) };
+        var next = ready.WithTextReplaced(text);
         return IsDirty ? next : next with { SavedVersion = next.Version };
+    }
+
+    /// <summary>
+    /// The buffer with the settings in it that it was not given, as far as the user has not written about them since. The same buffer
+    /// when its text does not read. <paramref name="kept"/> are the settings this changed in the text.
+    /// </summary>
+    public EditorState WithUngiven(out IReadOnlyList<string> kept)
+    {
+        kept = [];
+        if (Ungiven.IsEmpty || !Settings.SettingsText.Reads(FullText)) return this;
+        var names = new List<string>();
+        var state = this;
+        foreach (var (change, then) in Ungiven)
+        {
+            if (!Settings.SettingsText.IsAsIn(FullText, then, change.Path) || Settings.SettingsText.Set(state.FullText, change.Path, change.Raw, out _) is not { } text || text == state.FullText) continue;
+            state = state.WithTextReplaced(text);
+            names.Add(change.Name);
+        }
+        kept = names;
+        return state with { Ungiven = [] };
     }
 
     /// <summary>That change did not get into the file: a buffer said to have no unsaved changes has one.</summary>
@@ -407,7 +447,7 @@ internal sealed record EditorState
         IsDirty || SavedLines is null || SameLines(Text.Lines, SavedLines) ? this : this with { SavedVersion = -1, AtSavedText = false };
 
     /// <summary>Whether the text is <paramref name="fileText"/>, line endings aside.</summary>
-    public bool Holds(string fileText) => FullText == fileText.ReplaceLineEndings("\n");
+    public bool Holds(string fileText) => FullText == WithNewlines(fileText);
 
     /// <summary>
     /// The buffer now that its file is known to read <paramref name="fileText"/>. The same text is saved text. With
@@ -416,6 +456,7 @@ internal sealed record EditorState
     /// </summary>
     public EditorState MatchedTo(string fileText, bool adopt)
     {
+        if (adopt && !IsDirty && !Ungiven.IsEmpty) return (this with { Ungiven = [] }).MatchedTo(fileText, adopt);
         if (Holds(fileText)) return this with { SavedVersion = Version, SavedLines = Text.Lines, AtSavedText = true };
         if (!adopt) return this;
         if (IsDirty) return this with { SavedLines = Open(Path, fileText).SavedLines };

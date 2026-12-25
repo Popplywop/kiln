@@ -116,7 +116,7 @@ internal static class SessionRestorer
         return editor with { Version = editor.Version + 1, SavedLines = onDisk.SavedLines, AtSavedText = false };
     }
 
-    private static bool SameText(string a, string b) => string.Equals(a.ReplaceLineEndings("\n"), b.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+    private static bool SameText(string a, string b) => string.Equals(EditorState.WithNewlines(a), EditorState.WithNewlines(b), StringComparison.Ordinal);
 
     private static ConnectionTarget? TargetOf(SessionBuffer entry)
     {

@@ -91,7 +91,9 @@ internal static class JsonText
         // The mistake everyone makes, in words that fit the status bar.
         if (message.Contains("is invalid after a value", StringComparison.Ordinal)) message = "a comma or a closing brace is missing before this";
         var lines = text.Split('\n');
-        var column = line < lines.Length ? Columns(lines[line], e.BytePositionInLine ?? 0) : 0;
+        // Never past the end of the text, wherever the reader was when it gave up.
+        line = Math.Min(line, lines.Length - 1);
+        var column = Math.Min(Columns(lines[line], e.BytePositionInLine ?? 0), lines[line].TrimEnd('\r').Length);
         return new JsonFault(line + 1, column + 1, message.TrimEnd('.', ' '));
     }
 
