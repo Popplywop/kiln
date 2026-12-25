@@ -95,6 +95,12 @@ public sealed record ExecuteInstruction(
     string Sql, ImmutableArray<string> Variables, ImmutableArray<DeclaredVariable> Declares, StatementKind Kind = StatementKind.Other,
     (string Variable, string TempTable)? TableVariable = null) : Instruction
 {
+    /// <summary>
+    /// What a doomed transaction allows but would refuse here: a write to a table variable, which is a temp table while debugging,
+    /// and cursors, which would be closed when the statement's batch ends and its transaction with it.
+    /// </summary>
+    public bool OutsideDoomed { get; init; }
+
     /// <summary>The procedure or scalar function the statement calls, which step into can go into; null when it calls none the debugger can step into.</summary>
     public CallInfo? Call { get; init; }
 

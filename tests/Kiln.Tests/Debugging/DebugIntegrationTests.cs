@@ -522,6 +522,97 @@ public sealed class DebugIntegrationTests : IAsyncLifetime
             ROLLBACK;
         END CATCH
         """,
+        // Logging before the ROLLBACK is refused, and the script goes on after it; logging after it works.
+        """
+        BEGIN TRY
+            BEGIN TRAN;
+            SELECT CONVERT(int, 'x') AS x;
+        END TRY
+        BEGIN CATCH
+            INSERT {t} (v) VALUES (1);
+            SELECT @@TRANCOUNT AS trans, XACT_STATE() AS state, @@ERROR AS error;
+            SELECT 1 AS a INTO #refused;
+            BEGIN TRAN;
+            SAVE TRAN s;
+            COMMIT;
+            SELECT @@TRANCOUNT AS trans, XACT_STATE() AS state, @@ERROR AS error;
+            ROLLBACK;
+            INSERT {t} (v) VALUES (2);
+        END CATCH
+        """,
+        // Under XACT_ABORT the refused write ends the batch.
+        """
+        SET XACT_ABORT ON;
+        BEGIN TRY
+            BEGIN TRAN;
+            SELECT 1/0 AS x;
+        END TRY
+        BEGIN CATCH
+            INSERT {t} (v) VALUES (1);
+            SELECT 'not reached' AS a;
+        END CATCH
+        """,
+        // A refused write can be caught, and the transaction is still doomed in that CATCH.
+        """
+        SET XACT_ABORT ON;
+        BEGIN TRY
+            BEGIN TRAN;
+            BEGIN TRAN;
+            SELECT 1/0 AS x;
+        END TRY
+        BEGIN CATCH
+            BEGIN TRY
+                INSERT {t} (v) VALUES (1);
+            END TRY
+            BEGIN CATCH
+                SELECT ERROR_NUMBER() AS number, XACT_STATE() AS state, @@TRANCOUNT AS trans;
+            END CATCH
+            ROLLBACK;
+            INSERT {t} (v) VALUES (2);
+        END CATCH
+        """,
+        // Table variables and cursors work in a doomed transaction, and leave it doomed.
+        """
+        INSERT {t} (v) VALUES (7), (8);
+        DECLARE @before TABLE (id int);
+        BEGIN TRY
+            BEGIN TRAN;
+            SELECT CONVERT(int, 'x') AS x;
+        END TRY
+        BEGIN CATCH
+            DECLARE @log TABLE (id int);
+            INSERT @log VALUES (1), (2);
+            INSERT @before VALUES (3);
+            UPDATE l SET id = id + 10 FROM @log l;
+            DELETE @log WHERE id = 11;
+            SELECT id FROM @log UNION ALL SELECT id FROM @before;
+            DECLARE @v int;
+            DECLARE c CURSOR FOR SELECT v FROM {t} ORDER BY id;
+            OPEN c;
+            FETCH NEXT FROM c INTO @v;
+            WHILE @@FETCH_STATUS = 0
+            BEGIN
+                SELECT @v AS v, XACT_STATE() AS state;
+                FETCH NEXT FROM c INTO @v;
+            END
+            CLOSE c;
+            DEALLOCATE c;
+            INSERT {t} (v) VALUES (9);
+            SELECT @@TRANCOUNT AS trans, XACT_STATE() AS state;
+        END CATCH
+        """,
+        // Something the script calls ends the transaction.
+        """
+        BEGIN TRY
+            BEGIN TRAN;
+            SELECT CONVERT(int, 'x') AS x;
+        END TRY
+        BEGIN CATCH
+            EXEC sys.sp_executesql N'ROLLBACK';
+            SELECT @@TRANCOUNT AS trans, XACT_STATE() AS state;
+            INSERT {t} (v) VALUES (1);
+        END CATCH
+        """,
         // A new transaction after the doomed one, nesting, and a ROLLBACK that undoes only its own work.
         """
         SET XACT_ABORT ON;
@@ -549,20 +640,25 @@ public sealed class DebugIntegrationTests : IAsyncLifetime
     [MemberData(nameof(TransactionScripts))]
     public async Task Transactions_and_errors_go_as_in_a_normal_run(string script)
     {
-        script = script.Replace("{t}", "tempdb.dbo." + _table, StringComparison.Ordinal) + $"\nSELECT v FROM tempdb.dbo.{_table} ORDER BY id;";
+        script = script.Replace("{t}", "tempdb.dbo." + _table, StringComparison.Ordinal) + $"\nGO\nSELECT v FROM tempdb.dbo.{_table} ORDER BY id;";
         await using var plain = await TestServer.OpenAsync();
         var normal = await TestServer.RunAsync(plain, script, ct: Ct);
         await TestServer.RunAsync(plain, $"TRUNCATE TABLE tempdb.dbo.{_table}", ct: Ct);
 
+        // It pauses on an error no CATCH takes, where a normal run just goes on.
         var s = await RunAsItRuns(script);
+        for (var i = 0; i < 20 && s.Error is not null; i++) s = await Settle(s.Go(DebugMode.Continue, ImmutableHashSet<int>.Empty));
 
         Assert.Equal(DebugStatus.Finished, s.Status);
+        Assert.Equal(Errors(normal), Errors(_events));
         Assert.Equal(0, s.System.TranCount);
         Assert.Equal(Shown(normal), Shown(_events));
         // The debugger opened nothing and took nothing along: what another session sees is what the script says it left.
         Assert.Equal(Rows(_events.OfType<ResultSetStarted>().Last().ResultSetIndex).Count(), await CountSeenByAnotherSession());
         Assert.DoesNotContain(_events.OfType<QueryError>(), e => e.Number == 3998);
 
+        // 3998 tells that the end of the batch rolled a doomed transaction back; the debugger says so in a note.
+        static List<int> Errors(IEnumerable<QueryEvent> events) => [.. events.OfType<QueryError>().Select(e => e.Number).Where(n => n != 3998)];
         static List<string> Shown(IEnumerable<QueryEvent> events) =>
             [.. events.OfType<RowsReceived>().SelectMany(r => r.Rows).Select(r => string.Join(',', r))];
     }

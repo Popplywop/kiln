@@ -57,12 +57,20 @@ public static class DebugBatch
         sql.Append(CultureInfo.InvariantCulture, $"{SqlRewriter.ErrorProcedure} nvarchar(128) = {SqlLiteral.Of(e?.Procedure)}, ");
         sql.Append(CultureInfo.InvariantCulture, $"{SqlRewriter.Condition} bit = NULL, ");
         // Added to the live @@TRANCOUNT, so a statement that opens a transaction itself still sees it. XACT_STATE() is live too (NULL
-        // here) unless the script has no transaction of its own, or has one that is doomed.
-        sql.Append(CultureInfo.InvariantCulture, $"{SqlRewriter.TranOffset} int = {r.System.Doomed - (r.System.RollbackMode ? 1 : 0)}, ");
-        sql.Append(CultureInfo.InvariantCulture, $"{SqlRewriter.XactState} smallint = {(r.System.Doomed > 0 ? "-1" : r.System.RollbackMode && r.System.ScriptTranCount == 0 ? "0" : "NULL")}");
+        // here) unless the script has no transaction of its own, or has a doomed one that this request runs without.
+        var doomed = r.System.Doomed > 0;
+        var doom = doomed && !r.OutsideDoomed && r.Kind is not (DebugRequestKind.Watch or DebugRequestKind.WatchRows);
+        sql.Append(CultureInfo.InvariantCulture, $"{SqlRewriter.TranOffset} int = {(doom ? 0 : r.System.Doomed) - (r.System.RollbackMode ? 1 : 0)}, ");
+        sql.Append(CultureInfo.InvariantCulture, $"{SqlRewriter.XactState} smallint = {(doom ? "NULL" : doomed ? "-1" : r.System.RollbackMode && r.System.ScriptTranCount == 0 ? "0" : "NULL")}");
         foreach (var v in r.Inputs)
             sql.Append(CultureInfo.InvariantCulture, $", {v.Name} {v.Type} = {Literal(v)}");
         sql.Append(';');
+        // The state the script's transaction is in: as many open, and a failed conversion, which dooms them whatever XACT_ABORT is.
+        if (doom)
+        {
+            for (var i = 0; i < r.System.Doomed; i++) sql.Append(" BEGIN TRANSACTION;");
+            sql.Append(CultureInfo.InvariantCulture, $" BEGIN TRY SET {SqlRewriter.Condition} = CONVERT(int, 'doomed'); END TRY BEGIN CATCH END CATCH;");
+        }
         if (r.InTry) sql.Append(" BEGIN TRY");
         sql.Append('\n');
 

@@ -297,7 +297,7 @@ public static class DebugCompiler
         {
             var r = Rewrite(s.FirstTokenIndex, s.LastTokenIndex);
             var (call, why) = kind == StatementKind.Other ? CallIn(s) : (null, null);
-            Add(new ExecuteInstruction(r.Sql, [.. r.Variables], [], kind) { Span = SpanOf(s), Call = call, NoStepReason = why });
+            Add(new ExecuteInstruction(r.Sql, [.. r.Variables], [], kind) { Span = SpanOf(s), Call = call, NoStepReason = why, OutsideDoomed = s is CursorStatement || WritesTableVariable(s) });
         }
 
         private SqlRewriter.Result Rewrite(int first, int last, Func<int, string?>? replace = null) =>
@@ -453,7 +453,7 @@ public static class DebugCompiler
             var table = Find(t.FirstTokenIndex, t.LastTokenIndex, TSqlTokenType.Table);
             var r = Rewrite(t.FirstTokenIndex, t.LastTokenIndex,
                 i => i == t.FirstTokenIndex ? "CREATE TABLE " + temp : i <= table ? "" : null);
-            Add(new ExecuteInstruction(r.Sql, [.. r.Variables], [new DeclaredVariable(name, "TABLE", false)], StatementKind.TableDeclare, (name.ToLowerInvariant(), temp)) { Span = SpanOf(t) });
+            Add(new ExecuteInstruction(r.Sql, [.. r.Variables], [new DeclaredVariable(name, "TABLE", false)], StatementKind.TableDeclare, (name.ToLowerInvariant(), temp)) { Span = SpanOf(t), OutsideDoomed = true });
             _batchTables.Add(temp);
             _tempTables.Add(temp);
         }
@@ -481,7 +481,35 @@ public static class DebugCompiler
                 replace = i => i == cursorToken ? _tokens[i].Text + " GLOBAL" : null;
             }
             var r = Rewrite(c.FirstTokenIndex, c.LastTokenIndex, replace);
-            Add(new ExecuteInstruction(r.Sql, [.. r.Variables], []) { Span = SpanOf(c) });
+            Add(new ExecuteInstruction(r.Sql, [.. r.Variables], []) { Span = SpanOf(c), OutsideDoomed = true });
+        }
+
+        // INSERT, UPDATE, DELETE or MERGE of a table variable, by its name or by an alias (UPDATE t … FROM @t t).
+        private static bool WritesTableVariable(TSqlStatement s)
+        {
+            DataModificationSpecification? change = s switch
+            {
+                InsertStatement i => i.InsertSpecification,
+                UpdateStatement u => u.UpdateSpecification,
+                DeleteStatement d => d.DeleteSpecification,
+                MergeStatement m => m.MergeSpecification,
+                _ => null,
+            };
+            if (change?.Target is VariableTableReference) return true;
+            if (change is not UpdateDeleteSpecificationBase { FromClause: { } from, Target: NamedTableReference { SchemaObject: { Identifiers: [{ Value: var alias }] } } }) return false;
+            var aliases = new TableVariableAliasVisitor();
+            from.Accept(aliases);
+            return aliases.Names.Contains(alias);
+        }
+
+        private sealed class TableVariableAliasVisitor : TSqlFragmentVisitor
+        {
+            public HashSet<string> Names { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+            public override void Visit(VariableTableReference node)
+            {
+                if (node.Alias?.Value is { } alias) Names.Add(alias);
+            }
         }
 
         private Dictionary<string, string> TableVariables(IEnumerable<TSqlStatement> statements)

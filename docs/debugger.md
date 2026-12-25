@@ -90,7 +90,7 @@ Kiln handles the control flow itself and sends each statement as its own batch. 
 |---|---|
 | **Table variables** | Become temp tables, so a rollback undoes them too |
 | **Cursors** | Are made `GLOBAL`. Cursor variables aren't supported |
-| **After an error dooms a transaction** (`XACT_STATE()` is -1) | It is already rolled back, so the `CATCH` can write where a real run would refuse. `@@TRANCOUNT`, `XACT_STATE()`, `COMMIT` and `ROLLBACK` behave as usual |
+| **After an error dooms a transaction** (`XACT_STATE()` is -1) | Its changes are undone at once, so the `CATCH` can't read them back. The rest is as usual: writes are refused until `ROLLBACK` |
 | **`@@ROWCOUNT`** | Isn't reset by an `IF` or `WHILE` condition |
 | **Temp tables in a procedure** | Share names with the caller's |
 | **`EXECUTE AS` on a procedure** | Is ignored; your own permissions apply |
