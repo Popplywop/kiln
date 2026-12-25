@@ -16,6 +16,13 @@ internal static class KeyContexts
     /// </summary>
     public static IReadOnlyList<KeyContext> All { get; } = [.. Enumerate()];
 
+    /// <summary>Those of <see cref="All"/> there are with Vim's keys on, or with them off.</summary>
+    public static IReadOnlyList<KeyContext> With(bool vim) => vim ? WithVim : WithoutVim;
+
+    // Which pane has the focus says whether Vim has any part in it, so the states of the other panes are both.
+    private static readonly IReadOnlyList<KeyContext> WithVim = [.. All.Where(c => c.Vim is not null || c.Focus != Pane.Editor)];
+    private static readonly IReadOnlyList<KeyContext> WithoutVim = [.. All.Where(c => c.Vim is null)];
+
     private static IEnumerable<KeyContext> Enumerate()
     {
         bool[] both = [false, true];
@@ -47,10 +54,16 @@ internal static class KeyContexts
                 yield return explorer with { Node = kind, ExplorerFiltered = true };
                 yield return explorer with { Node = kind, NodeOffDatabase = true };
             }
-            yield return explorer with { ExplorerFiltering = true };
+            yield return explorer with { ExplorerFiltering = true, ExplorerFiltered = true };
 
-            foreach (var surface in Enum.GetValues<KeySurface>())
-                if (surface != KeySurface.Window) yield return results with { Surface = surface, OnWatch = surface == KeySurface.WatchRows };
+            // A dialog opens over any pane, and over an editor in any of Vim's modes, none of which is anything to its keys.
+            foreach (var surface in Enum.GetValues<KeySurface>().Where(s => s != KeySurface.Window))
+            {
+                yield return results with { Surface = surface, OnWatch = surface == KeySurface.WatchRows };
+                yield return c with { Surface = surface };
+                yield return c with { Surface = surface, Vim = VimMode.Normal };
+                yield return c with { Surface = surface, Vim = VimMode.Insert, VimBusy = true };
+            }
         }
     }
 }

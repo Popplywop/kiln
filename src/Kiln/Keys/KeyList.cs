@@ -32,7 +32,7 @@ internal static class KeyList
             foreach (var problem in problems) text.Append("  ").Append(string.Join('.', problem.Path.Skip(1).DefaultIfEmpty(KeySettings.Property))).Append(": ").Append(problem.Message).Append('\n');
         }
 
-        var rows = KeyCommands.All.Select(c => (Command: c, Keys: string.Join(", ", table.InUse(c).Select(KeyText.Setting)))).ToList();
+        var rows = KeyCommands.All.Select(c => (Command: c, Keys: string.Join(", ", table.InUse(c, settings.Vim).Select(KeyText.Setting)))).ToList();
         var nameWidth = rows.Max(r => r.Command.Name.Length);
         var keyWidth = Math.Min(36, rows.Max(r => r.Keys.Length));
         foreach (var (area, title) in Areas)

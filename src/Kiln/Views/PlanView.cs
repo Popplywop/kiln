@@ -49,10 +49,10 @@ internal static class PlanView
     }
 
     /// <summary>The lines of the details for <paramref name="node"/>, wrapped at spaces to <paramref name="width"/> columns.</summary>
-    public static IReadOnlyList<StyledText> DetailLines(PlanRef? node, int width)
+    public static IReadOnlyList<StyledText> DetailLines(PlanRef? node, int width, string missingIndexHint)
     {
         var lines = new List<StyledText>();
-        foreach (var line in PlanDetails.Lines(node)) lines.AddRange(Wrap(line, width));
+        foreach (var line in PlanDetails.Lines(node, missingIndexHint)) lines.AddRange(Wrap(line, width));
         return lines;
     }
 
@@ -72,7 +72,7 @@ internal static class PlanView
         if (geometry.DetailsHeight == 0) return tree;
 
         var selected = plan.Selected;
-        var all = DetailLines(selected, geometry.InnerWidth);
+        var all = DetailLines(selected, geometry.InnerWidth, m.MissingIndexHint);
         var first = Math.Clamp(plan.DetailScroll, 0, Math.Max(0, all.Count - geometry.InnerRows));
         var shown = all.Skip(first).Take(geometry.InnerRows).ToList();
         var spans = new List<StyledSpan>();

@@ -35,7 +35,7 @@ internal sealed partial record KilnModel
         if (command is { Area: "debug" } && msg is KeyMsg step)
             return (this with { Overlay = o with { Note = null } }).Route(command.Message(step));
 
-        if (set.FilterInput is { } input)
+        if (set.FilterInput is { } input && !(msg is KeyMsg given && IsGiven(given, KeySurface.WatchRows)))
         {
             return msg switch
             {
@@ -48,7 +48,6 @@ internal sealed partial record KilnModel
         }
 
         if (msg is not KeyMsg key) return this;
-        if (key.Key == ConsoleKey.Escape) return this with { Overlay = null };
         if (command == KeyCommands.Copy) return CopiedRows(GridPart.Row);
         if (command == KeyCommands.Sort) return Noted(GridCommands.Sort(set));
         if (command == KeyCommands.FilterRows) return Shown(GridCommands.OpenFilter(set));
@@ -56,8 +55,10 @@ internal sealed partial record KilnModel
         if (command == KeyCommands.CopyRowWithHeaders) return CopiedRows(GridPart.RowWithHeaders);
         if (command == KeyCommands.CopyColumn) return CopiedRows(GridPart.Column);
         if (command == KeyCommands.CopyColumnWithHeader) return CopiedRows(GridPart.ColumnWithHeader);
-        if (command == KeyCommands.ViewCell)
+        // Of the defaults only Enter by itself: with Ctrl or Alt it runs something in the window, and is nothing here.
+        if (command == KeyCommands.ViewCell && (key is not { Key: ConsoleKey.Enter } or { Ctrl: false, Alt: false } || IsGiven(key, KeySurface.WatchRows)))
             return CellViewer(set, o with { Set = set, Note = null }) is { } viewer ? this with { Overlay = viewer } : this;
+        if (command is null && key.Key == ConsoleKey.Escape) return this with { Overlay = null };
         return Shown(Views.ResultGrid.HandleKey(set, key));
 
         Step Shown(ResultSetState next) => this with { Overlay = o with { Set = next, Note = null } };

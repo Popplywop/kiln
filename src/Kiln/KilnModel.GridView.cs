@@ -46,6 +46,8 @@ internal sealed partial record KilnModel
         {
             case PasteMsg paste:
                 return FilterEdited(set, input.Insert(paste.Text.ReplaceLineEndings("")));
+            case KeyMsg given when IsGiven(given):
+                return null;
             // Esc ends the filtering altogether, as it does everywhere else a bar is open.
             case KeyMsg { Key: ConsoleKey.Escape }:
                 return ClearGridFilter();

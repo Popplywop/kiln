@@ -17,10 +17,14 @@ internal static class KeySettings
     public static IReadOnlyList<SettingsProblem> Problems(KilnSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        return settings.Vim ? [.. settings.Keys.Problems, .. VimProblems(settings.Keys.Table)] : settings.Keys.Problems;
+        return settings.Keys.Problems(settings.Vim);
     }
 
-    /// <summary>The table and the problems of the <c>keys</c> object <paramref name="json"/>; null is an absent one.</summary>
+    /// <summary>What the keys of <paramref name="table"/> do to each other, with Vim's keys on or off: that decides which commands can work at the same time.</summary>
+    internal static IReadOnlyList<SettingsProblem> Clashes(KeyTable table, bool vim) =>
+        !table.IsCustom ? [] : [.. Conflicts(table, vim), .. F1Kept(table, vim), .. vim ? VimProblems(table) : []];
+
+    /// <summary>The table of the <c>keys</c> object <paramref name="json"/>, and what is wrong in how it is written; null is an absent one.</summary>
     internal static (KeyTable Table, IReadOnlyList<SettingsProblem> Problems) Read(string? json)
     {
         if (json is null) return (KeyTable.Default, []);
@@ -47,16 +51,7 @@ internal static class KeySettings
             else keys.Remove(command.Name);
         }
 
-        var table = keys.Count == 0 ? KeyTable.Default : new KeyTable(keys);
-        problems.AddRange(Conflicts(table));
-        // Where only Vim has the palette's key, VimProblems says so.
-        if (KeyContexts.All.Any(c => c.Vim is null && table.KeepsF1(c)))
-        {
-            problems.Add(new([Property, KeyCommands.Commands.Name], table.KeysOf(KeyCommands.Commands).Count == 0
-                ? "The list of commands cannot be left without a key, so F1 still opens it."
-                : "None of its keys is sure to open the list of commands everywhere, so F1 does too.", IsWarning: true));
-        }
-        return (table, problems);
+        return (keys.Count == 0 ? KeyTable.Default : new KeyTable(keys), problems);
     }
 
     // ── One command's keys ───────────────────────────────────────────────────
@@ -99,9 +94,7 @@ internal static class KeySettings
                 chords.Add(chord);
                 if (chord.ArrivesAs() is { } other && !(command.Defaults.Any(d => d.Chord == chord) && written.Count > 1))
                     problems.Add(new(path, $"\"{text}\" reaches Kiln as {other} in many terminals; it needs one with the Kitty keyboard protocol.", IsWarning: true));
-                if (chord is { Ctrl: true, Alt: false, Key: ConsoleKey.LeftArrow or ConsoleKey.RightArrow or ConsoleKey.Home or ConsoleKey.End or ConsoleKey.Backspace or ConsoleKey.Delete }
-                    && KeyContexts.All.Any(c => c.Typing && command.Hears(chord, c)))
-                    problems.Add(new(path, $"{KeyText.Title(chord)} no longer {(chord.Key is ConsoleKey.Backspace or ConsoleKey.Delete ? "erases a word" : "moves the cursor")} in the editor.", IsWarning: true));
+                if ((EditingLost(command, chord) ?? ExpandingLost(command, chord)) is { } lost) problems.Add(new(path, lost, IsWarning: true));
             }
         }
         problems.AddRange(refused.Select(r => new SettingsProblem(path, $"{r}{(r[^1] is '?' ? "" : ".")} {(chords.Count > 0 ? "It is ignored." : Keeps(command))}")));
@@ -114,7 +107,11 @@ internal static class KeySettings
     // Why the command cannot have the key, or null. One it has by default it always can.
     private static string? Refusal(KeyCommand command, KeyChord chord)
     {
-        if (command.Defaults.Any(d => d.Chord == chord) || command.Fixed.Contains(chord) || !chord.IsBare) return null;
+        if (command.Defaults.Any(d => d.Chord == chord) || command.Fixed.Contains(chord)) return null;
+        // There has to be a way out before anything is connected.
+        if (chord == new KeyChord(default, 'c', Ctrl: true) && KeyContexts.All.Any(c => c.Surface == KeySurface.Connections && command.Hears(chord, c)) && !ReferenceEquals(command, KeyCommands.Quit))
+            return "leaves the connect screen";
+        if (!chord.IsBare) return null;
         if (chord.IsMovement) return "moves the cursor";
         if (chord.Key == ConsoleKey.Escape) return "closes and cancels, and leaves Vim's modes";
 
@@ -129,34 +126,63 @@ internal static class KeySettings
 
     // ── Conflicts ────────────────────────────────────────────────────────────
 
-    // For every key given to a command: who else has it where both work. A default loses it, and of two that were both given
-    // it the first in the list of commands keeps it.
-    private static IEnumerable<SettingsProblem> Conflicts(KeyTable table)
+    // For every key of every command: whether it does the command in each of the states it could, by asking the table what it
+    // does. A default loses to a key that was given away; of two commands given the same one, the first in the list has it.
+    private static IEnumerable<SettingsProblem> Conflicts(KeyTable table, bool vim)
     {
         var given = table.Given.ToList();
-        if (given.Count == 0) yield break;
-        var order = KeyCommands.All.Select((c, i) => (c, i)).ToDictionary(x => x.c, x => x.i, ReferenceEqualityComparer.Instance as IEqualityComparer<KeyCommand>);
-        foreach (var (winner, taken) in given)
+        var said = new HashSet<(KeyCommand Winner, KeyCommand Loser, KeyChord Key)>();
+        foreach (var loser in KeyCommands.All)
         {
-            foreach (var loser in KeyCommands.All)
+            foreach (var key in table.KeysOf(loser))
             {
-                if (ReferenceEquals(loser, winner)) continue;
-                foreach (var key in table.KeysOf(loser))
+                // Most keys were not given to anything else, and need no asking.
+                foreach (var press in key.Chord.Presses().Where(p => given.Any(g => !ReferenceEquals(g.Key, key) && g.Key.Matches(p))))
                 {
-                    if (!taken.Matches(key.Chord.Press())) continue;
-                    var isDefault = loser.Defaults.Any(d => ReferenceEquals(d, key));
-                    if (!isDefault && order[loser] < order[winner]) continue;
-                    if (!KeyContexts.All.Any(c => winner.Hears(taken.Chord, c) && loser.Hears(key.Chord, c) && (!isDefault || loser.DefaultsIn is null || loser.DefaultsIn(c)))) continue;
+                    var exact = press == key.Chord.Press();
+                    foreach (var c in KeyContexts.With(vim).Where(c => IsHeard(loser, key, c)))
+                    {
+                        if (table.Find(press, c) is not { } winner || ReferenceEquals(winner, loser)) continue;
+                        var taken = given.FirstOrDefault(g => ReferenceEquals(g.Command, winner) && g.Key.Matches(press)).Key;
+                        // Two defaults share a key by design, and F1 kept for the palette is said apart (F1Lost).
+                        if (taken is null || !said.Add((winner, loser, key.Chord))) continue;
 
-                    var name = KeyText.Title(key.Chord);
-                    if (table.IsSet(loser))
-                        yield return new([Property, loser.Name], $"{name} is also given to {winner.Name}, which has it wherever both work.", IsWarning: true);
-                    else
-                        yield return new([Property, winner.Name], $"{name} is taken from {loser.Name} ({loser.About}), which {Left(table.InUse(loser), key.Chord)}.", IsWarning: true);
+                        var name = KeyText.Title(key.Chord);
+                        // Both are pressed the same way where there is no code to tell them apart.
+                        if (table.IsSet(loser))
+                            yield return Warning(loser, exact ? $"{name} is also given to {winner.Name}, which has it wherever both work."
+                                : $"{name} is also given to {winner.Name}, as {KeyText.Title(taken.Chord)}: many terminals send the same for both.");
+                        else
+                            yield return Warning(winner, exact ? $"{name} is taken from {loser.Name} ({loser.About}), which {Left(table.InUse(loser, vim), key.Chord)}."
+                                : $"{name} is taken from {loser.Name} ({loser.About}) in the many terminals that send the same for it as for {KeyText.Title(taken.Chord)}.");
+                    }
                 }
             }
         }
     }
+
+    private static SettingsProblem Warning(KeyCommand command, string message) => new([Property, command.Name], message, IsWarning: true);
+
+    private static bool IsHeard(KeyCommand command, BoundKey key, KeyContext c) =>
+        command.Hears(key.Chord, c) && (command.DefaultsIn is null || command.DefaultsIn(c) || !command.Defaults.Any(d => ReferenceEquals(d, key)));
+
+    // Where F1 opens the palette although the settings do not say so: that it does, and which commands do not get it.
+    private static IEnumerable<SettingsProblem> F1Kept(KeyTable table, bool vim)
+    {
+        var kept = KeyContexts.With(vim).Where(table.KeepsF1).ToList();
+        if (kept.Count == 0) yield break;
+        yield return Warning(KeyCommands.Commands, table.KeysOf(KeyCommands.Commands).All(k => k.Chord == F1)
+            ? "The list of commands cannot be left without a key, so F1 still opens it."
+            : kept.All(c => c.VimEditing) ? "Vim has its other keys in some modes, so F1 opens the list of commands there."
+            : "None of its keys is sure to open the list of commands everywhere, so F1 does too.");
+        foreach (var (command, key) in table.Given)
+        {
+            if (key.Chord != F1 || ReferenceEquals(command, KeyCommands.Commands) || !kept.Any(c => command.Hears(F1, c))) continue;
+            yield return Warning(command, $"F1 stays with {KeyCommands.Commands.Name}, which would have no key without it; {command.Name} {Left(table.InUse(command, vim), F1)}.");
+        }
+    }
+
+    private static readonly KeyChord F1 = new(ConsoleKey.F1);
 
     // What the loser is left with: the key may still be its own in a pane where the other command does not work.
     private static string Left(IReadOnlyList<KeyChord> inUse, KeyChord lost)
@@ -176,11 +202,38 @@ internal static class KeySettings
     {
         foreach (var (command, key) in table.Given)
         {
-            var read = KeyContexts.All.Where(c => c.VimReads(key.Chord) && command.HasKeysIn(c)).ToList();
-            if (read.Count == 0) continue;
+            if (!KeyContexts.All.Any(c => c.VimReads(key.Chord) && command.HasKeysIn(c))) continue;
             var never = KeyContexts.All.Where(c => c.VimEditing).All(c => !command.Hears(key.Chord, c));
-            yield return new([Property, command.Name], $"{KeyText.Title(key.Chord)} is one of Vim's keys, which come first in the editor{(never ? "" : " (it works in Insert mode)")}.", IsWarning: true);
+            yield return Warning(command, $"{KeyText.Title(key.Chord)} is one of Vim's keys, which come first in the editor{(never ? "" : " (it works in Insert mode)")}.");
         }
+    }
+
+    // ── What a key did before ────────────────────────────────────────────────
+
+    // Text with something before and after the cursor on its line and in the lines, so that whatever a key moves or erases shows.
+    private static readonly Editor.EditorState Sample = Editor.EditorState.Open(null, "one two\nthree four five\nsix").WithCursorAt(14);
+
+    // A key the plain editor has a use of its own for, which no command of Kiln's had before: it is lost by giving it away. Alt with
+    // a key that moves the cursor is only that key to the editor, so nobody misses it.
+    private static string? EditingLost(KeyCommand command, KeyChord chord)
+    {
+        if (chord.Ctrl == chord.Alt || (chord.Alt && chord.Key is not (ConsoleKey.Backspace or ConsoleKey.Delete))) return null;
+        var editors = KeyContexts.All.Where(c => c is { Surface: KeySurface.Window, Focus: Pane.Editor, Finding: false } && command.Hears(chord, c)).ToList();
+        var press = chord.Press();
+        if (editors.Count == 0 || editors.Any(c => KeyTable.Default.Find(press, c) is not null)) return null;
+        var after = Sample.HandleKey(press, out var changed);
+        return changed ? $"{KeyText.Title(chord)} no longer erases text in the editor."
+            : after.CursorOffset != Sample.CursorOffset ? $"{KeyText.Title(chord)} no longer moves the cursor in the editor." : null;
+    }
+
+    // The trees open and close with Enter and Space, which a command of their pane has before them.
+    private static string? ExpandingLost(KeyCommand command, KeyChord chord)
+    {
+        if (chord.Ctrl || chord.Alt || chord.Key is not (ConsoleKey.Enter or ConsoleKey.Spacebar)) return null;
+        var heard = KeyContexts.With(vim: false).Where(c => c.Surface == KeySurface.Window && command.Hears(chord, c)).ToList();
+        string?[] trees = [heard.Any(c => c is { Focus: Pane.Explorer, ExplorerFiltering: false }) ? "the explorer" : null, heard.Any(c => c is { Focus: Pane.Results, OnPlan: true }) ? "the plan" : null];
+        var where = string.Join(" and ", trees.Where(t => t is not null));
+        return where.Length == 0 ? null : $"{KeyText.Title(chord)} no longer opens and closes what the cursor is on in {where}; Right and Left still do.";
     }
 
     /// <summary>Keys as a sentence lists them: <c>F5 and Ctrl+E</c>.</summary>

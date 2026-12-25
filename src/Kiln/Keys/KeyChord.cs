@@ -66,6 +66,18 @@ internal readonly record struct KeyChord(ConsoleKey Key, char Character = '\0', 
         return Character == '/' && !Shift ? [key, new KeyPattern(ConsoleKey.D7, false, Alt, true)] : [key];
     }
 
+    /// <summary>
+    /// Every key press it is: <see cref="Press"/>, and the one that terminals without a code for it deliver, which is also another
+    /// chord's (Ctrl+2 for Ctrl+Space, Ctrl+7 for Ctrl+/).
+    /// </summary>
+    public IEnumerable<KeyMsg> Presses()
+    {
+        yield return Press();
+        if (!Ctrl || Shift) yield break;
+        if (Key == ConsoleKey.Spacebar) yield return new KeyMsg(ConsoleKey.D2, null, false, Alt, true);
+        if (Character == '/') yield return new KeyMsg(ConsoleKey.D7, null, false, Alt, true);
+    }
+
     /// <summary>The key press a terminal that sends everything delivers for it.</summary>
     public KeyMsg Press()
     {
@@ -133,11 +145,10 @@ internal readonly record struct KeyChord(ConsoleKey Key, char Character = '\0', 
             if (Shift) return "another key";
             return Character switch
             {
-                '2' => alt + "Ctrl+Space",
                 '3' => alt + "Esc",
                 '8' => alt + "Backspace",
-                // 4 to 7 have control characters, and Ctrl+/ shares the last one's.
-                >= '4' and <= '7' or '/' => null,
+                // 2 and 4 to 7 have control characters, if shared ones: Ctrl+Space has the first and Ctrl+/ the last.
+                '2' or >= '4' and <= '7' or '/' => null,
                 _ => alt + Character,
             };
         }
@@ -146,6 +157,7 @@ internal readonly record struct KeyChord(ConsoleKey Key, char Character = '\0', 
             ConsoleKey.Enter when Ctrl || Shift => alt + "Enter",
             ConsoleKey.Backspace when Ctrl || Shift => alt + "Backspace",
             ConsoleKey.Spacebar when Shift => Ctrl ? alt + "Ctrl+Space" : alt + "Space",
+            ConsoleKey.Tab when Alt && Shift && !Ctrl => "Esc, then Shift+Tab",
             ConsoleKey.Tab when Ctrl => Shift ? alt + "Shift+Tab" : alt + "Tab",
             ConsoleKey.Escape when Ctrl || Shift || Alt => "Esc",
             >= ConsoleKey.F21 and <= ConsoleKey.F24 => "nothing",
