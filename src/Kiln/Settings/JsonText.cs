@@ -88,6 +88,8 @@ internal static class JsonText
         var message = e.Message;
         // The reader adds its own position, counted from 0 and in bytes.
         if (message.IndexOf(" LineNumber:", StringComparison.Ordinal) is > 0 and var cut) message = message[..cut];
+        // The mistake everyone makes, in words that fit the status bar.
+        if (message.Contains("is invalid after a value", StringComparison.Ordinal)) message = "a comma or a closing brace is missing before this";
         var lines = text.Split('\n');
         var column = line < lines.Length ? Columns(lines[line], e.BytePositionInLine ?? 0) : 0;
         return new JsonFault(line + 1, column + 1, message.TrimEnd('.', ' '));

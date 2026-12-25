@@ -126,6 +126,7 @@ internal sealed partial record KilnModel
     /// </summary>
     internal Step StartDebug(RunRequest request, bool confirmed)
     {
+        if (NotAScript() is { } refused) return refused;
         if (Debugging) return Say("Already debugging: F5 continues, Shift+F5 stops.");
         if (Session is null && Opener is null && Deferred is { } restored) return RunOnDeferred(restored, request);
         if (Session is null && Opener is null) return Say("Not connected.", error: true);
@@ -336,6 +337,7 @@ internal sealed partial record KilnModel
 
     private Step ToggleBreakpoint(int line)
     {
+        if (NotAScript() is { } refused) return refused;
         if (Debugger.Session?.ShownModule is { } module) return ToggleModuleBreakpoint(module, line);
         if (line < 1 || line > Editor.Text.Lines.Count) return Say($"No line {line}.", error: true);
         var next = Debugger.Toggled(line);

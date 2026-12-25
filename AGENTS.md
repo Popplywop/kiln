@@ -94,6 +94,11 @@ Same rules as ConsoleForge, applied to an app:
   `SchemaLoadedMsg` carries a `BufferId` only to say who gets the notice and is deliberately *not* routed through
   `Retargeted`, so a reply for a buffer closed meanwhile still fills the cache instead of leaving it Loading.
   The open list (`Completion`) is only shown while `ActiveCompletion` says it still matches the editor.
+- **settings.json is the user's text.** It is only ever changed one value at a time, in the text (`SettingsText.Set`), and only
+  by `SettingsWriter`; never parse it and write it out again. A handler that changes a setting calls `WithSetting(settings, path)`,
+  which puts it in force, in the file and in the buffer that has the file open. Code reads settings from `StoredSettings` when it
+  needs them; one that is copied elsewhere must be carried over in `WithSettingsApplied`, or saving the file does not apply it.
+- **A buffer may not be SQL.** `Editor.Language` says so; a command about T-SQL starts with `NotAScript()`.
 - **T-SQL is parsed with ScriptDom**, not regexes: `GO` batches, the statement under the
   cursor, and later formatting and validation.
 

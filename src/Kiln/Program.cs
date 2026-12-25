@@ -48,7 +48,8 @@ if (options.File is { } file)
 
 Func<EditorState, EditorState> windowSettings = e => e.WithVimClipboard(settings.VimClipboard).WithVim(options.Vim ?? settings.Vim);
 editor = windowSettings(editor);
-notice ??= settingsProblem;
+// First: a setting that is not in force is what explains everything else that looks different.
+notice = settingsProblem ?? notice;
 
 // The last session's buffers come back unless told not to; a file named on the command line is put in front of them.
 var sessionFiles = new SessionStore(SessionStore.DefaultDirectory);
@@ -62,7 +63,7 @@ if (settings.RestoreSession && !options.NoRestore)
 }
 
 var connect = target is null ? ConnectState.Choose(profiles) : ConnectState.For(target, profiles);
-var start = KilnModel.Start(connect, editor, notice) with { StoredSettings = settings, SessionFiles = sessionFiles };
+var start = KilnModel.Start(connect, editor, notice) with { StoredSettings = settings, SessionFiles = sessionFiles, MouseReported = settings.Mouse, NoticeIsError = settingsProblem is not null };
 if (restored is not null) start = start.WithRestored(restored) with { Notice = notice ?? restored.Notice };
 
 // Adaptive follows the terminal's own colours; bracketed paste keeps a pasted script from being typed key by key;

@@ -66,6 +66,7 @@ internal sealed partial record KilnModel
 
     private Step RunAssist(AssistAction action, bool retry = false)
     {
+        if (NotAScript() is { } refused) return refused;
         if (Catalog is null || Info is null) return Say("Not connected.", error: true);
         var model = this with { AssistWaiting = null };
         var text = Editor.FullText;
@@ -306,7 +307,7 @@ internal sealed partial record KilnModel
 
     // Typing is where it helps: the setting that lets the list open by itself governs it, and it needs the schema to know the routine.
     private bool SignatureWanted =>
-        Screen == Screen.Main && StoredSettings.Autocomplete && CurrentSchema is not null && Focus == Pane.Editor && Overlay is null && Find is null
+        Screen == Screen.Main && StoredSettings.Autocomplete && Editor.Language == EditorLanguage.Sql && CurrentSchema is not null && Focus == Pane.Editor && Overlay is null && Find is null
         && (Editor.Vim is null || Editor.Vim.Mode == VimMode.Insert);
 
     /// <summary>

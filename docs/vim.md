@@ -64,6 +64,7 @@ In Normal and Visual mode, Vim wins:
 | `:def name`, `:peek name` | Open or peek at a definition |
 | `:fmt`, `:snippet name` | Format, insert a snippet |
 | `:activity` | Activity monitor |
+| `:settings` | Open [`settings.json`](settings.md) |
 
 **Debugging**
 

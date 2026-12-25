@@ -188,7 +188,7 @@ internal sealed partial record KilnModel
             DangerGuard.Never => "never",
             _ => "prod, only on connections tagged prod",
         };
-        return Remember(this, StoredSettings with { ConfirmDangerous = value }, "Confirm dangerous statements: " + text);
+        return Remember(this, StoredSettings with { ConfirmDangerous = value }, "Confirm dangerous statements: " + text, "confirmDangerous");
     }
 
     /// <summary><c>:set confirmdangerous=always</c> and its kin; null when <paramref name="option"/> is not about the guard.</summary>

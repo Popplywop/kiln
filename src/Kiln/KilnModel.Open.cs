@@ -64,7 +64,7 @@ internal sealed partial record KilnModel
     }
 
     private Step WriteTo(string path, PendingAction? then, ExistingFile existing) =>
-        (this with { Overlay = null, AfterSave = then }, Commands.Save(path, Editor.FileText, Editor.Version, ActiveId, existing));
+        (this with { Overlay = null, AfterSave = then }, SaveTo(path, existing));
 
     // The file was there already. `:w` says so and leaves it at that, as Vim does; otherwise the prompt comes back with the question, and with what was to happen after the save.
     private Step OnSaveExists(SaveExistsMsg exists)

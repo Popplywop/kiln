@@ -36,18 +36,17 @@ internal sealed partial record KilnModel
             return Say($"The window is too small for the explorer (it needs {Settings.ExplorerSettings.MinWidth + MinMainWidth} columns).");
 
         var show = !ExplorerShown;
-        var settings = StoredSettings with { Explorer = StoredSettings.Explorer with { Visible = show } };
-        var next = this with { StoredSettings = settings, Focus = show ? Pane.Explorer : Focus == Pane.Explorer ? Pane.Editor : Focus };
+        var (changed, save) = WithSetting(StoredSettings with { Explorer = StoredSettings.Explorer with { Visible = show } }, "explorer", "visible");
+        var next = changed with { Focus = show ? Pane.Explorer : Focus == Pane.Explorer ? Pane.Editor : Focus };
         var (model, started) = next.StartedExplorer();
-        return (model, Cmd.Batch(started, Commands.SaveSettings(SettingsPath, settings)));
+        return (model, Cmd.Batch(started, save));
     }
 
     private Step ResizeExplorer(int columns)
     {
         var width = Math.Clamp(ExplorerWidth + columns, Settings.ExplorerSettings.MinWidth, Math.Max(Settings.ExplorerSettings.MinWidth, Width - MinMainWidth));
         if (width == ExplorerWidth) return this;
-        var settings = StoredSettings with { Explorer = StoredSettings.Explorer with { Width = width } };
-        return (this with { StoredSettings = settings }, Commands.SaveSettings(SettingsPath, settings));
+        return WithSetting(StoredSettings with { Explorer = StoredSettings.Explorer with { Width = width } }, "explorer", "width");
     }
 
     /// <summary>
@@ -152,9 +151,11 @@ internal sealed partial record KilnModel
 
     private Step ExplorerSelect(bool run)
     {
-        if (Explorer.Selected is not { } node || ExplorerText.SelectTop(node, OnThisServer(node) ? Info?.Database : node.Database) is not { } sql)
+        // A statement does not belong at the end of a JSON file: it gets a buffer of its own.
+        bool Here(ExplorerNodeInfo node) => OnThisServer(node) && Editor.Language == Kiln.Editor.EditorLanguage.Sql;
+        if (Explorer.Selected is not { } node || ExplorerText.SelectTop(node, Here(node) ? Info?.Database : node.Database) is not { } sql)
             return Say("Select a table or view in the explorer first.");
-        return OnThisServer(node) ? PutInEditor(sql, run) : NewQueryOn(node, sql, run, "New query on " + ServerLabel(node));
+        return Here(node) ? PutInEditor(sql, run) : NewQueryOn(node, sql, run, "New query on " + ServerLabel(node));
     }
 
     private Step ExplorerScript()
