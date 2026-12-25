@@ -10,10 +10,4 @@ internal static partial class KilnKeys
 
     /// <summary>How many rows of each result set this buffer keeps; reachable from the palette and <c>:set maxrows=</c>.</summary>
     public static readonly KeyBinding SetMaxRows = new("", "set max rows…");
-
-    private static void LimitBindings(KeyMap map)
-    {
-        map.On(SetQueryTimeout, () => new PromptTimeoutMsg());
-        map.On(SetMaxRows, () => new PromptMaxRowsMsg());
-    }
 }

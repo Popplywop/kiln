@@ -45,6 +45,7 @@ internal sealed partial record KilnModel
         Remote = ServerKey is { } server ? new RemoteView(server, Schemas, Remotes) : null,
         Defaults = routine => ServerKey is { } server && CurrentDatabase is { } current
             && RoutineDefaults.TryGetValue(DefaultsKey(server, routine.Database ?? current, routine.Schema, routine.Name), out var defaults) ? defaults : null,
+        DefinitionKey = () => Press(KeyCommands.GoToDefinition),
     };
 
     // ── Messages ─────────────────────────────────────────────────────────────

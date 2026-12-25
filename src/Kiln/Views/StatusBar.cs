@@ -6,6 +6,7 @@ using ConsoleForge.Styling;
 using ConsoleForge.Widgets;
 
 using Kiln.Data.Connections;
+using Kiln.Keys;
 
 namespace Kiln.Views;
 
@@ -110,7 +111,7 @@ internal static class StatusBar
 
     private static string State(KilnModel m)
     {
-        if (m.Switching is { } switching) return $"connecting to {switching.Name}… (esc cancels)";
+        if (m.Switching is { } switching) return $"connecting to {switching.Name}…" + (m.KeysInUse.Best(KeyCommands.Cancel, m.KeyContext with { VimBusy = false }) is { } key ? $" ({KeyText.Label(key)} cancels)" : "");
         if (m.Run is { } run)
             return (run.Cancelling ? "cancelling " : "▶ running ") + Elapsed(run.Elapsed);
         return m.Last switch

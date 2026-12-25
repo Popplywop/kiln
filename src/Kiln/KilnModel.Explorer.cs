@@ -132,7 +132,6 @@ internal sealed partial record KilnModel
 
     private Step ExplorerKey(KeyMsg key)
     {
-        if (key.Key == ConsoleKey.Escape && Explorer.FilterText.Length > 0) return this with { Explorer = Explorer.ClearFilter() };
         return Stepped(Explorer.HandleKey(key));
     }
 

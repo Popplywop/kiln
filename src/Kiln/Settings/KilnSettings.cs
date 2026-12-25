@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
 using Kiln.Data.Scripting;
+using Kiln.Keys;
 
 namespace Kiln.Settings;
 
@@ -88,6 +89,9 @@ internal sealed record KilnSettings
 
     /// <summary>How "format document" and "format selection" lay out T-SQL.</summary>
     public FormatSettings Format { get; set; } = new();
+
+    /// <summary>Keys by command name, over the default ones: <c>"run.script": ["f5", "ctrl+enter"]</c>. See <c>docs/keys.md</c>.</summary>
+    public KeyOverrides Keys { get; set; } = KeyOverrides.None;
 }
 
 /// <summary>

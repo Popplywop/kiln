@@ -17,12 +17,4 @@ internal static partial class KilnKeys
 
     /// <summary>Go round "ask before dangerous statements": only on prod, always, never.</summary>
     public static readonly KeyBinding CycleDangerGuard = new("", "cycle confirm dangerous statements (prod/always/never)");
-
-    private static void SafetyBindings(KeyMap map)
-    {
-        map.On(Commit, () => new CommitMsg());
-        map.On(Rollback, () => new RollbackMsg());
-        map.On(TagConnection, () => new EnvironmentMsg());
-        map.On(CycleDangerGuard, () => new CycleDangerGuardMsg());
-    }
 }

@@ -29,6 +29,15 @@ internal sealed record AddWatchMsg(string? Expression = null) : IMsg;
 /// <summary>Remove the watch at <paramref name="Index"/> (0-based), or all of them when null.</summary>
 internal sealed record RemoveWatchMsg(int? Index) : IMsg;
 
+/// <summary>Remove the watch the Watch tab's cursor is on.</summary>
+internal sealed record RemoveSelectedWatchMsg : IMsg;
+
+/// <summary>Open the rows of the watch the Watch tab's cursor is on.</summary>
+internal sealed record ShowWatchRowsMsg : IMsg;
+
+/// <summary>Show the frame the Call stack tab's cursor is on.</summary>
+internal sealed record ShowSelectedFrameMsg : IMsg;
+
 /// <summary>A debug step's request has been answered. Found by its run id, like a run's other messages.</summary>
 internal sealed record DebugStepDoneMsg(int RunId, DebugOutcome Outcome) : IMsg;
 

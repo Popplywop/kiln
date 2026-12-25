@@ -3,6 +3,7 @@ using ConsoleForge.Styling;
 using ConsoleForge.Widgets;
 
 using Kiln.Editor;
+using Kiln.Keys;
 
 namespace Kiln.Views;
 
@@ -10,7 +11,7 @@ namespace Kiln.Views;
 internal static class FindBar
 {
     /// <summary>The bar's rows, as many as <paramref name="rows"/> allows.</summary>
-    public static IReadOnlyList<IWidget> Render(FindState f, EditorState editor, bool focused, int rows)
+    public static IReadOnlyList<IWidget> Render(KilnModel m, FindState f, EditorState editor, bool focused, int rows)
     {
         var summary = f.Summary(editor.Text) + (f.Wrapped && f.Matches.Count > 0 ? " ↻" : "");
         var find = new Container(Axis.Horizontal,
@@ -28,7 +29,7 @@ internal static class FindBar
         [
             new TextBlock(" With ", Theming.Muted) { Wrap = false, Width = SizeConstraint.Fixed(6) },
             new TextInput(f.Replacement, "replace with") { HasFocus = focused && f.Field == FindField.Replace },
-            new TextBlock(" enter replace · alt+a all ", Theming.Muted) { Wrap = false, Width = SizeConstraint.Auto },
+            new TextBlock($" {m.KeyLine(KeySurface.Window, (null, "enter replace"), (KeyCommands.ReplaceAll, "all"))} ", Theming.Muted) { Wrap = false, Width = SizeConstraint.Auto },
         ])
         { Height = SizeConstraint.Fixed(1) };
         return [find, replace];

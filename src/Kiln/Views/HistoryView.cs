@@ -4,6 +4,7 @@ using ConsoleForge.Styling;
 using ConsoleForge.Widgets;
 
 using Kiln.History;
+using Kiln.Keys;
 
 namespace Kiln.Views;
 
@@ -25,7 +26,7 @@ internal static class HistoryView
             new List(items, h.Selection ?? new ListState()) { Height = SizeConstraint.Fixed(HistoryOverlay.Rows) },
             new TextBlock(Rule(h, matches.Count, total), Theming.Muted) { Wrap = false },
             Preview(h),
-            new TextBlock("enter new buffer · tab insert at cursor · esc cancels", Theming.Muted) { Wrap = false },
+            new TextBlock(m.KeyLine(KeySurface.History, (null, "enter new buffer"), (KeyCommands.HistoryInsert, "insert at cursor"), (null, "esc cancels")), Theming.Muted) { Wrap = false },
         };
         return OverlayView.Dialog(m, "Query history", new Container(Axis.Vertical, [.. children]), DialogWidth, DialogHeight);
     }

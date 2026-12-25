@@ -2,6 +2,7 @@ using System.Globalization;
 
 using ConsoleForge.Core;
 
+using Kiln.Keys;
 using Kiln.Results;
 
 namespace Kiln;
@@ -38,16 +39,17 @@ internal sealed partial record KilnModel
         var (_, _, rows, columns) = CellViewerOverlay.Layout(Width, Height);
         var viewer = o.Viewer.WithViewport(rows, columns);
 
-        if (key.Key == ConsoleKey.Escape || key is { Key: ConsoleKey.Enter, Ctrl: false, Alt: false } || key is { Character: 'q', Ctrl: false, Alt: false })
+        var command = On(KeySurface.CellViewer, key);
+        if (key.Key == ConsoleKey.Escape || key is { Key: ConsoleKey.Enter, Ctrl: false, Alt: false } || command == KeyCommands.CellClose)
             return this with { Overlay = o.Back };
-        if (key is { Character: 'w', Ctrl: false, Alt: false })
+        if (command == KeyCommands.CellWrap)
             return this with { Overlay = o with { Viewer = viewer.ToggleWrap() } };
 
-        // What y copies is what is shown, indented; Shift+Y is the value as the server sent it. Bytes copy as 0x hex either way
+        // What copying takes is what is shown, indented; the raw copy is the value as the server sent it. Bytes copy as 0x hex either way
         // (a dump is for reading).
-        if (key is { Character: 'y', Ctrl: false, Alt: false } or { Key: ConsoleKey.C, Ctrl: true })
+        if (command == KeyCommands.CellCopy)
             return CopiedValue(o, o.Content.Kind == CellKind.Binary ? o.Content.Raw : o.Content.Text, "value");
-        if (key is { Character: 'Y', Ctrl: false, Alt: false })
+        if (command == KeyCommands.CellCopyRaw)
             return CopiedValue(o, o.Content.Raw, "raw value");
 
         // Any other key takes the note away, as the status bar's notice goes at the next key.
@@ -60,7 +62,7 @@ internal sealed partial record KilnModel
     private Step CopiedValue(CellViewerOverlay o, string text, string what)
     {
         if (text.Length > ClipboardLimit)
-            return this with { Overlay = o with { Note = $"Too much for the clipboard ({text.Length.ToString("N0", CultureInfo.InvariantCulture)} characters); export the column to a file with Alt+E.", NoteIsError = true } };
+            return this with { Overlay = o with { Note = $"Too much for the clipboard ({text.Length.ToString("N0", CultureInfo.InvariantCulture)} characters); export the column to a file with {Press(KeyCommands.Export)}.", NoteIsError = true } };
         return (this with { Overlay = o with { Note = $"Copied {what} of {o.Column}, row {o.Row.ToString(CultureInfo.InvariantCulture)}", NoteIsError = false } }, Cmd.SetClipboard(text));
     }
 }

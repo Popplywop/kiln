@@ -148,16 +148,16 @@ internal sealed partial record KilnModel
             case { Key: ConsoleKey.UpArrow or ConsoleKey.DownArrow or ConsoleKey.PageUp or ConsoleKey.PageDown }:
                 return null;
         }
-        if (KilnKeys.For(KeyContext).Handle(k) is not null) return null;
+        if (CommandFor(k) is not null) return null;
 
         // The editor's clipboard keys are off while the bar is open (see KilnKeys), so they work on the field.
-        if (k is { Ctrl: true, Key: ConsoleKey.C }) return (this, f.Active.Copy().Cmd);
-        if (k is { Ctrl: true, Key: ConsoleKey.X })
+        if (KeysInUse.IsKeyOf(KeyCommands.Copy, k)) return (this, f.Active.Copy().Cmd);
+        if (KeysInUse.IsKeyOf(KeyCommands.Cut, k))
         {
             var (cut, cmd) = f.Active.Cut();
             return (Typed(f, cut), cmd);
         }
-        return Typed(f, f.Active.HandleKey(k));
+        return IsTakenAway(k) ? this : Typed(f, f.Active.HandleKey(k));
     }
 
     private KilnModel Typed(FindState f, TextInputState input)

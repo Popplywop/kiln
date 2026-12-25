@@ -50,6 +50,14 @@ internal sealed partial record KilnModel
 
     private Step UpdateHistory(HistoryOverlay h, IMsg msg)
     {
+        // Before Enter, which takes any modifier: Alt+Enter may be the key of this one.
+        if (msg is KeyMsg asked && On(KeySurface.History, asked) == KeyCommands.HistoryInsert)
+        {
+            if (h.Highlighted is not { } insert) return this;
+            var (model, cmd) = EditedWith(Editor.Insert(insert.Text, out var changed), changed);
+            return (model with { Overlay = null, Focus = Pane.Editor, Maximized = model.Maximized == Pane.Results ? null : model.Maximized }, cmd);
+        }
+
         switch (msg)
         {
             case KeyMsg { Key: ConsoleKey.Escape }:
@@ -58,13 +66,6 @@ internal sealed partial record KilnModel
                 return h.Highlighted is { } open
                     ? (this with { Overlay = null }).NewBuffer(text: open.Text, notice: "Opened from history")
                     : this;
-            // Tab and not Alt+Enter: it is a dialog with one text line, so Tab has nothing else to do.
-            case KeyMsg { Key: ConsoleKey.Tab }:
-                {
-                    if (h.Highlighted is not { } insert) return this;
-                    var (model, cmd) = EditedWith(Editor.Insert(insert.Text, out var changed), changed);
-                    return (model with { Overlay = null, Focus = Pane.Editor, Maximized = model.Maximized == Pane.Results ? null : model.Maximized }, cmd);
-                }
             case KeyMsg { Key: ConsoleKey.UpArrow or ConsoleKey.DownArrow or ConsoleKey.PageUp or ConsoleKey.PageDown } move:
                 return this with { Overlay = h with { Selection = (h.Selection ?? new ListState()).HandleKey(move) } };
             case KeyMsg key:

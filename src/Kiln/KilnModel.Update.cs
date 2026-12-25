@@ -89,7 +89,8 @@ internal sealed partial record KilnModel
         switch (msg)
         {
             case KeyMsg key:
-                if (KilnKeys.For(KeyContext).Handle(key) is { } action) return Route(action);
+                if (CommandFor(key) is { } action) return Route(action);
+                if (IsTakenAway(key)) return this;
                 return Focus switch { Pane.Editor => EditorKey(key), Pane.Results => ResultsKey(key), _ => ExplorerKey(key) };
             case PasteMsg paste when Focus == Pane.Editor:
                 return Editor.Vim is null ? Edited(Editor.Insert(paste.Text, out var pasted), pasted) : VimPaste(paste.Text);
@@ -182,6 +183,8 @@ internal sealed partial record KilnModel
                 return (this with { Focus = Pane.Results }).Relayout();
             case SwitchFocusMsg:
                 return CycleFocus();
+            case ListKeysMsg:
+                return ListKeys();
             case FocusPaneMsg to:
                 return (this with { Focus = to.Pane, Maximized = null }).Relayout();
 
@@ -201,6 +204,8 @@ internal sealed partial record KilnModel
                 return ExplorerNewQuery();
             case ExplorerRefreshMsg:
                 return ExplorerRefresh();
+            case ClearExplorerFilterMsg:
+                return this with { Explorer = Explorer.ClearFilter() };
             case ExplorerFilterMsg:
                 return this with { Explorer = Explorer.BeginFilter(), Focus = Pane.Explorer };
             case ExplorerLoadedMsg loaded:
@@ -237,7 +242,7 @@ internal sealed partial record KilnModel
             case MoveResultSetMsg m:
                 return this with { Results = Results.MoveSet(m.Delta).WithTab(ResultsTab.Results) };
             case OpenPaletteMsg:
-                return this with { Overlay = new PaletteOverlay(CommandPaletteState.From(KilnKeys.For(KeyContext))) };
+                return this with { Overlay = new PaletteOverlay(CommandPaletteState.From(KilnKeys.For(KeyContext, KeysInUse))) };
             case QuitRequestedMsg:
                 return QuitRequested();
             case OpenFileMsg:
@@ -435,7 +440,7 @@ internal sealed partial record KilnModel
         var mode = plan ?? (IncludeActualPlan ? PlanMode.Actual : PlanMode.None);
         // An estimated plan executes nothing, so there is nothing to count.
         var counting = mode != PlanMode.Estimated && (statistics ?? IncludeStatistics);
-        if (Debugging) return Say("Debugging: F5 continues, Shift+F5 stops.");
+        if (Debugging) return Say($"Debugging: {Press(KeyCommands.Continue)} continues, {Press(KeyCommands.StopDebugging)} stops.");
         if (Session is null && Opener is null && Deferred is { } restored) return RunOnDeferred(restored, new RunRequest(script, startLine, lastLine, mode, counting));
         if (Session is null && Opener is null) return Say("Not connected.", error: true);
         if (Run is not null) return Say("A query is already running.", error: true);
@@ -565,7 +570,7 @@ internal sealed partial record KilnModel
     /// </summary>
     private Step Replaced(string? path, string text, string notice)
     {
-        if (Debugging) return Say("Stop debugging first (Shift+F5).", error: true);
+        if (Debugging) return Say($"Stop debugging first ({Press(KeyCommands.StopDebugging)}).", error: true);
         var editor = Editor.Replaced(path, text);
         // The find bar's matches belong to the old text, so it closes.
         // Breakpoints belong to the old text's lines.
@@ -610,8 +615,10 @@ internal sealed partial record KilnModel
                     case ConsoleKey.Enter:
                         return (this with { Overlay = null }).SwitchTo(list.Selection.SelectedIndex);
                 }
-                // A digit goes straight to that buffer, as Alt+digit does.
-                if (k.Character is { } digit and >= '1' and <= '9' && digit - '1' < Buffers.Count)
+                // A digit goes straight to that buffer, as its key does from the window.
+                if (On(KeySurface.Buffers, k) is { } to && to.Message(k) is SwitchBufferMsg buffer)
+                    return buffer.Index < Buffers.Count ? (this with { Overlay = null }).SwitchTo(buffer.Index) : this;
+                if (!k.Alt && k.Character is { } digit and >= '1' and <= '9' && digit - '1' < Buffers.Count)
                     return (this with { Overlay = null }).SwitchTo(digit - '1');
                 return this with { Overlay = list with { Selection = list.Selection.HandleKey(k) } };
 

@@ -5,6 +5,7 @@ using ConsoleForge.Widgets;
 
 using Kiln.Connection;
 using Kiln.Data.Connections;
+using Kiln.Keys;
 
 namespace Kiln.Views;
 
@@ -15,15 +16,11 @@ internal static class ConnectView
     private static readonly KeyBinding Back = new("esc", "back", KeyPattern.Of(ConsoleKey.Escape));
     private static readonly KeyBinding Retry = new("enter", "retry", KeyPattern.Of(ConsoleKey.Enter));
     private static readonly KeyBinding Move = new("↑/↓", "choose", KeyPattern.Of(ConsoleKey.UpArrow));
-    private static readonly KeyBinding NewProfile = new("n", "new", KeyPattern.OfChar('n'));
-    private static readonly KeyBinding EditProfile = new("e", "edit", KeyPattern.OfChar('e'));
-    private static readonly KeyBinding DeleteProfile = new("d", "delete", KeyPattern.OfChar('d'));
     private static readonly KeyBinding NextField = new("tab", "next field", KeyPattern.Of(ConsoleKey.Tab));
     private static readonly KeyBinding Change = new("←/→", "change", KeyPattern.Of(ConsoleKey.LeftArrow));
     private static readonly KeyBinding SaveForm = new("enter", "save", KeyPattern.Of(ConsoleKey.Enter));
     private static readonly KeyBinding SaveAndConnect = new("enter", "save and connect", KeyPattern.Of(ConsoleKey.Enter));
     private static readonly KeyBinding Cancel = new("esc", "cancel", KeyPattern.Of(ConsoleKey.Escape));
-    private static readonly KeyBinding Quit = new("ctrl+q", "quit", KeyPattern.WithCtrl(ConsoleKey.Q));
 
     /// <summary>Widest the card grows; wider windows get more margin, not a longer line.</summary>
     private const int CardWidth = 78;
@@ -35,7 +32,13 @@ internal static class ConnectView
         var cardWidth = Math.Min(CardWidth, Math.Max(20, m.Width - 2));
         var inner = cardWidth - 2;
         var body = new List<(IWidget Widget, int Rows)>();
-        KeyBinding[] help;
+        KeyBinding?[] help;
+
+        KeyBinding? Key(KeyCommand command, string does) =>
+            m.KeysInUse.Best(command, m.KeyContext with { Surface = c.Phase == ConnectPhase.ChoosingProfile ? KeySurface.Connections : KeySurface.Connect }) is { } key ? new KeyBinding(KeyText.Label(key), does) : null;
+        // Ctrl+C quits here whatever the settings say, so there is always a way out to show.
+        var quit = Key(KeyCommands.Quit, "quit") ?? new KeyBinding("ctrl+c", "quit");
+        var newProfile = Key(KeyCommands.ConnectionNew, "new");
 
         // A single line, cut at the card's edge rather than wrapped, so the card's height is known.
         (IWidget, int) Para(string text, Style? style = null) =>
@@ -55,23 +58,23 @@ internal static class ConnectView
                 body.Add(Para("No saved connections and no server given."));
                 body.Add(Blank());
                 // Short lines, so a narrow window cuts the end off a line instead of breaking it mid-flag.
-                body.Add(Para("Press n to add one, or start Kiln with", Theming.Muted));
+                body.Add(Para(newProfile is null ? "Start Kiln with" : $"Press {newProfile.HelpKey} to add one, or start Kiln with", Theming.Muted));
                 body.Add(Para("  -S <server> [-d <db>] [-U <user> | -E]", Theming.Muted));
                 body.Add(Para("  --connection-string <s>, or set KILN_CONNECTION.", Theming.Muted));
                 body.Add(Para("Saved connections live in ~/.config/kiln/connections.json.", Theming.Muted));
                 AddNote(body, c);
-                help = [NewProfile, Quit];
+                help = [newProfile, quit];
                 break;
             case ConnectPhase.ChoosingProfile:
                 body.Add(Profiles(focused: true));
                 AddNote(body, c);
-                help = [Move, Pick, NewProfile, EditProfile, DeleteProfile, Quit];
+                help = [Move, Pick, newProfile, Key(KeyCommands.ConnectionEdit, "edit"), Key(KeyCommands.ConnectionDelete, "delete"), quit];
                 break;
             case ConnectPhase.ConfirmingDelete:
                 body.Add(Profiles(focused: false));
                 body.Add(Blank());
                 body.Add(Para($"Delete '{c.Profiles[c.ProfileList.SelectedIndex].Name}'?  [y] delete   [n] keep", Theming.Error));
-                help = [Quit];
+                help = [quit];
                 break;
             case ConnectPhase.EditingProfile when c.Form is { } form:
                 var rows = FormRows(form).ToList();
@@ -81,16 +84,16 @@ internal static class ConnectView
             case ConnectPhase.Password:
                 body.Add(Para($"Connecting to {c.Target?.DisplayName} as {c.Target?.UserName}"));
                 body.Add(Section("Password", MaskedInput(c.Password), 1));
-                help = [Pick, Back, Quit];
+                help = [Pick, Back, quit];
                 break;
             case ConnectPhase.Connecting:
                 body.Add((new Container(Axis.Horizontal, [new Spinner { Width = SizeConstraint.Fixed(2) }, new TextBlock($"Connecting to {c.Target?.DisplayName}…")]) { Height = SizeConstraint.Fixed(1) }, 1));
-                help = [Back, Quit];
+                help = [Back, quit];
                 break;
             default:
                 body.Add(Para($"Could not connect to {c.Target?.DisplayName}", Theming.Error));
                 body.Add(Para(c.Error ?? "Unknown error.", Theming.Error));
-                help = [Retry, Back, Quit];
+                help = [Retry, Back, quit];
                 break;
         }
 
@@ -109,7 +112,7 @@ internal static class ConnectView
             Spacer(),
             new Container(Axis.Horizontal, [Spacer(), card, Spacer()]) { Height = SizeConstraint.Fixed(cardHeight) },
             Spacer(),
-            new HelpBar(help) { KeyStyle = Theming.Accent },
+            new HelpBar([.. help.OfType<KeyBinding>()]) { KeyStyle = Theming.Accent },
         ]);
     }
 

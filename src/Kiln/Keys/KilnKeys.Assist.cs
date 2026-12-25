@@ -23,13 +23,4 @@ internal static partial class KilnKeys
 
     /// <summary>What is known of the name under the cursor, in a small box; Vim's Normal mode has <c>K</c> for it too.</summary>
     public static readonly KeyBinding Hover = new("alt+k", "hover info", KeyPattern.WithAlt(ConsoleKey.K));
-
-    private static void AssistBindings(KeyMap map, KeyContext c)
-    {
-        var editing = c.Focus == Pane.Editor && !c.Finding;
-        map.On(GoToDefinition with { Enabled = editing }, () => new GoToDefinitionMsg());
-        map.On(PeekDefinition with { Enabled = editing }, () => new PeekDefinitionMsg());
-        map.On(ExpandStar with { Enabled = editing }, () => new ExpandStarMsg());
-        map.On(Hover with { Enabled = editing }, () => new HoverMsg());
-    }
 }

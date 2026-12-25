@@ -8,6 +8,7 @@ using Kiln.Data.Debugging;
 using Kiln.Data.Execution;
 using Kiln.Debugging;
 using Kiln.Editor;
+using Kiln.Keys;
 
 namespace Kiln.Views;
 
@@ -79,7 +80,7 @@ internal static class DebugView
     /// <summary>The Locals tab: each variable with its type and value, then the values the server keeps for the script.</summary>
     public static IWidget Locals(KilnModel m, bool focused)
     {
-        if (m.Debugger.Session is not { } session || m.ShownDebugFrame is not { } frame) return new TextBlock("Not debugging. Alt+F5 starts.", Theming.Muted);
+        if (m.Debugger.Session is not { } session || m.ShownDebugFrame is not { } frame) return new TextBlock($"Not debugging. {m.Press(KeyCommands.StartDebugging)} starts.", Theming.Muted);
         var state = session.State;
         var variables = frame.Visible.ToList();
         var rows = new List<StyledText>();
@@ -112,7 +113,7 @@ internal static class DebugView
         if (frame.Caught.LastOrDefault() is { } caught)
             rows.Add(new StyledText([new StyledSpan($" In CATCH: error {caught.Number}, line {caught.Line}: {caught.Message}", Theming.Warning)]));
         if (state.Error is { } error && state.Status == DebugStatus.Paused)
-            rows.Add(new StyledText([new StyledSpan($" Stopped on error {error.Number}: {error.Message} (F10 goes on after it)", Theming.Error)]));
+            rows.Add(new StyledText([new StyledSpan($" Stopped on error {error.Number}: {error.Message} ({m.Press(KeyCommands.StepOver)} goes on after it)", Theming.Error)]));
         return Rows(rows, m.Debugger.Locals.WithCount(variables.Count).WithViewport(m.Layout.LogRows), focused);
     }
 
@@ -143,15 +144,29 @@ internal static class DebugView
             ]);
             rows.Add(line);
         }
-        if (watches.Count == 0) rows.Add(new StyledText([new StyledSpan(" No watches. Shift+F9 (or a here) adds a T-SQL expression, such as @total * 2, or a table: #t, SELECT * FROM #t WHERE …", Theming.Muted)]));
-        else rows.Add(new StyledText([new StyledSpan(" enter opens a table's rows · a adds · d removes · evaluated on the server after each step", Theming.Muted)]));
+        if (watches.Count == 0) rows.Add(new StyledText([new StyledSpan($" No watches. {AddingWatches(m)} adds a T-SQL expression, such as @total * 2, or a table: #t, SELECT * FROM #t WHERE …", Theming.Muted)]));
+        else rows.Add(new StyledText([new StyledSpan(" " + m.KeyLine(KeySurface.Window, (KeyCommands.ShowWatchRows, "opens a table's rows"), (null, WatchLetter(m) is { } add ? add + " adds" : ""), (KeyCommands.RemoveWatch, "removes"), (null, "evaluated on the server after each step")), Theming.Muted)]));
         return Rows(rows, m.Debugger.WatchList.WithCount(watches.Count).WithViewport(m.Layout.LogRows), focused);
     }
+
+    // The key that adds a watch from the Watch tab only, where it can be a letter.
+    private static string? WatchLetter(KilnModel m) => m.KeysInUse.Best(KeyCommands.AddWatch, OnWatches(m), k => k.IsBare) is { } key ? KeyText.Label(key) : null;
+
+    private static KeyContext OnWatches(KilnModel m) => m.KeyContext with { Focus = Pane.Results, OnWatch = true };
+
+    // "Shift+F9 (or a here)": the key that works everywhere, and the one that works here.
+    private static string AddingWatches(KilnModel m) => (m.KeysInUse.Best(KeyCommands.AddWatch, OnWatches(m), k => !k.IsBare), WatchLetter(m)) switch
+    {
+        ({ } anywhere, { } here) => $"{KeyText.Title(anywhere)} (or {here} here)",
+        ({ } anywhere, null) => KeyText.Title(anywhere),
+        (null, { } here) => here,
+        _ => m.Press(KeyCommands.AddWatch),
+    };
 
     /// <summary>The Call stack tab: each frame, top first, with the line it is at and the arguments it was called with.</summary>
     public static IWidget CallStack(KilnModel m, bool focused)
     {
-        if (m.Debugger.Session is not { } session) return new TextBlock("Not debugging. Alt+F5 starts.", Theming.Muted);
+        if (m.Debugger.Session is not { } session) return new TextBlock($"Not debugging. {m.Press(KeyCommands.StartDebugging)} starts.", Theming.Muted);
         var frames = session.State.Frames;
         var shown = session.ShownFrame ?? frames.Count - 1;
         var width = Math.Clamp(frames.Max(f => f.Program.Name.Length), 8, 40);
@@ -170,7 +185,7 @@ internal static class DebugView
             ]);
             rows.Add(text);
         }
-        rows.Add(new StyledText([new StyledSpan(" enter shows a frame's text and locals · execution stays in the top frame", Theming.Muted)]));
+        rows.Add(new StyledText([new StyledSpan(" " + m.KeyLine(KeySurface.Window, (KeyCommands.ShowFrame, "shows a frame's text and locals"), (null, "execution stays in the top frame")), Theming.Muted)]));
         return Rows(rows, m.Debugger.CallStack.WithCount(frames.Count).WithViewport(m.Layout.LogRows), focused);
     }
 

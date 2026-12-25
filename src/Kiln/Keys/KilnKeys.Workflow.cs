@@ -22,14 +22,4 @@ internal static partial class KilnKeys
 
     /// <summary>Whether the open buffers and their unsaved text are written for the next launch; reachable from the palette only.</summary>
     public static readonly KeyBinding ToggleRestoreSession = new("", "toggle session restore");
-
-    private static void WorkflowBindings(KeyMap map, KeyContext c)
-    {
-        // Enter only goes to an error while the Messages tab has the keys and its cursor is on one; the palette
-        // entry (no keys) is there whenever the run left an error to go to.
-        map.On(JumpToError with { Enabled = c.Errors, Patterns = c.ErrorSelected ? JumpToError.Patterns : [], HelpKey = c.ErrorSelected ? "enter" : "" }, () => new JumpToErrorMsg());
-        map.On(NextError with { Enabled = c.Errors && !c.Finding }, () => new StepErrorMsg(1));
-        map.On(PreviousError with { Enabled = c.Errors && !c.Finding }, () => new StepErrorMsg(-1));
-        map.On(ToggleRestoreSession, () => new ToggleRestoreSessionMsg());
-    }
 }

@@ -61,7 +61,7 @@ the published release.
 
 The README is the front page: what Kiln is, how to install it, the few keys to know. Everything else is in `docs/`, one
 page per area, and changes with the behaviour it describes. Write for someone using Kiln: short sentences, tables and
-lists over paragraphs, no implementation detail. A new key also goes in `docs/keys.md`, a new setting in
+lists over paragraphs, no implementation detail. A new command also goes in `docs/keys.md`, a new setting in
 `docs/settings.md`, a new `:` command in `docs/vim.md`. `docs/demo.tape` records the README's demo.
 
 ## Architecture rules
@@ -94,6 +94,10 @@ Same rules as ConsoleForge, applied to an app:
   `SchemaLoadedMsg` carries a `BufferId` only to say who gets the notice and is deliberately *not* routed through
   `Retargeted`, so a reply for a buffer closed meanwhile still fills the cache instead of leaving it Loading.
   The open list (`Completion`) is only shown while `ActiveCompletion` says it still matches the editor.
+- **Keys.** A command that can have a key is an entry in `KeyCommands.All`: its name in `settings.json` (never changed once
+  released), its default keys, and when it works. The key map, palette, conflicts, `kiln --keys` and the test of
+  `docs/keys.md` come from that list. Keys are the user's to change, so no text names one: use `Press` or `KeyLine`, and in
+  a dialog ask `On(surface, key)` which command a key is. Typing, moving and a dialog's Enter, Esc and answers are fixed.
 - **T-SQL is parsed with ScriptDom**, not regexes: `GO` batches, the statement under the
   cursor, and later formatting and validation.
 

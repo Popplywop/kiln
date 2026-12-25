@@ -22,7 +22,8 @@ Kiln reads `settings.json` from its settings folder. Everything is optional; thi
   "maxRows": 0,
   "explorer": { "visible": null, "width": 40 },
   "format": { "keywordCase": "upper", "indent": 4, "alignClauseBodies": false, "predicatePerLine": true },
-  "snippets": {}
+  "snippets": {},
+  "keys": {}
 }
 ```
 
@@ -37,6 +38,7 @@ Kiln reads `settings.json` from its settings folder. Everything is optional; thi
 | `cursorLine` | Tints the line the cursor is on |
 | `confirmDangerous` | When to ask before a [destructive statement](connections.md#dangerous-statements): `prod`, `always` or `never` |
 | `queryTimeoutSeconds`, `maxRows` | [Limits](results.md#limits); 0 is none |
+| `keys` | [Your own keys](keys.md#change-a-key) |
 | `explorer.visible` | `null` shows it in windows of 100 columns or more |
 
 Most can be changed from the palette, which saves them for you.

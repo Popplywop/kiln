@@ -5,6 +5,7 @@ using ConsoleForge.Layout;
 using ConsoleForge.Widgets;
 
 using Kiln.Debugging;
+using Kiln.Keys;
 
 namespace Kiln.Views;
 
@@ -26,7 +27,8 @@ internal static class WatchRowsView
             : new TextBlock(" " + Size(set.Rows.Count, set.Columns.Count, o.More) + filtered + at, Theming.Accent) { Wrap = false };
         IWidget keys = set.FilterInput is { } input
             ? KilnView.GridFilterLine(input)
-            : new TextBlock(" " + (o.Note ?? "F10 step · F5 continue · s sort · / filter · y copy cell · enter view cell · esc close"), Theming.Muted) { Wrap = false };
+            : new TextBlock(" " + (o.Note ?? m.KeyLine(KeySurface.WatchRows, (KeyCommands.StepOver, "step"), (KeyCommands.Continue, "continue"), (KeyCommands.Sort, "sort"), (KeyCommands.FilterRows, "filter"),
+                (KeyCommands.CopyCell, "copy cell"), (KeyCommands.ViewCell, "view cell"), (null, "esc close"))), Theming.Muted) { Wrap = false };
 
         var body = new Container(Axis.Vertical, [about, ResultGrid.Build(set, focused: true, Key), keys]);
         return OverlayView.Dialog(m, "Watch · " + Title(o.Expression, width - 14), body, width, height);

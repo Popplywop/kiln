@@ -6,6 +6,7 @@ using Kiln.Cli;
 using Kiln.Connection;
 using Kiln.Data.Connections;
 using Kiln.Editor;
+using Kiln.Keys;
 using Kiln.Session;
 using Kiln.Settings;
 
@@ -21,6 +22,13 @@ catch (InvalidDataException e) { Console.Error.WriteLine(e.Message); return 1; }
 
 // A settings file that cannot be read is reported in the status bar and otherwise ignored.
 var settings = new SettingsStore(SettingsStore.DefaultPath).Load(out var settingsProblem);
+
+if (options.ListKeys)
+{
+    if (settingsProblem is not null) Console.Error.WriteLine(settingsProblem);
+    Console.Out.Write(KeyList.Text(settings, SettingsStore.DefaultPath));
+    return 0;
+}
 
 ConnectionTarget? target;
 try { target = options.ResolveTarget(profiles); }

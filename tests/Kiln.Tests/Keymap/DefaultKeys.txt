@@ -93,6 +93,7 @@ palette:  | toggle autocomplete | ToggleAutocompleteMsg { }
 palette:  | toggle Vim mode | ToggleVimMsg { }
 palette:  | toggle Vim clipboard | ToggleVimClipboardMsg { }
 palette: ctrl+p | commands | OpenPaletteMsg { }
+palette:  | list every key | ListKeysMsg { }
 palette: ctrl+q | quit | QuitRequestedMsg { }
 palette: alt+h | query history… | HistoryMsg { }
 palette: alt+c | change connection… | ConnectionsMsg { }
@@ -628,6 +629,7 @@ palette:  | toggle autocomplete | ToggleAutocompleteMsg { }
 palette:  | toggle Vim mode | ToggleVimMsg { }
 palette:  | toggle Vim clipboard | ToggleVimClipboardMsg { }
 palette: ctrl+p | commands | OpenPaletteMsg { }
+palette:  | list every key | ListKeysMsg { }
 palette: ctrl+q | quit | QuitRequestedMsg { }
 palette: alt+h | query history… | HistoryMsg { }
 palette: alt+c | change connection… | ConnectionsMsg { }
@@ -1103,6 +1105,7 @@ palette:  | toggle autocomplete | ToggleAutocompleteMsg { }
 palette:  | toggle Vim mode | ToggleVimMsg { }
 palette:  | toggle Vim clipboard | ToggleVimClipboardMsg { }
 palette: ctrl+p | commands | OpenPaletteMsg { }
+palette:  | list every key | ListKeysMsg { }
 palette: ctrl+q | quit | QuitRequestedMsg { }
 palette: y | grid: copy cell | CopyCellMsg { }
 palette: Y | grid: copy row with headers | CopyRowMsg { WithHeaders = True }
@@ -1380,6 +1383,7 @@ palette:  | toggle autocomplete | ToggleAutocompleteMsg { }
 palette:  | toggle Vim mode | ToggleVimMsg { }
 palette:  | toggle Vim clipboard | ToggleVimClipboardMsg { }
 palette: ctrl+p | commands | OpenPaletteMsg { }
+palette:  | list every key | ListKeysMsg { }
 palette: ctrl+q | quit | QuitRequestedMsg { }
 palette: alt+h | query history… | HistoryMsg { }
 palette: alt+c | change connection… | ConnectionsMsg { }
@@ -1625,6 +1629,7 @@ palette:  | toggle autocomplete | ToggleAutocompleteMsg { }
 palette:  | toggle Vim mode | ToggleVimMsg { }
 palette:  | toggle Vim clipboard | ToggleVimClipboardMsg { }
 palette: ctrl+p | commands | OpenPaletteMsg { }
+palette:  | list every key | ListKeysMsg { }
 palette: ctrl+q | quit | QuitRequestedMsg { }
 palette:  | grid: copy cell | CopyCellMsg { }
 palette:  | grid: copy row with headers | CopyRowMsg { WithHeaders = True }
@@ -1899,6 +1904,7 @@ palette:  | toggle autocomplete | ToggleAutocompleteMsg { }
 palette:  | toggle Vim mode | ToggleVimMsg { }
 palette:  | toggle Vim clipboard | ToggleVimClipboardMsg { }
 palette: ctrl+p | commands | OpenPaletteMsg { }
+palette:  | list every key | ListKeysMsg { }
 palette: ctrl+q | quit | QuitRequestedMsg { }
 palette: alt+h | query history… | HistoryMsg { }
 palette: alt+c | change connection… | ConnectionsMsg { }
@@ -2380,4 +2386,4 @@ help: s select · S select + run · c script · n new query · i insert name · 
 + help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · shift+F9 watch · esc cancel step · F6 pane · F7 tab
 
 # 4480 combinations
-7E4E75D2034A278AC858D71C3D57ADB029ADC36CE0BE4EF57B105D31A777E331
+4F953F431B59E416EC9D940A664934E1B9E514EBB7CA2060359C8B214A775975

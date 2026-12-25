@@ -5,6 +5,7 @@ using ConsoleForge.Layout;
 using ConsoleForge.Styling;
 using ConsoleForge.Widgets;
 
+using Kiln.Keys;
 using Kiln.Plans;
 
 namespace Kiln.Views;
@@ -56,9 +57,9 @@ internal static class PlanView
     }
 
     /// <summary>The tab's body for a pane <paramref name="paneWidth"/> columns wide and <paramref name="bodyRows"/> rows tall.</summary>
-    public static IWidget Body(PlanState plan, bool focused, int paneWidth, int bodyRows)
+    public static IWidget Body(KilnModel m, PlanState plan, bool focused, int paneWidth, int bodyRows)
     {
-        if (!plan.HasPlan) return new TextBlock("No plan. Ctrl+L shows the estimated plan; Alt+M includes the actual plan with every run.", Theming.Muted);
+        if (!plan.HasPlan) return new TextBlock($"No plan. {m.Press(KeyCommands.EstimatedPlan)} shows the estimated plan; {m.Press(KeyCommands.ToggleActualPlan)} includes the actual plan with every run.", Theming.Muted);
 
         var tree = new Tree(plan.Roots, plan.Nav)
         {

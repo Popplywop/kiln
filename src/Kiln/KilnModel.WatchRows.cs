@@ -17,7 +17,7 @@ internal sealed partial record KilnModel
     {
         var at = Debugger.WatchList.SelectedIndex;
         if (at < 0 || at >= Debugger.Watches.Count) return this;
-        if (Debugger.Session is not { } session) return Say("The rows are there while debugging; Alt+F5 starts.");
+        if (Debugger.Session is not { } session) return Say($"The rows are there while debugging; {Press(KeyCommands.StartDebugging)} starts.");
         var expression = Debugger.Watches[at];
         if (at >= session.WatchValues.Count || session.WatchValues[at] is not { } value || value.Expression != expression) return Say("Not evaluated yet.");
         if (value.Error is { } error) return Say(error, error: true);
@@ -31,8 +31,9 @@ internal sealed partial record KilnModel
         var set = o.Set.WithViewport(rows, columns);
 
         // The debugger's own keys go through; everything else belongs to the grid.
-        if (msg is KeyMsg any && KilnKeys.For(KeyContext).Handle(any) is { } go && (go is DebugGoMsg or StopDebugMsg))
-            return (this with { Overlay = o with { Note = null } }).Route(go);
+        var command = msg is KeyMsg pressed ? On(KeySurface.WatchRows, pressed) : null;
+        if (command is { Area: "debug" } && msg is KeyMsg step)
+            return (this with { Overlay = o with { Note = null } }).Route(command.Message(step));
 
         if (set.FilterInput is { } input)
         {
@@ -48,21 +49,15 @@ internal sealed partial record KilnModel
 
         if (msg is not KeyMsg key) return this;
         if (key.Key == ConsoleKey.Escape) return this with { Overlay = null };
-        if (key is { Key: ConsoleKey.C, Ctrl: true }) return CopiedRows(GridPart.Row);
-        if (!key.Ctrl && !key.Alt)
-        {
-            switch (key.Character)
-            {
-                case 's': return Noted(GridCommands.Sort(set));
-                case '/': return Shown(GridCommands.OpenFilter(set));
-                case 'y': return CopiedRows(GridPart.Cell);
-                case 'Y': return CopiedRows(GridPart.RowWithHeaders);
-                case 'c': return CopiedRows(GridPart.Column);
-                case 'C': return CopiedRows(GridPart.ColumnWithHeader);
-            }
-            if (key.Key == ConsoleKey.Enter || key.Character == 'v')
-                return CellViewer(set, o with { Set = set, Note = null }) is { } viewer ? this with { Overlay = viewer } : this;
-        }
+        if (command == KeyCommands.Copy) return CopiedRows(GridPart.Row);
+        if (command == KeyCommands.Sort) return Noted(GridCommands.Sort(set));
+        if (command == KeyCommands.FilterRows) return Shown(GridCommands.OpenFilter(set));
+        if (command == KeyCommands.CopyCell) return CopiedRows(GridPart.Cell);
+        if (command == KeyCommands.CopyRowWithHeaders) return CopiedRows(GridPart.RowWithHeaders);
+        if (command == KeyCommands.CopyColumn) return CopiedRows(GridPart.Column);
+        if (command == KeyCommands.CopyColumnWithHeader) return CopiedRows(GridPart.ColumnWithHeader);
+        if (command == KeyCommands.ViewCell)
+            return CellViewer(set, o with { Set = set, Note = null }) is { } viewer ? this with { Overlay = viewer } : this;
         return Shown(Views.ResultGrid.HandleKey(set, key));
 
         Step Shown(ResultSetState next) => this with { Overlay = o with { Set = next, Note = null } };

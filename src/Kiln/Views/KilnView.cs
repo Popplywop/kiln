@@ -49,7 +49,7 @@ internal static class KilnView
                 ? FilterLine(m.Explorer)
                 : m.Overlay is null && m.Focus == Pane.Results && m.Results is { Tab: ResultsTab.Results, CurrentSet.FilterInput: { } rowFilter }
                     ? GridFilterLine(rowFilter)
-                    : new HelpBar(KilnKeys.Help(m.KeyContext)) { KeyStyle = Theming.Accent });
+                    : new HelpBar(KilnKeys.Help(m.KeyContext, m.KeysInUse)) { KeyStyle = Theming.Accent });
 
         IWidget main = new Container(Axis.Vertical, [.. panes]);
         // The completion list is the top layer; a dialog (which has the keys) takes it away, so they never meet.
@@ -102,7 +102,7 @@ internal static class KilnView
         var focused = m.Focus == Pane.Editor && m.Overlay is null;
         IWidget body = text;
         if (bar > 0 && m.Find is { } find)
-            body = new Container(Axis.Vertical, [text, .. FindBar.Render(find, e, focused, bar)]) { Height = SizeConstraint.Fixed(inner) };
+            body = new Container(Axis.Vertical, [text, .. FindBar.Render(m, find, e, focused, bar)]) { Height = SizeConstraint.Fixed(inner) };
         if (!boxed) return body;
 
         // The box is the pane's chrome: the border colour says where the keys go, and the top edge says
@@ -193,13 +193,13 @@ internal static class KilnView
         {
             Labels = ResultTabs.Labels(r),
             ActiveIndex = ResultTabs.ActiveIndex(r),
-            Body = onPlan ? PlanView.Body(r.Plan, focused, paneWidth, m.Layout.ResultsRows - m.Layout.Chrome - PaneLayout.TabBarRows)
-                : onStats ? StatsView.Body(r.Stats)
+            Body = onPlan ? PlanView.Body(m, r.Plan, focused, paneWidth, m.Layout.ResultsRows - m.Layout.Chrome - PaneLayout.TabBarRows)
+                : onStats ? StatsView.Body(m, r.Stats)
                 : r.Tab == ResultsTab.Messages ? MessagesBody(r, focused)
                 : r.Tab == ResultsTab.Locals ? DebugView.Locals(m, focused)
                 : r.Tab == ResultsTab.Watch ? DebugView.Watch(m, focused)
                 : r.Tab == ResultsTab.CallStack ? DebugView.CallStack(m, focused)
-                : GridBody(r, focused, boxed),
+                : GridBody(m, r, focused, boxed),
             Height = boxed ? SizeConstraint.Flex(1) : SizeConstraint.Fixed(rows),
         };
         // The set strip moves into the box's top edge, which gives the grid back a row.
@@ -221,10 +221,10 @@ internal static class KilnView
         return boxed ? strip + " " : strip;
     }
 
-    private static IWidget GridBody(ResultsState r, bool focused, bool boxed)
+    private static IWidget GridBody(KilnModel m, ResultsState r, bool focused, bool boxed)
     {
         if (r.CurrentSet is not { } set)
-            return new TextBlock("No result sets. Run a query with F5, or F8 for the statement under the cursor.", Theming.Muted);
+            return new TextBlock($"No result sets. Run a query with {m.Press(KeyCommands.Run)}, or {m.Press(KeyCommands.RunStatement)} for the statement under the cursor.", Theming.Muted);
 
         if (boxed) return ResultGrid.Build(set, focused);
         return new Container(Axis.Vertical,

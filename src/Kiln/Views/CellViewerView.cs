@@ -3,6 +3,8 @@ using ConsoleForge.Layout;
 using ConsoleForge.Styling;
 using ConsoleForge.Widgets;
 
+using Kiln.Keys;
+
 namespace Kiln.Views;
 
 /// <summary>The cell viewer dialog: what the value is, the part of it in view, and the keys.</summary>
@@ -27,7 +29,7 @@ internal static class CellViewerView
         var position = !overflows ? "" : $"line {first:N0}-{last:N0} of {viewer.Lines.Length:N0} · ";
         var keys = o.Note is { } note
             ? new TextBlock(" " + note, o.NoteIsError ? Theming.Error : Theming.Success) { Wrap = false }
-            : new TextBlock($" {position}{(viewer.Wrap ? "wrap" : "no wrap")} · ↑↓ PgUp PgDn Home End{(viewer.Wrap ? "" : " ←→")} · w wrap · y copy · Y copy raw · esc close", Theming.Muted) { Wrap = false };
+            : new TextBlock($" {position}{(viewer.Wrap ? "wrap" : "no wrap")} · ↑↓ PgUp PgDn Home End{(viewer.Wrap ? "" : " ←→")} · {m.KeyLine(KeySurface.CellViewer, (KeyCommands.CellWrap, "wrap"), (KeyCommands.CellCopy, "copy"), (KeyCommands.CellCopyRaw, "copy raw"), (null, "esc close"))}", Theming.Muted) { Wrap = false };
 
         var body = new Container(Axis.Vertical,
         [

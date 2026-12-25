@@ -2,6 +2,7 @@ using ConsoleForge.Core;
 
 using Kiln.Connection;
 using Kiln.Data.Connections;
+using Kiln.Keys;
 
 namespace Kiln;
 
@@ -23,7 +24,7 @@ internal sealed partial record KilnModel
     {
         if (Run is not null || PendingRun is not null)
             return Say("A query is running; cancel it or wait before changing connection.", error: true);
-        if (Switching is { } busy) return Say("Still connecting to " + busy.Name + " (Esc cancels).", error: true);
+        if (Switching is { } busy) return Say($"Still connecting to {busy.Name} ({Press(KeyCommands.Cancel)} cancels).", error: true);
 
         var token = NextSwitchToken;
         var next = this with { Switching = new ConnectionSwitch(token, target.DisplayName), NextSwitchToken = token + 1 };
@@ -90,8 +91,8 @@ internal sealed partial record KilnModel
     // Why the active buffer cannot change connection now, or null.
     private string? Refusal() =>
         Run is not null || PendingRun is not null ? "A query is running; cancel it or wait before changing connection."
-        : Debugging ? "Stop debugging first (Shift+F5)."
-        : Switching is { } busy ? "Still connecting to " + busy.Name + " (Esc cancels)."
+        : Debugging ? $"Stop debugging first ({Press(KeyCommands.StopDebugging)})."
+        : Switching is { } busy ? $"Still connecting to {busy.Name} ({Press(KeyCommands.Cancel)} cancels)."
         : null;
 
     /// <summary>Asks for the password first when the target is a SQL login without one, then changes the connection.</summary>

@@ -8,6 +8,7 @@ using ConsoleForge.Widgets;
 
 using Kiln.Activity;
 using Kiln.Data.Activity;
+using Kiln.Keys;
 
 namespace Kiln.Views;
 
@@ -56,10 +57,10 @@ internal static class ActivityView
         else if (a.Snapshot is { Permitted: false })
             children.Add(new TextBlock(NoPermission, Theming.Warning) { Height = SizeConstraint.Flex(1) });
         else
-            children.AddRange(List(a, rows, g));
+            children.AddRange(List(m, a, rows, g));
 
         children.Add(MessageLine(a));
-        children.Add(new TextBlock(Keys(a), Theming.Muted) { Wrap = false });
+        children.Add(new TextBlock(" " + Keys(m, a), Theming.Muted) { Wrap = false });
 
         IWidget dialog = OverlayView.Dialog(m, $"Activity · {a.Server}", new Container(Axis.Vertical, [.. children]), g.Width, g.Height);
         if (a.Confirm is not { } confirm) return dialog;
@@ -68,13 +69,13 @@ internal static class ActivityView
 
     // ── The list ─────────────────────────────────────────────────────────────
 
-    private static IEnumerable<IWidget> List(ActivityOverlay a, IReadOnlyList<ActivityRow> rows, ActivityGeometry g)
+    private static IEnumerable<IWidget> List(KilnModel m, ActivityOverlay a, IReadOnlyList<ActivityRow> rows, ActivityGeometry g)
     {
         var columns = Columns(rows, g.InnerWidth - 1);
         yield return new TextBlock(Line(columns, null), Theming.Muted) { Wrap = false };
         if (rows.Count == 0)
         {
-            yield return new TextBlock(a.Snapshot is null ? " reading…" : " no sessions to show (s lists sleeping ones, x the server's own)", Theming.Muted) { Height = SizeConstraint.Fixed(g.ListRows) };
+            yield return new TextBlock(a.Snapshot is null ? " reading…" : NoSessions(m), Theming.Muted) { Height = SizeConstraint.Fixed(g.ListRows) };
         }
         else
         {
@@ -88,6 +89,10 @@ internal static class ActivityView
         }
         yield return Preview(a.Selected);
     }
+
+    private static string NoSessions(KilnModel m) =>
+        m.KeyLine(KeySurface.Activity, (KeyCommands.ActivitySleeping, "lists sleeping ones"), (KeyCommands.ActivitySystem, "the server's own")) is { Length: > 0 } keys
+            ? $" no sessions to show ({keys.Replace(" · ", ", ", StringComparison.Ordinal)})" : " no sessions to show";
 
     private static Style RowStyle(ActivityRow r, ActivityOverlay a) =>
         r.IsHeadBlocker || r.InCycle ? Theming.Error.Bold()
@@ -188,9 +193,10 @@ internal static class ActivityView
         return new TextBlock("", Theming.Muted) { Wrap = false };
     }
 
-    private static string Keys(ActivityOverlay a) =>
-        a.Detail is not null ? " ↑/↓ scroll · k kill · r refresh · esc back to the list"
-        : " ↑/↓ move · enter details · k kill · r refresh · s sleeping · x system · esc close";
+    private static string Keys(KilnModel m, ActivityOverlay a) =>
+        a.Detail is not null ? m.KeyLine(KeySurface.Activity, (null, "↑/↓ scroll"), (KeyCommands.ActivityKill, "kill"), (KeyCommands.ActivityRefresh, "refresh"), (null, "esc back to the list"))
+        : m.KeyLine(KeySurface.Activity, (null, "↑/↓ move"), (null, "enter details"), (KeyCommands.ActivityKill, "kill"), (KeyCommands.ActivityRefresh, "refresh"),
+            (KeyCommands.ActivitySleeping, "sleeping"), (KeyCommands.ActivitySystem, "system"), (null, "esc close"));
 
     /// <summary>What the dialog says instead of the list to a login that may not look at other sessions.</summary>
     public const string NoPermission =

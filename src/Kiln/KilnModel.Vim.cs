@@ -138,6 +138,8 @@ internal sealed partial record KilnModel
                 return Route(new ToggleStatisticsMsg());
             case "def" or "definition":
                 return DefineNamed(ex.Args, DefinitionMode.Open);
+            case "keys":
+                return ListKeys();
             case "peek":
                 return DefineNamed(ex.Args, DefinitionMode.Peek);
         }

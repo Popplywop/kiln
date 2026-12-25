@@ -2,6 +2,7 @@ using ConsoleForge.Core;
 
 using Kiln.Activity;
 using Kiln.Data.Activity;
+using Kiln.Keys;
 using Kiln.Views;
 
 namespace Kiln;
@@ -82,22 +83,11 @@ internal sealed partial record KilnModel
         // A KILL in flight is waited for; its answer is the next thing worth reading.
         if (a.Killing) return this;
 
-        switch (key.Key)
-        {
-            case ConsoleKey.Escape when a.Detail is not null:
-            case ConsoleKey.Backspace when a.Detail is not null:
-                return this with { Overlay = a with { Detail = null } };
-            case ConsoleKey.Escape:
-                return this with { Overlay = null };
-        }
-
-        switch (key.Character)
-        {
-            case 'r' or 'R':
-                return Refreshing(a);
-            case 'k' or 'K':
-                return AskKill(a);
-        }
+        var command = On(KeySurface.Activity, key);
+        if (a.Detail is not null && (key.Key == ConsoleKey.Escape || command == KeyCommands.ActivityBack)) return this with { Overlay = a with { Detail = null } };
+        if (key.Key == ConsoleKey.Escape) return this with { Overlay = null };
+        if (command == KeyCommands.ActivityRefresh) return Refreshing(a);
+        if (command == KeyCommands.ActivityKill) return AskKill(a);
 
         if (a.Detail is { } detail)
         {
@@ -121,13 +111,8 @@ internal sealed partial record KilnModel
             case ConsoleKey.Enter when a.Selected is { } row:
                 return (this with { Overlay = a with { Detail = new ActivityDetail(row.Spid) } }, ActivityCommands.LoadInput(a.Client, a.Key, row.Spid));
         }
-        switch (key.Character)
-        {
-            case 's' or 'S':
-                return this with { Overlay = a.Filtered(a.Filter with { HideSleeping = !a.Filter.HideSleeping }) };
-            case 'x' or 'X':
-                return this with { Overlay = a.Filtered(a.Filter with { ShowSystem = !a.Filter.ShowSystem }) };
-        }
+        if (command == KeyCommands.ActivitySleeping) return this with { Overlay = a.Filtered(a.Filter with { HideSleeping = !a.Filter.HideSleeping }) };
+        if (command == KeyCommands.ActivitySystem) return this with { Overlay = a.Filtered(a.Filter with { ShowSystem = !a.Filter.ShowSystem }) };
         return this with { Overlay = a.Moved(key) };
     }
 

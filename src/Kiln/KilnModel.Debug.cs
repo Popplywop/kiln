@@ -19,7 +19,7 @@ internal sealed partial record KilnModel
     public DebuggerState Debugger { get; init; } = new();
 
     /// <summary>What an edit, a format or a replace is told during a debug session.</summary>
-    internal const string ReadOnlyWhileDebugging = "The editor is read-only while debugging; Shift+F5 stops.";
+    internal string ReadOnlyWhileDebugging => $"The editor is read-only while debugging; {Press(KeyCommands.StopDebugging)} stops.";
 
     /// <summary>Whether the active buffer is being debugged.</summary>
     public bool Debugging => Debugger.Session is not null;
@@ -47,6 +47,12 @@ internal sealed partial record KilnModel
                 return this with { Overlay = new WatchPromptOverlay(new TextInputState(Editor.Text.HasSelection ? Editor.Text.SelectedText.ReplaceLineEndings(" ") : "")) };
             case RemoveWatchMsg r:
                 return RemoveWatch(r.Index);
+            case RemoveSelectedWatchMsg:
+                return RemoveWatch(Debugger.WatchList.SelectedIndex);
+            case ShowWatchRowsMsg:
+                return OpenWatchRows();
+            case ShowSelectedFrameMsg:
+                return ShowSelectedFrame();
             case DebugStepDoneMsg done when Run?.Id == done.RunId:
                 return OnDebugStepDone(done.Outcome);
             case WatchesEvaluatedMsg w when Run?.Id == w.RunId:
@@ -72,7 +78,7 @@ internal sealed partial record KilnModel
                     {
                         var model = this with { Overlay = null };
                         return Debugger.Session is { } s
-                            ? (model with { Debugger = Debugger with { Session = s with { StopRequested = false } } }).Say("Still debugging; Shift+F5 asks again.")
+                            ? (model with { Debugger = Debugger with { Session = s with { StopRequested = false } } }).Say($"Still debugging; {Press(KeyCommands.StopDebugging)} asks again.")
                             : model;
                     }
                     return this;
@@ -126,7 +132,7 @@ internal sealed partial record KilnModel
     /// </summary>
     internal Step StartDebug(RunRequest request, bool confirmed)
     {
-        if (Debugging) return Say("Already debugging: F5 continues, Shift+F5 stops.");
+        if (Debugging) return Say($"Already debugging: {Press(KeyCommands.Continue)} continues, {Press(KeyCommands.StopDebugging)} stops.");
         if (Session is null && Opener is null && Deferred is { } restored) return RunOnDeferred(restored, request);
         if (Session is null && Opener is null) return Say("Not connected.", error: true);
         if (Run is not null || PendingRun is not null) return Say("A query is running.", error: true);
@@ -176,7 +182,7 @@ internal sealed partial record KilnModel
     {
         if (Debugger.Session is not { } s) return mode == DebugMode.Continue ? Say("Not debugging.") : StartDebug();
         if (s.Ending) return Say("Ending the debug session…");
-        if (Run is not null) return Say("The statement is still running; Esc cancels it.");
+        if (Run is not null) return Say($"The statement is still running; {Press(KeyCommands.Cancel)} cancels it.");
         if (s.State.Status == DebugStatus.Finished) return OpenEnd(finished: true);
         return AfterAdvance(s.State.Go(mode, DebugBreakpointSet));
     }
@@ -297,7 +303,7 @@ internal sealed partial record KilnModel
     private Step EndDebug(bool? commit)
     {
         if (Debugger.Session is not { } s) return this with { Overlay = null };
-        if (Run is not null) return Say("Still running; wait for it, or Esc to cancel.");
+        if (Run is not null) return Say($"Still running; wait for it, or {Press(KeyCommands.Cancel)} to cancel.");
         var model = (this with { Overlay = null, Debugger = Debugger with { Session = s with { Ending = true, StopRequested = false } } })
             .Say(commit switch { true => "Committing…", false => "Rolling back…", null => "Ending the debug session…" });
         return (model, DebugCommands.End(Session, commit, s.State.EndCleanupSql, ActiveId));
@@ -372,15 +378,12 @@ internal sealed partial record KilnModel
         return cleared.WatchWork() is { } work ? cleared.StartDebugRun(work, null) : cleared;
     }
 
-    /// <summary>The Locals, Watch and Call stack tabs' keys: the arrows move, in Watch <c>a</c> adds, <c>d</c> removes and Enter opens a query's rows, in Call stack Enter shows the frame.</summary>
+    /// <summary>What the key map leaves to the Locals, Watch and Call stack tabs: moving the cursor.</summary>
     private Step DebugTabKey(KeyMsg key)
     {
         if (Results.Tab == ResultsTab.CallStack) return CallStackKey(key);
         if (Results.Tab == ResultsTab.Watch)
         {
-            if (key is { Character: 'a' or 'i', Ctrl: false, Alt: false } or { Key: ConsoleKey.Insert }) return Route(new AddWatchMsg());
-            if (key is { Character: 'd' or 'x', Ctrl: false, Alt: false } or { Key: ConsoleKey.Delete }) return RemoveWatch(Debugger.WatchList.SelectedIndex);
-            if (key is { Key: ConsoleKey.Enter, Ctrl: false, Alt: false }) return OpenWatchRows();
             return this with { Debugger = Debugger with { WatchList = DebugList(Debugger.WatchList, Debugger.Watches.Count).HandleKey(key) } };
         }
         var count = ShownDebugFrame?.Visible.Count() ?? 0;

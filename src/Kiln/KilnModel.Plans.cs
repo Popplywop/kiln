@@ -35,7 +35,7 @@ internal sealed partial record KilnModel
 
     private Step ShowPlan()
     {
-        if (!Results.Plan.HasPlan) return Say("No plan yet: Ctrl+L shows the estimated plan.");
+        if (!Results.Plan.HasPlan) return Say($"No plan yet: {Press(KeyCommands.EstimatedPlan)} shows the estimated plan.");
         return (this with { Results = Results.WithTab(ResultsTab.Plan), Focus = Pane.Results, Maximized = Maximized == Pane.Editor ? null : Maximized }).Relayout();
     }
 

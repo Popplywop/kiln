@@ -299,6 +299,12 @@ internal sealed record ExplorerRefreshMsg : IMsg;
 /// <summary>Start typing a filter for the tree.</summary>
 internal sealed record ExplorerFilterMsg : IMsg;
 
+/// <summary>Open the list of every command and its keys in a new buffer.</summary>
+internal sealed record ListKeysMsg : IMsg;
+
+/// <summary>Show the whole tree again.</summary>
+internal sealed record ClearExplorerFilterMsg : IMsg;
+
 /// <summary>The children of node <paramref name="NodeId"/> were read.</summary>
 internal sealed record ExplorerLoadedMsg(string NodeId, IReadOnlyList<Explorer.ExplorerNodeInfo> Children) : IMsg;
 

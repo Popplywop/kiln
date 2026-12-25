@@ -330,7 +330,7 @@ public static class SqlInspector
                     return new HoverInfo(target.Text, "linked table", lines);
                 }
             default:
-                return new HoverInfo(target.Text, "unknown", ["not in the loaded schema", "F12 asks the server"]);
+                return new HoverInfo(target.Text, "unknown", ["not in the loaded schema", (options?.DefinitionKey?.Invoke() ?? "go to definition") + " asks the server"]);
         }
     }
 
