@@ -59,8 +59,8 @@ internal readonly record struct KeyContext(
     bool Statistics = false, bool HasStats = false, bool Debugging = false, bool NodeOffDatabase = false,
     bool ExplorerFiltered = false, bool OnWatch = false, bool OnCallStack = false, KeySurface Surface = KeySurface.Window, bool Json = false)
 {
-    /// <summary>The editor has the keyboard and Vim reads its keys.</summary>
-    public bool VimEditing => Vim is not null && Focus == Pane.Editor && !Finding;
+    /// <summary>The editor has the keyboard and Vim reads its keys. A dialog in front of it has the keyboard instead.</summary>
+    public bool VimEditing => Vim is not null && Focus == Pane.Editor && !Finding && Surface == KeySurface.Window;
 
     /// <summary>
     /// Vim is in a mode that scrolls and pages (Normal, Visual, Visual line), so Ctrl+F, Ctrl+E and the

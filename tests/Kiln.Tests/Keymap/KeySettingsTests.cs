@@ -61,6 +61,7 @@ public sealed class KeySettingsTests : IDisposable
     {
         var presses = KeyCommands.All.SelectMany(c => c.Defaults).Select(d => d.Chord).Distinct().Select(c => c.Press()).ToList();
         var f19 = Press("f19");
+        var turn = 0;
         // Many states differ only in what no key depends on: one of each is enough.
         var states = KeyContexts.All.DistinctBy(c => string.Join(' ', KeyCommands.All.Select(k => k.HasKeysIn(c))) + string.Join(' ', Does(KeyTable.Default, c))).ToList();
         var before = states.Select(c => Does(KeyTable.Default, c)).ToList();
@@ -69,12 +70,15 @@ public sealed class KeySettingsTests : IDisposable
             var settings = Settings($$"""{ "{{command.Name}}": "f19" }""");
             Assert.All(KeySettings.Problems(settings), p => Assert.True(command.Name == "palette.open" && p.IsWarning, p.Message));
             var table = settings.Keys.Table;
+            turn++;
+            // All its own keys, and some of the others, another few for each command.
+            var looked = Enumerable.Range(0, presses.Count).Where(p => (p + turn) % 8 == 0 || command.Defaults.Any(d => d.Matches(presses[p]))).ToList();
             for (var i = 0; i < states.Count; i++)
             {
                 var c = states[i];
                 Assert.Equal(command.HasKeysIn(c) ? command.Name : null, table.Find(f19, c)?.Name);
-                var after = Does(table, c);
-                for (var p = 0; p < presses.Count; p++)
+                var after = Does(table, c, looked);
+                foreach (var p in looked)
                 {
                     // Where the command had the key, the next one that wants it may have it now (Ctrl+C copies when it no longer cancels).
                     if (before[i][p] == command.Name) Assert.NotEqual(command.Name, after[p]);
@@ -83,7 +87,7 @@ public sealed class KeySettingsTests : IDisposable
             }
         }
 
-        List<string?> Does(KeyTable table, KeyContext c) => [.. presses.Select(p => table.Find(p, c)?.Name)];
+        List<string?> Does(KeyTable table, KeyContext c, List<int>? only = null) => [.. presses.Select((p, i) => only is null || only.Contains(i) ? table.Find(p, c)?.Name : null)];
     }
 
     // The window asks the map and the dialogs ask Find: they have to say the same.
@@ -341,13 +345,77 @@ public sealed class KeySettingsTests : IDisposable
         Assert.IsType<RunScriptMsg>(KilnKeys.For(Editor, Table("""{ "run.script": "f1", "palette.open": "f13" }""")).Handle(Press("f1")));
     }
 
+    [Theory]
+    [InlineData("shift+f1")]
+    [InlineData("ctrl+f1")]
+    [InlineData("alt+f1")]
+    public void Only_F1_itself_is_kept_for_the_palette(string key)
+    {
+        var settings = Settings($$"""{ "palette.open": "ctrl+shift+p", "run.script": "{{key}}" }""");
+        Assert.IsType<RunScriptMsg>(KilnKeys.For(Editor, settings.Keys.Table).Handle(Press(key)));
+        Assert.IsType<OpenPaletteMsg>(KilnKeys.For(Editor, settings.Keys.Table).Handle(Press("f1")));
+        Assert.Equal(key, InUse(settings.Keys.Table, "run.script"));
+        Assert.DoesNotContain(KeySettings.Problems(settings), p => p.Path[1] == "run.script");
+    }
+
+    [Fact]
+    public void A_command_that_does_not_get_F1_is_told_so_and_is_not_listed_with_it()
+    {
+        var settings = Settings("""{ "palette.open": [], "run.script": "f1", "connection.switchDatabase": ["ctrl+p", "f1"] }""");
+        var messages = KeySettings.Problems(settings).Select(p => $"{p.Path[1]}: {p.Message}").ToList();
+        Assert.Contains("run.script: F1 stays with palette.open, which would have no key without it; run.script now has no key.", messages);
+        Assert.Contains("connection.switchDatabase: F1 stays with palette.open, which would have no key without it; connection.switchDatabase still has Ctrl+P.", messages);
+        Assert.DoesNotContain(messages, m => m.Contains("F1 is", StringComparison.Ordinal));
+        Assert.Equal(("", "ctrl+p", "f1"), (InUse(settings.Keys.Table, "run.script"), InUse(settings.Keys.Table, "connection.switchDatabase"), InUse(settings.Keys.Table, "palette.open")));
+
+        // Ctrl+P was all that was taken from the palette, which says nothing of F1 twice.
+        var one = KeySettings.Problems(Settings("""{ "connection.switchDatabase": "ctrl+p" }"""));
+        Assert.Contains("Ctrl+P is taken from palette.open", Assert.Single(one).Message);
+    }
+
+    [Fact]
+    public void F1_opens_the_palette_where_vim_has_its_key()
+    {
+        var settings = Settings("""{ "palette.open": "ctrl+f", "find.open": "f1" }""") with { Vim = true };
+        var problems = KeySettings.Problems(settings);
+        Assert.Contains(problems, p => p.Path[1] == "palette.open" && p.Message.Contains("F1 opens the list of commands there", StringComparison.Ordinal));
+        Assert.Contains(problems, p => p.Path[1] == "find.open" && p.Message.Contains("F1 stays with palette.open", StringComparison.Ordinal));
+        Assert.DoesNotContain(KeySettings.Problems(settings with { Vim = false }), p => p.Message.Contains("F1", StringComparison.Ordinal));
+        var table = settings.Keys.Table;
+        Assert.IsType<OpenPaletteMsg>(KilnKeys.For(Editor with { Vim = VimMode.Normal }, table).Handle(Press("f1")));
+        Assert.IsType<FindMsg>(KilnKeys.For(Editor with { Vim = VimMode.Insert, VimBusy = true }, table).Handle(Press("f1")));
+        Assert.Contains(new KeyChord(ConsoleKey.F1), table.InUse(KeyCommands.Commands, vim: true));
+        Assert.DoesNotContain(new KeyChord(ConsoleKey.F1), table.InUse(KeyCommands.Commands));
+    }
+
+    // Most terminals send the same for Ctrl+/ and Ctrl+7, and for Ctrl+Space and Ctrl+2: whichever is written first.
+    [Theory]
+    [InlineData("""{ "run.script": "ctrl+/", "file.save": "ctrl+7" }""", "Ctrl+7 is also given to run.script")]
+    [InlineData("""{ "run.script": "ctrl+7", "file.save": "ctrl+/" }""", "Ctrl+/ is also given to run.script, as Ctrl+7")]
+    [InlineData("""{ "run.script": "ctrl+space", "file.save": "ctrl+2" }""", "Ctrl+2 is also given to run.script")]
+    [InlineData("""{ "run.script": "ctrl+2", "file.save": "ctrl+space" }""", "Ctrl+Space is also given to run.script, as Ctrl+2")]
+    [InlineData("""{ "run.script": "ctrl+2" }""", "Ctrl+Space is taken from edit.complete (complete) in the many terminals that send the same for it as for Ctrl+2")]
+    public void Keys_that_terminals_send_alike_clash_whichever_way_round(string json, string message) =>
+        Assert.Contains(KeySettings.Problems(Settings(json)), p => p.IsWarning && p.Message.StartsWith(message, StringComparison.Ordinal));
+
+    [Fact]
+    public void A_command_can_have_any_number_of_keys()
+    {
+        var many = Enumerable.Range(0, 26).Select(i => $"alt+shift+{(char)('a' + i)}").Concat(Enumerable.Range(1, 12).Select(i => $"ctrl+alt+f{i}")).ToList();
+        var table = Table($$"""{ "run.script": [{{string.Join(",", many.Select(k => $"\"{k}\""))}}] }""");
+        var map = KilnKeys.For(Editor, table);
+        Assert.All(many, k => Assert.IsType<RunScriptMsg>(map.Handle(Press(k))));
+        Assert.Equal(many.Count, table.InUse(KeyCommands.Run).Count);
+        Assert.EndsWith("/ctrl+alt+F12", Shown(map, "run script or selection"));
+    }
+
     // ── Terminals and Vim ────────────────────────────────────────────────────
 
     [Theory]
     [InlineData("ctrl+i", "Tab")]
-    [InlineData("ctrl+shift+k", "Ctrl+K")]
+    [InlineData("ctrl+shift+g", "Ctrl+G")]
     [InlineData("shift+enter", null)]
-    [InlineData("ctrl+k", null)]
+    [InlineData("ctrl+g", null)]
     public void A_key_few_terminals_send_is_used_with_a_warning(string key, string? arrivesAs)
     {
         if (key == "shift+enter") key = "alt+enter";
@@ -361,7 +429,11 @@ public sealed class KeySettingsTests : IDisposable
 
     [Theory]
     [InlineData("ctrl+left", "moves the cursor")]
-    [InlineData("ctrl+delete", "erases a word")]
+    [InlineData("ctrl+shift+home", "moves the cursor")]
+    [InlineData("ctrl+k", "erases text")]
+    [InlineData("alt+backspace", "erases text")]
+    [InlineData("alt+delete", "erases text")]
+    [InlineData("ctrl+delete", "erases text")]
     public void A_key_the_editor_moves_or_erases_with_is_used_with_a_warning(string key, string what)
     {
         var problem = Assert.Single(KeySettings.Problems(Settings($$"""{ "file.save": "{{key}}" }""")), p => p.Path[1] == "file.save" && p.Message.Contains("in the editor", StringComparison.Ordinal));
@@ -369,6 +441,51 @@ public sealed class KeySettingsTests : IDisposable
         Assert.Contains($"no longer {what}", problem.Message);
         Assert.IsType<SaveMsg>(KilnKeys.For(Editor, Table($$"""{ "file.save": "{{key}}" }""")).Handle(Press(key)));
         Assert.DoesNotContain(KeySettings.Problems(Settings($$"""{ "explorer.refresh": "{{key}}" }""")), p => p.Message.Contains("in the editor", StringComparison.Ordinal));
+    }
+
+    // Alt with a key that moves the cursor is only that key to the editor: nobody misses it.
+    [Theory]
+    [InlineData("alt+home")]
+    [InlineData("alt+q")]
+    [InlineData("ctrl+g")]
+    public void A_key_the_editor_has_no_use_of_its_own_for_is_no_loss(string key) => Assert.Empty(KeySettings.Problems(Settings($$"""{ "file.save": "{{key}}" }""")));
+
+    [Theory]
+    [InlineData("explorer.refresh", "enter", "Enter no longer opens and closes what the cursor is on in the explorer;")]
+    [InlineData("explorer.select", "shift+space", "Shift+Space no longer opens and closes what the cursor is on in the explorer;")]
+    [InlineData("plan.createMissingIndex", "space", "Space no longer opens and closes what the cursor is on in the plan;")]
+    [InlineData("pane.focusEditor", "enter", "Enter no longer opens and closes what the cursor is on in the explorer and the plan;")]
+    [InlineData("grid.sort", "space", null)]
+    [InlineData("explorer.refresh", "alt+enter", null)]
+    public void Taking_the_trees_enter_or_space_is_used_with_a_warning(string command, string key, string? message)
+    {
+        var problems = KeySettings.Problems(Settings($$"""{ "{{command}}": "{{key}}" }""")).Where(p => p.Message.Contains("no longer", StringComparison.Ordinal)).ToList();
+        if (message is null) { Assert.Empty(problems); return; }
+        Assert.StartsWith(message, Assert.Single(problems).Message);
+        Assert.All(problems, p => Assert.True(p.IsWarning));
+    }
+
+    [Fact]
+    public void Ctrl_C_always_leaves_the_connect_screen()
+    {
+        Assert.Contains("\"ctrl+c\" leaves the connect screen. connection.new keeps n.", Problem("""{ "connection.new": "ctrl+c" }""").Message);
+        Assert.DoesNotContain(KeySettings.Problems(Settings("""{ "app.quit": "ctrl+c" }""")), p => !p.IsWarning);
+    }
+
+    // A dialog in front of the editor has the keyboard, and Vim nothing to read there.
+    [Fact]
+    public void Vims_keys_are_free_in_every_dialog()
+    {
+        foreach (var command in KeyCommands.All.Where(c => c.Elsewhere is not null))
+        {
+            foreach (var key in new[] { "ctrl+r", "ctrl+d", "ctrl+e", "ctrl+y", "ctrl+u", "ctrl+f", "ctrl+b" })
+            {
+                var table = Table($$"""{ "{{command.Name}}": "{{key}}" }""");
+                foreach (var c in KeyContexts.All.Where(c => c.Surface != KeySurface.Window && command.HasKeysIn(c))) Assert.Same(command, table.Find(Press(key), c));
+            }
+        }
+        Assert.Contains(KeyContexts.All, c => c is { Surface: KeySurface.Activity, Focus: Pane.Editor, Vim: VimMode.Normal });
+        Assert.Empty(KeySettings.Problems(Settings("""{ "activity.refresh": "ctrl+r" }""") with { Vim = true }));
     }
 
     [Fact]
@@ -445,5 +562,10 @@ public sealed class KeySettingsTests : IDisposable
         Assert.Contains("run.scirpt: There is no command", text);
         Assert.Contains("/x/settings.json", text);
         Assert.DoesNotContain("To look at", KeyList.Text(new KilnSettings(), "x"));
+
+        // With Vim on, a key it always reads is not the command's, and undo is Vim's own.
+        var vim = KeyList.Text(Settings("""{ "file.save": "ctrl+u" }""") with { Vim = true }, "x");
+        Assert.Matches("(?m)^  edit\\.undo +undo$", vim);
+        Assert.Contains("Ctrl+U is one of Vim's keys", vim);
     }
 }

@@ -138,7 +138,7 @@ internal sealed partial record KilnModel
     private Step? ExplorerFilterInput(IMsg msg)
     {
         if (msg is PasteMsg paste) return this with { Explorer = Explorer.FilterPaste(paste.Text) };
-        if (msg is KeyMsg key && Explorer.FilterKey(key) is { } step) return Stepped(step);
+        if (msg is KeyMsg key && !IsGiven(key) && Explorer.FilterKey(key) is { } step) return Stepped(step);
         return null;
     }
 
@@ -168,7 +168,7 @@ internal sealed partial record KilnModel
     {
         if (Explorer.Selected is not { } node || ExplorerText.Name(node, Info?.Database) is not { } name)
             return Say("Select a database, object, column or parameter in the explorer first.");
-        if (!OnThisServer(node)) return Say($"That is on {ServerLabel(node)}, not this buffer's server (n opens a query there).", error: true);
+        if (!OnThisServer(node)) return Say($"That is on {ServerLabel(node)}, not this buffer's server ({Press(KeyCommands.ExplorerNewQuery)} opens a query there).", error: true);
         var (model, cmd) = EditedWith(Editor.Insert(name, out var changed), changed);
         return (model with { Focus = Pane.Editor, Maximized = model.Maximized == Pane.Results ? null : model.Maximized }, cmd);
     }
@@ -177,7 +177,7 @@ internal sealed partial record KilnModel
     {
         if (Explorer.Selected is { LinkedServer: { } linked }) return Say($"That is on the linked server {linked}: USE only reaches databases of the server itself.", error: true);
         if (Explorer.Selected?.Database is not { } database) return Say("Select a database, or something inside one, first.");
-        if (!OnThisServer(Explorer.Selected)) return Say($"That is on {ServerLabel(Explorer.Selected)}, not this buffer's server (n opens a query there).", error: true);
+        if (!OnThisServer(Explorer.Selected)) return Say($"That is on {ServerLabel(Explorer.Selected)}, not this buffer's server ({Press(KeyCommands.ExplorerNewQuery)} opens a query there).", error: true);
         if (Run is not null) return Say("A query is running; cancel it or wait before changing database.", error: true);
         // A buffer that has not connected yet opens in the database it is set to.
         if (Session is null && Opener is not null && Info is { } pending)

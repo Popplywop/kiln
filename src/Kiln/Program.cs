@@ -26,7 +26,7 @@ var settings = new SettingsStore(SettingsStore.DefaultPath).Load(out var setting
 if (options.ListKeys)
 {
     if (settingsProblem is not null) Console.Error.WriteLine(settingsProblem);
-    Console.Out.Write(KeyList.Text(settings, SettingsStore.DefaultPath));
+    Console.Out.Write(KeyList.Text(settings with { Vim = options.Vim ?? settings.Vim }, SettingsStore.DefaultPath));
     return 0;
 }
 

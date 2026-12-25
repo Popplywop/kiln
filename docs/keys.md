@@ -38,6 +38,7 @@ Case doesn't matter, except for a letter alone: `y` is y, `Y` is Shift+y. Keys a
 - A key you give away is taken from the command that had it, wherever both work. F5 can run a script in the editor and do something else in the grid.
 - Letters, Enter, Tab and the like can only go to commands of a pane or dialog that isn't typed in. Arrows, Home, End and the page keys can't be given away.
 - Ctrl with punctuation only works for `,` `.` `/` and `-`.
+- In the explorer and the plan, Enter and Space open and close. Give them away and Right and Left still do.
 - F1 keeps opening the palette if nothing else would.
 
 ### Keys your terminal may not send
@@ -49,12 +50,13 @@ Many terminals send the same thing for different keys. These need one with the K
 | Ctrl+I, Ctrl+M, Ctrl+H | Tab, Enter, Backspace |
 | Ctrl+Shift and a letter | Ctrl and the letter |
 | Ctrl+Enter, Shift+Enter, Ctrl+Tab | Enter, Enter, Tab |
-| Ctrl and most digits | Something else |
+| Ctrl+0, 1, 3, 8 and 9 | Something else |
+| Ctrl+2, Ctrl+7 | The same as Ctrl+Space, Ctrl+/ |
 
 ### What stays as it is
 
 - Typing and moving the cursor, and [Vim's keys](vim.md)
-- Enter, Esc and the letters that answer a question
+- Enter, Esc and the letters that answer a question, and Ctrl+C to leave the connect screen
 - Up, Down, Enter and Tab in the autocomplete list, and Tab for snippets
 - Enter and Shift+Enter in the find bar, Tab in a file prompt, the digits in the list of buffers
 

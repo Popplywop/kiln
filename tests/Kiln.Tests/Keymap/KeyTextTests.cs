@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using ConsoleForge.Core;
 
 using Kiln.Keys;
@@ -153,7 +155,8 @@ public class KeyTextTests
     [InlineData("ctrl+tab", "Tab")]
     [InlineData("ctrl+shift+tab", "Shift+Tab")]
     [InlineData("ctrl+1", "1")]
-    [InlineData("ctrl+2", "Ctrl+Space")]
+    [InlineData("ctrl+2", null)]
+    [InlineData("shift+alt+tab", "Esc, then Shift+Tab")]
     [InlineData("ctrl+.", ".")]
     [InlineData("f22", "nothing")]
     [InlineData("ctrl+e", null)]
@@ -173,4 +176,65 @@ public class KeyTextTests
     [InlineData("quit", null)]
     [InlineData("something.else.entirely", null)]
     public void Finds_the_name_that_was_meant(string text, string? expected) => Assert.Equal(expected, ClosestName.To(text, KeyCommands.All.Select(c => c.Name)));
+
+    // ── In any culture, and any text ─────────────────────────────────────────
+
+    // Turkish has another capital for i, and Arabic other digits.
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("tr-TR")]
+    [InlineData("ar-SA")]
+    [InlineData("")]
+    public void What_is_shown_is_read_back_in_any_culture(string culture)
+    {
+        var (before, beforeUI) = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = new CultureInfo(culture);
+        try
+        {
+            var chords = EveryChord().Concat("éßñжiı".SelectMany(c => new[] { new KeyChord(default, c), new KeyChord(default, c, Alt: true) })).Distinct().ToList();
+            foreach (var chord in chords)
+            {
+                Assert.Equal(chord, Parse(KeyText.Label(chord)));
+                if (chord.Ctrl || chord.Alt) Assert.Equal(chord, Parse(KeyText.Label(chord).ToUpperInvariant()));
+            }
+            var r = new Random(1);
+            for (var i = 0; i < 2000; i++)
+            {
+                var some = Enumerable.Range(0, r.Next(2, 5)).Select(_ => chords[r.Next(chords.Count)]).ToList();
+                Assert.Equal(some, KeyText.ParseList(string.Join('/', some.Select(KeyText.Label))));
+                Assert.Equal(some, KeyText.ParseList(string.Join(", ", some.Select(KeyText.Title))));
+            }
+        }
+        finally { (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = (before, beforeUI); }
+    }
+
+    [Fact]
+    public void Odd_text_is_a_key_that_reads_back_or_has_a_reason()
+    {
+        string[] bits = ["ctrl", "alt", "shift", "+", "+", " ", "/", ",", "f5", "f0", "f25", "f05", "f 5", "-", "_", "é", "\u200b", "\ud83d", "😀", "\0", "\n", "\t", "cmd", "", "esc", "↑", "K", "İ", "ı", "ﬁ", "[", "ctrl-", "^c", "<C-x>", "¨"];
+        var r = new Random(5);
+        for (var i = 0; i < 20_000; i++)
+        {
+            var text = string.Concat(Enumerable.Range(0, r.Next(1, 7)).Select(_ => bits[r.Next(bits.Length)]));
+            // Shift with a letter that has no capital is that letter.
+            if (!KeyText.TryParse(text, out var chord, out var error)) Assert.False(string.IsNullOrEmpty(error), text);
+            else if (chord.Character == '\0' || char.ToUpperInvariant(chord.Character) != chord.Character) Assert.Equal(chord, Parse(KeyText.Setting(chord)));
+        }
+    }
+
+    // ── What terminals send ──────────────────────────────────────────────────
+
+    [Fact]
+    public void A_key_matches_what_terminals_send_or_says_that_it_does_not()
+    {
+        foreach (var chord in EveryChord())
+        {
+            var patterns = chord.Patterns();
+            bool Matches(string bytes) => TerminalKeys.Decode(bytes) is [var key] && patterns.Any(p => p.Matches(key));
+
+            Assert.True(Matches(ChordBytes.Kitty(chord)), $"{KeyText.Setting(chord)} from a terminal with the Kitty keyboard protocol");
+            var legacy = ChordBytes.Legacy(chord) is { } bytes && Matches(bytes);
+            Assert.True(legacy == (chord.ArrivesAs() is null), $"{KeyText.Setting(chord)} from another one: matches {legacy}, said to arrive as {chord.ArrivesAs() ?? "itself"}");
+        }
+    }
 }

@@ -19,12 +19,12 @@ internal static class PlanDetails
     };
 
     /// <summary>The lines of the panel, with the colours of the tree.</summary>
-    public static IReadOnlyList<StyledText> Lines(PlanRef? node)
+    public static IReadOnlyList<StyledText> Lines(PlanRef? node, string missingIndexHint)
     {
         var lines = new List<StyledText>();
         if (node is null) return lines;
         if (node.Operator is { } op) Operator(lines, node.Statement, op);
-        else Statement(lines, node.Statement);
+        else Statement(lines, node.Statement, missingIndexHint);
         return lines;
     }
 
@@ -59,7 +59,7 @@ internal static class PlanDetails
         if (op.Output.Count > 0) Row(lines, "Output", string.Join(", ", op.Output));
     }
 
-    private static void Statement(List<StyledText> lines, PlanStatement s)
+    private static void Statement(List<StyledText> lines, PlanStatement s, string missingIndexHint)
     {
         // What needs a look comes first, since the panel is short: warnings, then the missing index.
         Warnings(lines, s.Warnings);
@@ -68,7 +68,7 @@ internal static class PlanDetails
             lines.Add(StyledText.Of(new StyledSpan($"Missing index (improves by about {m.Impact.ToString("0.##", CultureInfo.InvariantCulture)}%):", Theming.Accent)));
             foreach (var line in m.CreateStatement.Split('\n')) lines.Add(StyledText.Of(new StyledSpan("  " + line, Style.Default)));
         }
-        if (s.MissingIndexes.Count > 0) lines.Add(StyledText.Of(new StyledSpan("Press m to put it in a new buffer.", Theming.Muted)));
+        if (s.MissingIndexes.Count > 0) lines.Add(StyledText.Of(new StyledSpan(missingIndexHint, Theming.Muted)));
 
         Row(lines, "Cost", PlanTree.Cost(s.Cost) + (s.EstimatedRows is { } rows ? $", {Num(rows)} estimated rows" : ""));
         Row(lines, "Parallelism", s.DegreeOfParallelism is { } dop ? $"degree {dop}" : s.IsParallel ? "parallel plan" : "serial" + (s.NonParallelReason is { Length: > 0 } why ? $" ({why})" : ""));

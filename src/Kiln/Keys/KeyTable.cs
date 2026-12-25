@@ -16,9 +16,6 @@ internal sealed class KeyTable
     /// <summary>Kiln's own keys, with nothing changed.</summary>
     public static KeyTable Default { get; } = new(new Dictionary<string, IReadOnlyList<KeyChord>>());
 
-    // One bit each in an int, see Binding; nobody has use for more.
-    private const int MostKeys = 31;
-
     private static readonly KeyChord F1 = new(ConsoleKey.F1);
 
     /// <summary>A command with its keys.</summary>
@@ -28,26 +25,29 @@ internal sealed class KeyTable
         public readonly BoundKey[] Keys = [.. keys];
         public readonly bool Custom = custom;
 
-        // The binding for each set of keys that work, by a bit for each: made when first asked for. The same value whoever
-        // makes it, so two threads doing so at once do no harm.
+        // The binding for each set of keys that work, by a bit for each: made when first asked for, unless there are so many keys
+        // that it is not worth keeping. The same value whoever makes it, so two threads doing so at once do no harm.
         private readonly KeyBinding?[] _bindings = new KeyBinding?[keys.Count <= 6 ? 1 << keys.Count : 0];
         private KeyBinding? _unkeyed;
 
         public bool IsDefault(int key) => Command.Defaults.Any(d => ReferenceEquals(d, Keys[key]));
 
-        public KeyBinding Binding(int working, bool labelled)
+        /// <summary>The binding with the keys that work in <paramref name="c"/>.</summary>
+        public KeyBinding Binding(KeyTable table, KeyContext c)
         {
-            if (!Custom && working == (1 << Keys.Length) - 1 && labelled) return Command.Binding;
-            if (!labelled) return _unkeyed ??= Make(0, false);
-            if (_bindings.Length == 0) return Make(working, labelled);
-            return _bindings[working] ??= Make(working, labelled);
+            if (_bindings.Length == 0) return Make([.. Keys.Where((_, i) => table.Works(this, i, c))]);
+            var working = 0;
+            for (var i = 0; i < Keys.Length; i++)
+                if (table.Works(this, i, c)) working |= 1 << i;
+            if (!Custom && working == _bindings.Length - 1) return Command.Binding;
+            return _bindings[working] ??= Make([.. Keys.Where((_, i) => (working & (1 << i)) != 0)]);
         }
 
-        private KeyBinding Make(int working, bool labelled)
-        {
-            var keys = Keys.Where((_, i) => (working & (1 << i)) != 0).ToList();
-            return Command.Binding with { Patterns = [.. keys.SelectMany(k => k.Patterns)], HelpKey = labelled ? Label(keys.Select(k => k.Chord)) : "" };
-        }
+        /// <summary>The binding with no key and none shown.</summary>
+        public KeyBinding Unkeyed => _unkeyed ??= Command.Binding with { Patterns = [], HelpKey = "" };
+
+        private KeyBinding Make(IReadOnlyList<BoundKey> keys) =>
+            Command.Binding with { Patterns = [.. keys.SelectMany(k => k.Patterns)], HelpKey = Label(keys.Select(k => k.Chord)) };
 
         // Of the defaults the palette shows some; of the user's own keys all.
         public string Label(IEnumerable<KeyChord> working)
@@ -71,7 +71,7 @@ internal sealed class KeyTable
         _entries =
         [
             .. KeyCommands.All.Select(c => keys.TryGetValue(c.Name, out var own)
-                ? new Entry(c, [.. own.Where(k => !c.Fixed.Contains(k)).Distinct().Take(MostKeys).Select(k => c.Defaults.FirstOrDefault(d => d.Chord == k) ?? BoundKey.Exactly(k))], custom: true)
+                ? new Entry(c, [.. own.Where(k => !c.Fixed.Contains(k)).Distinct().Select(k => c.Defaults.FirstOrDefault(d => d.Chord == k) ?? BoundKey.Exactly(k))], custom: true)
                 : new Entry(c, c.Defaults, custom: false)),
         ];
         _byCommand = _entries.ToDictionary(e => e.Command, ReferenceEqualityComparer.Instance as IEqualityComparer<KeyCommand>);
@@ -99,7 +99,7 @@ internal sealed class KeyTable
         var map = new KeyMap();
         if (IsCustom)
         {
-            if (KeepsF1(c)) map.On(KeyPattern.Of(ConsoleKey.F1), KeyCommands.Commands.Message);
+            if (KeepsF1(c)) map.On(KeyPattern.Plain(ConsoleKey.F1), KeyCommands.Commands.Message);
             foreach (var (entry, key) in _given)
             {
                 if (!entry.Command.Hears(key.Chord, c)) continue;
@@ -124,9 +124,10 @@ internal sealed class KeyTable
         return map;
     }
 
-    /// <summary>The command <paramref name="press"/> is a key of in <paramref name="c"/>, for a dialog that does its commands itself.</summary>
+    /// <summary>The command <paramref name="press"/> is a key of in <paramref name="c"/>: what <see cref="Map"/> does with it, or what a dialog that does its commands itself has to.</summary>
     public KeyCommand? Find(KeyMsg press, KeyContext c)
     {
+        if (press == F1.Press() && KeepsF1(c)) return KeyCommands.Commands;
         foreach (var (entry, key) in _given)
             if (key.Matches(press) && entry.Command.Hears(key.Chord, c)) return entry.Command;
         foreach (var entry in _entries)
@@ -137,27 +138,33 @@ internal sealed class KeyTable
         return null;
     }
 
+    /// <summary>
+    /// The command the settings gave <paramref name="press"/> to in <paramref name="c"/>, or null. A bar or dialog has fixed uses for
+    /// Enter, Esc and the arrows with any modifier; one that was given away, such as Alt+Enter, is the command's.
+    /// </summary>
+    /// <param name="press">The key.</param>
+    /// <param name="c">Where it was pressed.</param>
+    /// <param name="typing">A line of text has the keyboard, so a bare key is not a command, whatever it is elsewhere in the pane; Insert, which types nothing, may be.</param>
+    public KeyCommand? FindGiven(KeyMsg press, KeyContext c, bool typing)
+    {
+        foreach (var (entry, key) in _given)
+            if (key.Matches(press) && !(typing && key.Chord.IsBare && key.Chord.Key != ConsoleKey.Insert) && entry.Command.Hears(key.Chord, c)) return entry.Command;
+        return null;
+    }
+
     /// <summary>Whether <paramref name="press"/> is a key of <paramref name="command"/>, wherever that works now: for a text field that copies with the same key.</summary>
     public bool IsKeyOf(KeyCommand command, KeyMsg press) => _byCommand[command].Keys.Any(k => k.Matches(press));
 
     private KeyBinding Binding(Entry entry, KeyContext c)
     {
-        var working = 0;
-        for (var i = 0; i < entry.Keys.Length; i++)
-            if (Works(entry, i, c)) working |= 1 << i;
-
-        var palette = ReferenceEquals(entry.Command, KeyCommands.Commands);
-        if (palette && IsCustom && KeepsF1(c))
-        {
-            var label = entry.Label(entry.Keys.Where((k, i) => (working & (1 << i)) != 0 && k.Chord != F1).Select(k => k.Chord));
-            return entry.Binding(working, true) with { HelpKey = label.Length == 0 ? "F1" : label + "/F1" };
-        }
-
         var command = entry.Command;
-        if (working != 0 || command.HasKeysIn(c)) return entry.Binding(working, labelled: true);
         // Not where its keys work. Some are shown nevertheless, to be learned; the palette only shows the rest without one.
-        var unkeyed = entry.Binding(0, labelled: false);
-        return command.AlwaysLabelled ? unkeyed with { HelpKey = entry.Label(Chords(entry, c)) } : unkeyed;
+        if (!command.HasKeysIn(c)) return command.AlwaysLabelled ? entry.Unkeyed with { HelpKey = entry.Label(Chords(entry, c)) } : entry.Unkeyed;
+
+        var binding = entry.Binding(this, c);
+        if (!IsCustom || !ReferenceEquals(command, KeyCommands.Commands) || !KeepsF1(c)) return binding;
+        var label = entry.Label(Chords(entry, c).Where(k => k != F1));
+        return binding with { HelpKey = label.Length == 0 ? KeyText.Label(F1) : label + "/" + KeyText.Label(F1) };
     }
 
     // Whether the key does its command now: it works here, and nobody was given it.
@@ -218,7 +225,7 @@ internal sealed class KeyTable
         {
             var chord = entry.Keys[i].Chord;
             if (chord.IsBare && command.LettersIn is { } letters && !letters(c)) continue;
-            if (!c.VimReads(chord) && IsFree(entry, i, c)) yield return chord;
+            if (!c.VimReads(chord) && IsFree(entry, i, c) && !(chord == F1 && ReferenceEquals(command, KeyCommands.Commands) && KeepsF1(c))) yield return chord;
         }
         if (ReferenceEquals(command, KeyCommands.Commands) && KeepsF1(c)) yield return F1;
     }
@@ -242,14 +249,16 @@ internal sealed class KeyTable
     private static KeyChord? FixedOf(KeyCommand command) => command.Fixed.Count > 0 ? command.Fixed[0] : null;
 
     /// <summary>
-    /// The keys of <paramref name="command"/> that do it in at least one of the window's states, for the lists of keys. A key that
-    /// was given to something else wherever the command works is not one.
+    /// The keys of <paramref name="command"/> that do it in at least one of the states the window can be in, for the lists of keys. A
+    /// key that was given to something else wherever the command works is not one, nor is one that only works without Vim while
+    /// <paramref name="vim"/> says its keys are on.
     /// </summary>
-    public IReadOnlyList<KeyChord> InUse(KeyCommand command)
+    public IReadOnlyList<KeyChord> InUse(KeyCommand command, bool vim = false)
     {
         var entry = _byCommand[command];
-        var keys = entry.Keys.Where((_, i) => _given.Length == 0 && !IsCustom || KeyContexts.All.Any(c => Works(entry, i, c))).Select(k => k.Chord).ToList();
-        if (ReferenceEquals(command, KeyCommands.Commands) && !keys.Contains(F1) && KeyContexts.All.Any(c => c.Vim is null && KeepsF1(c))) keys.Add(F1);
+        var states = KeyContexts.With(vim);
+        var keys = entry.Keys.Where(k => (!IsCustom && !vim) || states.Any(c => command.Hears(k.Chord, c) && ReferenceEquals(Find(k.Chord.Press(), c), command))).Select(k => k.Chord).ToList();
+        if (ReferenceEquals(command, KeyCommands.Commands) && !keys.Contains(F1) && states.Any(KeepsF1)) keys.Add(F1);
         return [.. keys, .. command.Fixed];
     }
 }

@@ -395,7 +395,7 @@ internal sealed partial record KilnModel
         if (Results.Tab == ResultsTab.Plan)
         {
             if (Results.Plan.Selected is not { } node) return this;
-            var text = string.Join('\n', Plans.PlanDetails.Lines(node).Select(l => l.PlainText));
+            var text = string.Join('\n', Plans.PlanDetails.Lines(node, MissingIndexHint).Select(l => l.PlainText));
             return (this.Say("Copied details"), Cmd.SetClipboard(Plans.PlanDetails.Title(node) + "\n" + text));
         }
         if (Results.CurrentSet is not { } set || set.ViewCount == 0) return this;
@@ -633,6 +633,9 @@ internal sealed partial record KilnModel
                 return k.Key == ConsoleKey.Escape || k.Character?.ToString().ToLowerInvariant() is "n" ? this with { Overlay = null } : this;
 
             case BuffersOverlay list when msg is KeyMsg k:
+                // The keys buffers were given go to them as they do from the window.
+                if (KeysInUse.FindGiven(k, KeyContext with { Surface = KeySurface.Buffers }, typing: false)?.Message(k) is SwitchBufferMsg buffer)
+                    return buffer.Index < Buffers.Count ? (this with { Overlay = null }).SwitchTo(buffer.Index) : this;
                 switch (k.Key)
                 {
                     case ConsoleKey.Escape:
@@ -640,10 +643,8 @@ internal sealed partial record KilnModel
                     case ConsoleKey.Enter:
                         return (this with { Overlay = null }).SwitchTo(list.Selection.SelectedIndex);
                 }
-                // A digit goes straight to that buffer, as its key does from the window.
-                if (On(KeySurface.Buffers, k) is { } to && to.Message(k) is SwitchBufferMsg buffer)
-                    return buffer.Index < Buffers.Count ? (this with { Overlay = null }).SwitchTo(buffer.Index) : this;
-                if (!k.Alt && k.Character is { } digit and >= '1' and <= '9' && digit - '1' < Buffers.Count)
+                // A digit goes straight to that buffer with any modifier, but Alt+1 only while that is still its key.
+                if (!IsTakenAway(k, KeySurface.Buffers) && k.Character is { } digit and >= '1' and <= '9' && digit - '1' < Buffers.Count)
                     return (this with { Overlay = null }).SwitchTo(digit - '1');
                 return this with { Overlay = list with { Selection = list.Selection.HandleKey(k) } };
 

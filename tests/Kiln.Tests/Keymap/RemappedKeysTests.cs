@@ -343,6 +343,53 @@ public partial class RemappedKeysTests
         Assert.Equal("F13", ((PaletteOverlay)palette.Overlay!).State.Entries.Single(e => e.Description == "run script or selection").Key);
     }
 
+    // Vim reads these in the editor behind the dialog, which has the keyboard.
+    [Theory]
+    [InlineData("activity, vim", "activity.refresh", "ctrl+r")]
+    [InlineData("activity, vim", "activity.kill", "ctrl+d")]
+    [InlineData("history, vim", "history.insert", "ctrl+y")]
+    [InlineData("history, vim", "history.insert", "ctrl+e")]
+    [InlineData("connect list, vim", "connection.edit", "ctrl+e")]
+    [InlineData("connect list, vim", "connection.delete", "ctrl+d")]
+    [InlineData("connect list, vim", "app.quit", "ctrl+d")]
+    [InlineData("buffers, vim", "buffer.goTo1", "ctrl+b")]
+    // Fixed keys are the dialog's with any modifier, until one with a modifier is given to a command.
+    [InlineData("connect list", "connection.edit", "alt+enter")]
+    [InlineData("connect list", "connection.new", "alt+esc")]
+    [InlineData("connect list", "connection.new", "ctrl+shift+c")]
+    [InlineData("connect password", "app.quit", "alt+enter")]
+    [InlineData("activity", "activity.refresh", "alt+esc")]
+    [InlineData("activity", "activity.toggleSleeping", "alt+enter")]
+    [InlineData("activity", "activity.toggleSystem", "ctrl+enter")]
+    [InlineData("activity detail", "activity.refresh", "alt+esc")]
+    [InlineData("cell", "cellViewer.copy", "alt+esc")]
+    [InlineData("history", "history.insert", "alt+up")]
+    [InlineData("buffers", "buffer.goTo1", "alt+enter")]
+    [InlineData("watch rows", "grid.sort", "alt+esc")]
+    [InlineData("watch rows", "grid.viewCell", "alt+enter")]
+    [InlineData("watch rows filter", "grid.sort", "alt+enter")]
+    // Lines of text.
+    [InlineData("find", "find.toggleMatchCase", "alt+esc")]
+    [InlineData("find", "find.next", "alt+up")]
+    [InlineData("find", "run.script", "insert")]
+    [InlineData("list open", "run.script", "insert")]
+    [InlineData("grid filtering", "run.script", "insert")]
+    [InlineData("grid filtering", "run.script", "alt+enter")]
+    [InlineData("grid filtering", "palette.open", "ctrl+enter")]
+    [InlineData("explorer filtering", "run.script", "insert")]
+    [InlineData("explorer filtering", "palette.open", "alt+enter")]
+    public void A_key_that_was_accepted_does_its_command(string state, string command, string key)
+    {
+        var m = WindowStates.All()[state];
+        KilnModel Given(string k) => With(m, $$"""{ "{{command}}": "{{k}}" }""");
+        Assert.DoesNotContain(KeySettings.Problems(Given(key).StoredSettings), p => !p.IsWarning);
+
+        string Does(string k, string pressed) => KeyText.TryParse(pressed, out var chord, out _) && Given(k).Update(chord.Press()) is var (after, cmd) ? WindowStates.Digest((KilnModel)after, cmd) : "";
+        var expected = Does("ctrl+shift+f22", "ctrl+shift+f22");
+        Assert.NotEqual(Does("ctrl+shift+f22", "ctrl+shift+f21"), expected);
+        Assert.Equal(expected, Does(key, key));
+    }
+
     // ── What is said ─────────────────────────────────────────────────────────
 
     [Fact]
@@ -364,8 +411,64 @@ public partial class RemappedKeysTests
         Assert.Contains(((PaletteOverlay)Press(m, "ctrl+p").Overlay!).State.Entries, e => e.Description == "debug: stop" && e.Key == "");
     }
 
-    [GeneratedRegex("(?i)\\b(ctrl|alt|shift)\\+(?!enter)\\S+|\\bF[0-9]+\\b")]
+    [Fact]
+    public void A_toggle_without_a_key_is_quoted_as_the_palette_has_it_now()
+    {
+        var m = With(Editing(), """{ "run.toggleActualPlan": [], "run.toggleStatistics": [] }""");
+        Assert.Equal("No statistics yet: \"include statistics IO/TIME (off)\" in the palette includes them with every run.", Send(m, new ShowStatsMsg()).Notice);
+        m = Send(Send(m, new ToggleStatisticsMsg()), new ToggleActualPlanMsg());
+        Assert.Equal("No statistics yet: \"include statistics IO/TIME (on)\" in the palette includes them with every run.", Send(m, new ShowStatsMsg()).Notice);
+        Assert.Equal("\"include actual plan (on)\" in the palette", m.Press(KeyCommands.ToggleActualPlan));
+    }
+
+    [Fact]
+    public void The_plans_details_name_the_key_in_use()
+    {
+        var m = PlanModelTests.WithEstimatedPlan("missing-index-implicit-convert") with { Focus = Pane.Results };
+        Assert.Contains("Press m to put it in a new buffer.", Screen(m));
+        Assert.Contains("Press i to put it in a new buffer.", Screen(With(m, """{ "plan.createMissingIndex": "i" }""")));
+        Assert.Equal("\"plan: missing index in new buffer\" in the palette puts it there.", With(m, """{ "plan.createMissingIndex": [] }""").MissingIndexHint);
+    }
+
+    // A chord or function key anywhere; a letter where one is said to do something: after "press", or at the start of an entry in a line of keys.
+    [GeneratedRegex("(?i)\\b(ctrl|alt|shift)\\+(?!enter)\\S+|\\bF[0-9]+\\b|\\bpress (?!enter|esc)\\S+|(?<=^ ?|│ ?|· |\\()(?:[b-z/+-]|a(?= (?:adds|opens|removes|puts|shows|inserts|copies)\\b)) [a-z]{2,}", RegexOptions.Multiline)]
     private static partial Regex Key();
+
+    [GeneratedRegex("\"(?:[^\"\\\\]|\\\\.)*\"")]
+    private static partial Regex Literal();
+
+    // Of the texts no test gets on the screen: a letter that is said to do something is the same mistake in the source.
+    [Fact]
+    public void No_text_in_the_source_names_a_key_of_a_command()
+    {
+        var source = Path.Combine(SourceDirectory(), "..", "..", "..", "src");
+        var found = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories))
+        {
+            var name = Path.GetRelativePath(source, file).Replace('\\', '/');
+            // Kiln's keys are written down in Keys; the check runs SQL of its own.
+            if (name.Contains("/obj/", StringComparison.Ordinal) || name.StartsWith("Kiln/Keys/", StringComparison.Ordinal) || name == "Kiln/Cli/SelfCheck.cs") continue;
+            foreach (var line in File.ReadLines(file).Where(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal)))
+                foreach (System.Text.RegularExpressions.Match literal in Literal().Matches(line))
+                {
+                    var text = Placeholder().Replace(literal.Value[1..^1], "…");
+                    if (SourceKey().Match(text) is { Success: true } key && !text.Contains("shift+enter", StringComparison.Ordinal)) found.Add($"{name}: {key.Value} in {text}");
+                }
+        }
+        // A number format, and the way out of the connect screen that is always there.
+        Assert.Equal(["Kiln.Data/Execution/CellFormatter.cs: F4 in F4", "Kiln/Views/ConnectView.cs: ctrl+c in ctrl+c"], found.Order(StringComparer.Ordinal));
+        Assert.Matches(SourceKey(), "Press m to put it in a new buffer.");
+        Assert.Matches(SourceKey(), "not this buffer's server (n opens a query there).");
+        Assert.Matches(SourceKey(), " enter details · k kill");
+    }
+
+    private static string SourceDirectory([System.Runtime.CompilerServices.CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
+
+    [GeneratedRegex("\\{[^{}]*\\}")]
+    private static partial Regex Placeholder();
+
+    [GeneratedRegex("(?i)\\b(ctrl|alt|shift)\\+[a-z0-9/.,]|\\bF[0-9]{1,2}\\b(?!,)|\\b(press|hit) (?!enter|esc|…)[a-z/]\\b|(?<=^ ?|· |\\()(?:[b-z/]|a(?= (?:adds|opens|removes|puts|shows|inserts|copies)\\b)) [a-z]{2,}")]
+    private static partial Regex SourceKey();
 
     // With every key taken away, a key that is still named somewhere is one that is written into the text.
     [Fact]
@@ -377,7 +480,7 @@ public partial class RemappedKeysTests
         watching = Send(watching, new WatchesEvaluatedMsg(watching.Run!.Id, [Table])) with { Focus = Pane.Results };
         var plain = Editing();
         var grid = Models.WithResults(width: 160);
-        var states = new Dictionary<string, KilnModel>
+        var states = new Dictionary<string, KilnModel>(WindowStates.All().Where(s => !s.Key.StartsWith("vim", StringComparison.Ordinal)))
         {
             ["editor"] = plain, ["vim"] = Editing(vim: true), ["results"] = Editing() with { Focus = Pane.Results }, ["grid"] = grid, ["running"] = Press(plain, "f5"),
             ["finding"] = Press(plain, "ctrl+f"), ["replacing"] = Press(plain, "ctrl+r"), ["explorer"] = KilnModelExplorerTests.WithTable(), ["plan"] = PlanModelTests.WithEstimatedPlan() with { Focus = Pane.Results },
@@ -398,16 +501,22 @@ public partial class RemappedKeysTests
             var m = With(state, none);
             Check(name, m);
             foreach (var message in messages) Check($"{name}, {message}", Send(m, message));
+            foreach (var command in KeyCommands.All) CheckText($"{name}, {command}", Send(m, command.Message(new KeyMsg(ConsoleKey.NoName, null))).Notice ?? "");
         }
 
         static void Check(string what, KilnModel m)
         {
-            foreach (var text in new[] { Screen(m), m.Notice ?? "" })
-            {
-                // F1 opens the palette when nothing else does, and Ctrl+C always leaves the connect screen.
-                var named = Key().Matches(text.Replace("ctrl+c quit", "", StringComparison.Ordinal)).Select(k => k.Value).Where(k => k != "F1").ToList();
-                if (named.Count > 0) Assert.Fail($"{what} names {string.Join(", ", named)}:\n{text}");
-            }
+            CheckText(what, Screen(m));
+            CheckText(what, m.Notice ?? "");
+        }
+
+        static void CheckText(string what, string text)
+        {
+            // F1 opens the palette when nothing else does, and Ctrl+C always leaves the connect screen. The rest is Vim's, and names of things.
+            var known = new[] { "ctrl+c quit", "i insert", ": command", "/ search", "u undo", "d delete", "y yank", "filter /" };
+            foreach (var k in known) text = text.Replace(k, "", StringComparison.Ordinal);
+            var named = Key().Matches(text).Select(k => k.Value).Where(k => k != "F1").ToList();
+            if (named.Count > 0) Assert.Fail($"{what} names {string.Join(", ", named)}:\n{text}");
         }
     }
 

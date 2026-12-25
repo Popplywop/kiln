@@ -84,13 +84,16 @@ internal sealed partial record KilnModel
         if (a.Killing) return this;
 
         var command = On(KeySurface.Activity, key);
-        if (a.Detail is not null && (key.Key == ConsoleKey.Escape || command == KeyCommands.ActivityBack)) return this with { Overlay = a with { Detail = null } };
-        if (key.Key == ConsoleKey.Escape) return this with { Overlay = null };
         if (command == KeyCommands.ActivityRefresh) return Refreshing(a);
         if (command == KeyCommands.ActivityKill) return AskKill(a);
+        // Esc with any modifier, unless that is a command's.
+        var esc = command is null && key.Key == ConsoleKey.Escape;
+        if (a.Detail is not null && (esc || command == KeyCommands.ActivityBack)) return this with { Overlay = a with { Detail = null } };
+        if (esc) return this with { Overlay = null };
 
         if (a.Detail is { } detail)
         {
+            if (command is not null) return this with { Overlay = a };
             var lines = a.Selected is { } row ? ActivityView.DetailLines(a, row, ActivityView.Geometry(this).InnerWidth).Count : 0;
             var rows = ActivityView.Geometry(this).DetailRows;
             var step = key.Key switch
@@ -106,13 +109,10 @@ internal sealed partial record KilnModel
             return this with { Overlay = a with { Detail = detail with { Scroll = Math.Clamp(detail.Scroll + step, 0, Math.Max(0, lines - rows)) } } };
         }
 
-        switch (key.Key)
-        {
-            case ConsoleKey.Enter when a.Selected is { } row:
-                return (this with { Overlay = a with { Detail = new ActivityDetail(row.Spid) } }, ActivityCommands.LoadInput(a.Client, a.Key, row.Spid));
-        }
         if (command == KeyCommands.ActivitySleeping) return this with { Overlay = a.Filtered(a.Filter with { HideSleeping = !a.Filter.HideSleeping }) };
         if (command == KeyCommands.ActivitySystem) return this with { Overlay = a.Filtered(a.Filter with { ShowSystem = !a.Filter.ShowSystem }) };
+        if (key.Key == ConsoleKey.Enter && a.Selected is { } chosen)
+            return (this with { Overlay = a with { Detail = new ActivityDetail(chosen.Spid) } }, ActivityCommands.LoadInput(a.Client, a.Key, chosen.Spid));
         return this with { Overlay = a.Moved(key) };
     }
 

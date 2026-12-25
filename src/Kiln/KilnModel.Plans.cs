@@ -58,7 +58,7 @@ internal sealed partial record KilnModel
         var paneWidth = Width - (ExplorerShown ? ExplorerWidth : 0) - (Boxed ? 2 : 0);
         var geometry = Views.PlanView.Geometry(paneWidth, Layout.ResultsRows - Layout.Chrome - PaneLayout.TabBarRows);
         if (geometry.InnerRows == 0) return this;
-        var lines = Views.PlanView.DetailLines(node, geometry.InnerWidth).Count;
+        var lines = Views.PlanView.DetailLines(node, geometry.InnerWidth, MissingIndexHint).Count;
         var step = Math.Max(1, geometry.InnerRows / 2);
         return this with { Results = Results with { Plan = Results.Plan.ScrolledDetails(direction * step, lines, geometry.InnerRows) } };
     }

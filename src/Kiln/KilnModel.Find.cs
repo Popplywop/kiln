@@ -133,7 +133,7 @@ internal sealed partial record KilnModel
     private Step? FindInput(FindState f, IMsg msg)
     {
         if (msg is PasteMsg paste) return Typed(f, f.Active.Insert(paste.Text.ReplaceLineEndings("")));
-        if (msg is not KeyMsg k) return null;
+        if (msg is not KeyMsg k || IsGiven(k)) return null;
 
         switch (k)
         {

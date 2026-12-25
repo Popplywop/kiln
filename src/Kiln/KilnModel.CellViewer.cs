@@ -40,7 +40,7 @@ internal sealed partial record KilnModel
         var viewer = o.Viewer.WithViewport(rows, columns);
 
         var command = On(KeySurface.CellViewer, key);
-        if (key.Key == ConsoleKey.Escape || key is { Key: ConsoleKey.Enter, Ctrl: false, Alt: false } || command == KeyCommands.CellClose)
+        if (command == KeyCommands.CellClose || (command is null && (key.Key == ConsoleKey.Escape || key is { Key: ConsoleKey.Enter, Ctrl: false, Alt: false })))
             return this with { Overlay = o.Back };
         if (command == KeyCommands.CellWrap)
             return this with { Overlay = o with { Viewer = viewer.ToggleWrap() } };

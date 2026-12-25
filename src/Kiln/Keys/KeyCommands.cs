@@ -177,7 +177,7 @@ internal static class KeyCommands
         .. Enumerable.Range(1, 9).Select(GoToBuffer),
         // Tab is the way back to the editor; in the editor it indents.
         new("pane.focusEditor", KilnKeys.FocusEditor, new FocusPaneMsg(Pane.Editor)) { InPalette = false, Offered = c => c.Focus is Pane.Results or Pane.Explorer },
-        new("explorer.clearFilter", KilnKeys.ExplorerClearFilter, new ClearExplorerFilterMsg()) { InPalette = false, Offered = c => c.Focus == Pane.Explorer && !c.ExplorerFiltering && c.ExplorerFiltered },
+        new("explorer.clearFilter", KilnKeys.ExplorerClearFilter, new ClearExplorerFilterMsg()) { InPalette = false, Offered = c => c.Focus == Pane.Explorer && c.ExplorerFiltered },
         new("debug.removeWatch", KilnKeys.RemoveWatch, new RemoveSelectedWatchMsg()) { InPalette = false, Offered = OnWatches },
         new("debug.showWatchRows", KilnKeys.ShowWatchRows, new ShowWatchRowsMsg()) { InPalette = false, Offered = OnWatches },
         new("debug.showFrame", KilnKeys.ShowFrame, new ShowSelectedFrameMsg()) { InPalette = false, Offered = c => c.Focus == Pane.Results && c.OnCallStack },
@@ -210,7 +210,7 @@ internal static class KeyCommands
         RemoveWatch = Get("debug.removeWatch"), ShowWatchRows = Get("debug.showWatchRows"), ShowFrame = Get("debug.showFrame");
     public static readonly KeyCommand Copy = Get("edit.copy"), Cut = Get("edit.cut"), Undo = Get("edit.undo"), Save = Get("file.save"), NextPane = Get("pane.next"), Maximize = Get("pane.toggleMaximize"),
         NextTab = Get("results.nextTab"), PreviousSet = Get("results.previousSet"), NextSet = Get("results.nextSet"), ToggleExplorer = Get("explorer.toggle"),
-        MissingIndex = Get("plan.createMissingIndex"), GoToError = Get("error.goTo"), NextError = Get("error.next"), GoToDefinition = Get("edit.goToDefinition");
+        MissingIndex = Get("plan.createMissingIndex"), GoToError = Get("error.goTo"), NextError = Get("error.next"), GoToDefinition = Get("edit.goToDefinition"), ExplorerNewQuery = Get("explorer.newQuery");
     public static readonly KeyCommand MatchCase = Get("find.toggleMatchCase"), WholeWord = Get("find.toggleWholeWord"), ReplaceAll = Get("find.replaceAll"), CloseFind = Get("find.close");
     public static readonly KeyCommand ViewCell = Get("grid.viewCell"), Sort = Get("grid.sort"), FilterRows = Get("grid.filter"), CopyCell = Get("grid.copyCell"),
         CopyRowWithHeaders = Get("grid.copyRowWithHeaders"), CopyColumn = Get("grid.copyColumn"), CopyColumnWithHeader = Get("grid.copyColumnWithHeader");
