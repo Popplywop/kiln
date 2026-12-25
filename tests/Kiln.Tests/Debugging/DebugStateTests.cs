@@ -324,6 +324,25 @@ public class DebugStateTests
     }
 
     [Fact]
+    public void As_it_runs_no_transaction_is_opened_and_a_rollback_is_only_the_scripts_own()
+    {
+        _server.TranCount = 0;
+        var s = DebugDriver.Start("PRINT @@TRANCOUNT;\nBEGIN TRAN;\nPRINT @@TRANCOUNT;\nROLLBACK;\nPRINT @@TRANCOUNT;\nCOMMIT;", _server, SystemValues.AsItRuns()).Go(DebugMode.Continue, _server);
+        Assert.Equal(["0", "1", "0"], _server.Printed);
+        Assert.Equal(3902, s.Error!.Number);
+        Assert.Empty(s.Notes);
+        Assert.All(_server.Requests, r => Assert.DoesNotContain("BEGIN TRANSACTION", DebugBatch.Build(r).Sql, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void As_it_runs_a_transaction_that_was_open_before_counts_as_the_scripts()
+    {
+        _server.TranCount = 1;
+        DebugDriver.Start("PRINT @@TRANCOUNT;\nCOMMIT;\nPRINT @@TRANCOUNT;", _server, SystemValues.AsItRuns(1)).Go(DebugMode.Continue, _server);
+        Assert.Equal(["1", "0"], _server.Printed);
+    }
+
+    [Fact]
     public void A_script_rollback_that_ends_the_debug_transaction_is_noted()
     {
         var s = Start("BEGIN TRAN;", "ROLLBACK;", "PRINT 1;").Go(DebugMode.Continue, _server);

@@ -10,8 +10,9 @@ using Kiln.Results;
 namespace Kiln;
 
 // The T-SQL debugger. Kiln runs the script's control flow itself (DebugState, a pure reducer) and sends each statement to
-// the buffer's session as a run of its own, inside a transaction the debugger opens; the commit or rollback question
-// comes when the script ends or the user stops. Breakpoints and watches belong to the buffer and outlast a session.
+// the buffer's session as a run of its own. Each commits as it would in a normal run, unless the session was started in
+// rollback mode: then the debugger keeps a transaction open around everything, and asks at the end whether to commit it.
+// Breakpoints and watches belong to the buffer and outlast a session.
 internal sealed partial record KilnModel
 {
     /// <summary>The active buffer's debugger; the other buffers' are on <see cref="Buffers.ScriptBuffer.Debugger"/>.</summary>
@@ -28,8 +29,8 @@ internal sealed partial record KilnModel
     {
         switch (msg)
         {
-            case StartDebugMsg:
-                return StartDebug();
+            case StartDebugMsg start:
+                return StartDebug(DebugScript() with { Rollback = start.Rollback }, confirmed: false);
             case DebugGoMsg go:
                 return DebugGo(go.Mode);
             case StopDebugMsg:
@@ -78,6 +79,15 @@ internal sealed partial record KilnModel
                 }
             case DebugEndOverlay:
                 return this;
+            case DebugProdOverlay prod when msg is KeyMsg k:
+                {
+                    var answer = k.Ctrl || k.Alt ? null : k.Character?.ToString().ToLowerInvariant();
+                    // Enter is not an answer: one choice changes prod for good, the other holds locks on it.
+                    if (answer is "d" or "r") return (this with { Overlay = null }).StartDebug(prod.Request with { Rollback = answer == "r" }, confirmed: true);
+                    return k.Key == ConsoleKey.Escape || answer is "c" or "n" ? (this with { Overlay = null }).Say("Not debugged.") : this;
+                }
+            case DebugProdOverlay:
+                return this;
             case WatchRowsOverlay rows:
                 return UpdateWatchRows(rows, msg);
             case WatchPromptOverlay prompt:
@@ -110,7 +120,10 @@ internal sealed partial record KilnModel
 
     private Step StartDebug() => StartDebug(DebugScript(), confirmed: false);
 
-    /// <summary>Starts debugging <paramref name="request"/>; after the dangerous-statement question when <paramref name="confirmed"/>.</summary>
+    /// <summary>
+    /// Starts debugging <paramref name="request"/>; after the dangerous-statement question when <paramref name="confirmed"/>. On a prod
+    /// connection the user says whether to do it in rollback mode, unless the request says so already.
+    /// </summary>
     internal Step StartDebug(RunRequest request, bool confirmed)
     {
         if (Debugging) return Say("Already debugging: F5 continues, Shift+F5 stops.");
@@ -119,9 +132,9 @@ internal sealed partial record KilnModel
         if (Run is not null || PendingRun is not null) return Say("A query is running.", error: true);
         if (Switching is not null) return Say("Still connecting to " + Switching.Name + ".", error: true);
         if (string.IsNullOrWhiteSpace(request.Script)) return Say("Nothing to debug.");
-        // The debugger's transaction must be the outermost, or its rollback would not undo the script.
-        if (OpenTransactions > 0)
-            return Say("Commit or roll back the open transaction first: the debugger runs the script in a transaction of its own.", error: true);
+        // In rollback mode the debugger's transaction must be the outermost, or its rollback would not undo the script.
+        if (request.Rollback == true && OpenTransactions > 0)
+            return Say("Commit or roll back the open transaction first: debugging with rollback needs a transaction of its own.", error: true);
 
         var compiled = DebugCompiler.Compile(request.Script, request.StartLine, request.StartColumn, $"{ActiveId}_{NextRunId}");
         if (compiled.Program is not { } program)
@@ -132,17 +145,20 @@ internal sealed partial record KilnModel
         }
         if (!confirmed && DangerousIn(request.Script, request.StartLine, PlanMode.None) is { Count: > 0 } risky)
             return this with { Overlay = new ConfirmDangerousOverlay(request, risky) };
+        if (request.Rollback is null && Env == ConnectionEnvironment.Prod) return this with { Overlay = new DebugProdOverlay(request) };
         if (Session is null) return ConnectThenRun(request);
 
+        var rollback = request.Rollback == true;
         var tag = $"{ActiveId}_{NextRunId}";
-        var advance = DebugState.Start(program, tag);
-        var session = new DebugSession { State = advance.State, Tag = tag, Lines = (request.StartLine, request.LastLine) };
+        var advance = DebugState.Start(program, tag, rollback ? null : SystemValues.AsItRuns(OpenTransactions));
+        var session = new DebugSession { State = advance.State, Tag = tag, Lines = (request.StartLine, request.LastLine), OpenBefore = OpenTransactions > 0 };
         var started = Results.ForNewRun() with { Debugging = true };
         started = started.Apply(new InfoMessage
         {
             BatchIndex = 0,
-            Message = $"Debugging lines {request.StartLine}-{request.LastLine} inside a transaction; the end asks whether to commit or roll back"
-                + (Env == ConnectionEnvironment.Prod ? " (roll back on this prod connection)." : "."),
+            Message = $"Debugging lines {request.StartLine}-{request.LastLine}"
+                + (!rollback ? ". Changes are kept, as in a normal run."
+                    : " inside a transaction; the end asks whether to commit or roll back" + (Env == ConnectionEnvironment.Prod ? " (roll back on this prod connection)." : ".")),
         });
         var model = this with
         {
@@ -270,28 +286,42 @@ internal sealed partial record KilnModel
 
     // ── Ending ───────────────────────────────────────────────────────────────
 
-    private KilnModel OpenEnd(bool finished) =>
-        this with { Overlay = new DebugEndOverlay(finished, RollbackByDefault: Env == ConnectionEnvironment.Prod) };
+    // Asks about the open transaction, when there is one the session has to answer for: the debugger's own, or one the
+    // script left. One that was open before is the user's, and stays as it is.
+    private Step OpenEnd(bool finished)
+    {
+        if (Debugger.Session is { OpenBefore: var before, State.System: { RollbackMode: false } system } && (before || system.TranCount == 0)) return EndDebug(commit: null);
+        return this with { Overlay = new DebugEndOverlay(finished, RollbackByDefault: Env == ConnectionEnvironment.Prod) };
+    }
 
-    private Step EndDebug(bool commit)
+    private Step EndDebug(bool? commit)
     {
         if (Debugger.Session is not { } s) return this with { Overlay = null };
         if (Run is not null) return Say("Still running; wait for it, or Esc to cancel.");
         var model = (this with { Overlay = null, Debugger = Debugger with { Session = s with { Ending = true, StopRequested = false } } })
-            .Say(commit ? "Committing…" : "Rolling back…");
+            .Say(commit switch { true => "Committing…", false => "Rolling back…", null => "Ending the debug session…" });
         return (model, DebugCommands.End(Session, commit, s.State.EndCleanupSql, ActiveId));
     }
 
     private Step OnDebugEnded(DebugEndedMsg ended)
     {
         if (Debugger.Session is not { } s) return this;
-        if (ended.Error is { } error)
+        // With nothing to commit there is nothing to try again: the session ends, and the error says what was left behind.
+        if (ended is { Error: { } error, Commit: { } tried })
         {
             return (this with { Debugger = Debugger with { Session = s with { Ending = false } } })
-                .Say($"Could not {(ended.Commit ? "commit" : "roll back")}: {error}", error: true);
+                .Say($"Could not {(tried ? "commit" : "roll back")}: {error}", error: true);
         }
-        var verb = ended.Commit ? "committed" : "rolled back";
-        var results = Results.Apply(new InfoMessage { BatchIndex = 0, Message = $"Debugging ended; the transaction was {verb}." }) with { Debugging = false };
+        var stopped = s.State.Status != DebugStatus.Finished;
+        var (message, notice) = ended.Commit switch
+        {
+            true => ("Debugging ended; the transaction was committed.", "Debugging ended; committed."),
+            false => ("Debugging ended; the transaction was rolled back.", "Debugging ended; rolled back."),
+            null when ended.Error is { } left => ($"Debugging ended, but its temp tables and cursors could not be removed: {left}", "Debugging ended."),
+            null when stopped => ("Debugging stopped. What the script changed so far is kept.", "Debugging stopped."),
+            null => ("Debugging ended.", "Debugging ended."),
+        };
+        var results = Results.Apply(new InfoMessage { BatchIndex = 0, Message = message }) with { Debugging = false };
         if (results.Tab is ResultsTab.Locals or ResultsTab.Watch or ResultsTab.CallStack) results = results.WithTab(ResultsTab.Messages);
         return (this with
         {
@@ -299,7 +329,7 @@ internal sealed partial record KilnModel
             Results = results,
             OpenTransactions = ended.Remaining ?? OpenTransactions,
             Editor = ScriptEditorBack(s) with { RunLines = null },
-        }).Say("Debugging ended; " + verb + ".");
+        }).Say(notice);
     }
 
     // ── Breakpoints and watches ──────────────────────────────────────────────
@@ -367,8 +397,10 @@ internal sealed partial record KilnModel
         var args = ex.Args.Trim();
         switch (ex.Name)
         {
-            case "debug":
+            case "debug" when args.Length == 0:
                 return StartDebug();
+            case "debug":
+                return args.Equals("rollback", StringComparison.OrdinalIgnoreCase) ? Route(new StartDebugMsg(Rollback: true)) : Say("Usage: :debug [rollback]", error: true);
             case "break" or "breakpoint":
                 if (args.Length == 0) return ToggleBreakpoint(Editor.Text.CursorRow + 1);
                 if (args.Equals("clear", StringComparison.OrdinalIgnoreCase)) return Route(new ClearBreakpointsMsg());

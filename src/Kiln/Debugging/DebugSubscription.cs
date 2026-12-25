@@ -127,8 +127,8 @@ internal static class DebugSubscription
 /// <summary>The debugger's one-shot commands.</summary>
 internal static class DebugCommands
 {
-    /// <summary>Commits or rolls back the debug session's transaction, then removes what it left (cursors, table-variable stand-ins).</summary>
-    public static ICmd End(SqlSession? session, bool commit, string? cleanupSql, int bufferId) => Cmd.Run(async ct =>
+    /// <summary>Commits or rolls back the open transaction (null leaves it alone), then removes what the session left (cursors, table-variable stand-ins).</summary>
+    public static ICmd End(SqlSession? session, bool? commit, string? cleanupSql, int bufferId) => Cmd.Run(async ct =>
     {
         if (session is null) return (IMsg)new DebugEndedMsg(bufferId, commit, 0, null);
         try

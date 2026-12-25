@@ -107,7 +107,7 @@ internal static class DebugView
         var s = state.System;
         rows.Add(StyledText.Empty);
         rows.Add(new StyledText([new StyledSpan(
-            $" @@ROWCOUNT {s.RowCount} · @@ERROR {s.Error} · SCOPE_IDENTITY() {Value(s.ScopeIdentity, "")} · @@TRANCOUNT {s.ScriptTranCount} (plus the debugger's) · XACT_STATE() {s.XactState} · @@FETCH_STATUS {s.FetchStatus}",
+            $" @@ROWCOUNT {s.RowCount} · @@ERROR {s.Error} · SCOPE_IDENTITY() {Value(s.ScopeIdentity, "")} · @@TRANCOUNT {s.ScriptTranCount}{(s.RollbackMode ? " (plus the debugger's)" : "")} · XACT_STATE() {s.ScriptXactState} · @@FETCH_STATUS {s.FetchStatus}",
             Theming.Muted)]));
         if (frame.Caught.LastOrDefault() is { } caught)
             rows.Add(new StyledText([new StyledSpan($" In CATCH: error {caught.Number}, line {caught.Line}: {caught.Message}", Theming.Warning)]));
@@ -214,10 +214,12 @@ internal static class DebugView
     public static IWidget End(KilnModel m, DebugEndOverlay o)
     {
         var tran = m.OpenTransactions;
+        var ours = m.Debugger.Session?.State.System.RollbackMode == true;
         var lines = new List<IWidget>
         {
             new TextBlock(o.Finished ? "The script has finished." : "Stop debugging.") { Wrap = false },
-            new TextBlock("Everything it changed is in the debugger's transaction" + (tran > 1 ? $" (and {tran - 1} the script left open)." : "."), Theming.Muted) { Wrap = false },
+            new TextBlock(ours ? "Everything it changed is in the debugger's transaction" + (tran > 1 ? $" (and {tran - 1} the script left open)." : ".")
+                : "The script left a transaction open.", Theming.Muted) { Wrap = false },
             new TextBlock(o.RollbackByDefault
                 ? "[r] roll back (enter)   [c] commit   [esc] keep debugging"
                 : "[c] commit (enter)   [r] roll back   [esc] keep debugging", Theming.Muted) { Wrap = false },
@@ -225,6 +227,15 @@ internal static class DebugView
         if (o.RollbackByDefault) lines.Insert(2, new TextBlock($"This is a {m.Env.Label()} connection: Enter rolls back.", Theming.Env(m.Env).Bold()) { Wrap = false });
         return OverlayView.Dialog(m, "End debugging", new Container(Axis.Vertical, [.. lines]), 72, lines.Count + 2, dim: true);
     }
+
+    /// <summary>How to debug on a prod connection.</summary>
+    public static IWidget Prod(KilnModel m) => OverlayView.Dialog(m, "Debug on prod?", new Container(Axis.Vertical,
+        [
+            new TextBlock($"This is a {m.Env.Label()} connection.", Theming.Env(m.Env).Bold()) { Wrap = false },
+            new TextBlock("Debug: every change is kept, as in a normal run.", Theming.Muted) { Wrap = false },
+            new TextBlock("With rollback: changes can be undone, but locks stay while paused.", Theming.Muted) { Wrap = false },
+            new TextBlock("[d] debug   [r] debug with rollback   [esc] cancel", Theming.Muted) { Wrap = false },
+        ]), 72, 6, dim: true);
 
     /// <summary>The watch expression being typed.</summary>
     public static IWidget WatchPrompt(KilnModel m, WatchPromptOverlay o) => OverlayView.Dialog(m,

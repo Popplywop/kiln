@@ -68,7 +68,7 @@ public class DebugCompilerTests
     public void Statement_level_values_and_error_functions_become_variables()
     {
         var p = Compile("SELECT @@ROWCOUNT, ROWCOUNT_BIG(), @@ERROR, SCOPE_IDENTITY ( ), @@TRANCOUNT, ERROR_MESSAGE(), ERROR_LINE(), '@@ERROR';");
-        Assert.Equal("SELECT @__kiln_rowcount, @__kiln_rowcount, @__kiln_error, @__kiln_scope_identity, (@@TRANCOUNT - 1), @__kiln_error_message, @__kiln_error_line, '@@ERROR';",
+        Assert.Equal("SELECT @__kiln_rowcount, @__kiln_rowcount, @__kiln_error, @__kiln_scope_identity, (@@TRANCOUNT + @__kiln_tran_offset), @__kiln_error_message, @__kiln_error_line, '@@ERROR';",
             Statement(p, 1).Sql);
     }
 

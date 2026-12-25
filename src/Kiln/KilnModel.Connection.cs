@@ -90,6 +90,7 @@ internal sealed partial record KilnModel
     // Why the active buffer cannot change connection now, or null.
     private string? Refusal() =>
         Run is not null || PendingRun is not null ? "A query is running; cancel it or wait before changing connection."
+        : Debugging ? "Stop debugging first (Shift+F5)."
         : Switching is { } busy ? "Still connecting to " + busy.Name + " (Esc cancels)."
         : null;
 

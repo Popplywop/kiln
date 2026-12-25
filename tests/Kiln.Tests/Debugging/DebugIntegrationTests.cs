@@ -386,4 +386,184 @@ public sealed class DebugIntegrationTests : IAsyncLifetime
         Assert.Equal(DebugStatus.Finished, s.Status);
         Assert.Equal(245, s.Frame.Find("@n")!.Value);
     }
+
+    // ── As it runs ───────────────────────────────────────────────────────────
+
+    private async Task<DebugState> RunAsItRuns(string script, params int[] breakpoints)
+    {
+        var compiled = DebugCompiler.Compile(script, tag: "it");
+        Assert.Empty(compiled.Errors);
+        var bps = breakpoints.ToImmutableHashSet();
+        var s = await Settle(DebugState.Start(compiled.Program!, system: SystemValues.AsItRuns()));
+        return await Settle(s.Go(DebugMode.Continue, bps), bps);
+    }
+
+    [Fact]
+    public async Task Each_statement_commits_as_it_runs_so_a_pause_holds_no_locks()
+    {
+        var s = await RunAsItRuns($"INSERT tempdb.dbo.{_table} (v) VALUES (1);\nSELECT 1;", 2);
+        Assert.Equal(DebugStatus.Paused, s.Status);
+        Assert.Equal(0, s.System.TranCount);
+        Assert.Equal(1, await CountSeenByAnotherSession());
+    }
+
+    [Fact]
+    public async Task A_statement_that_cannot_run_in_a_transaction_runs()
+    {
+        // RECONFIGURE with nothing changed does nothing, but is refused inside a transaction.
+        var s = await RunAsItRuns("RECONFIGURE;");
+        Assert.Equal(DebugStatus.Finished, s.Status);
+        Assert.Empty(_events.OfType<QueryError>());
+    }
+
+    [Fact]
+    public async Task Ending_without_an_answer_leaves_the_open_transaction_and_cleans_up()
+    {
+        var s = await RunAsItRuns($"DECLARE @t TABLE (id int);\nINSERT @t VALUES (1);\nBEGIN TRAN;\nINSERT tempdb.dbo.{_table} (v) VALUES (1);");
+        var executor = await Executor();
+        Assert.Equal(1, await executor.EndAsync(commit: null, s.EndCleanupSql, Ct));
+        Assert.Equal(1, await _session!.ReadTranCountAsync(Ct));
+        Assert.Equal(0, await executor.EndAsync(commit: false, null, Ct));
+        Assert.Equal(0, await CountSeenByAnotherSession());
+    }
+
+    [Fact]
+    public async Task A_watch_opens_no_transaction_under_implicit_transactions()
+    {
+        var s = await RunAsItRuns("CREATE TABLE #w (id int);\nSET IMPLICIT_TRANSACTIONS ON;\nPRINT 1;", 3);
+        var executor = await Executor();
+        var value = await executor.WatchAsync("#w", s.WatchRequest("#w", out _)!, Ct);
+        Assert.Null(value.Error);
+        Assert.Equal(0, await _session!.ReadTranCountAsync(Ct));
+        // The setting itself is the script's and stays.
+        var options = await TestServer.RunAsync(_session, "SELECT @@OPTIONS & 2", ct: Ct);
+        Assert.Equal(2, options.OfType<RowsReceived>().Single().Rows.Single()[0]);
+    }
+
+    [Fact]
+    public async Task With_rollback_the_script_does_not_see_the_debuggers_transaction()
+    {
+        await Run("SELECT @@TRANCOUNT AS trans, XACT_STATE() AS state;\nBEGIN TRAN;\nSELECT @@TRANCOUNT AS trans, XACT_STATE() AS state;\nCOMMIT;");
+        Assert.Equal("0,0", string.Join(',', Rows(0).Single()));
+        Assert.Equal("1,1", string.Join(',', Rows(1).Single()));
+        Assert.Equal(0, await (await Executor()).EndAsync(commit: false, null, Ct));
+    }
+
+    /// <summary>Scripts whose transactions and errors must go as in a normal run; <c>{t}</c> is a table.</summary>
+    public static TheoryData<string> TransactionScripts => new(
+        // XACT_ABORT dooms the transaction; the usual guard rolls it back.
+        """
+        SET XACT_ABORT ON;
+        INSERT {t} (v) VALUES (1);
+        BEGIN TRY
+            BEGIN TRAN;
+            INSERT {t} (v) VALUES (2);
+            SELECT 1/0 AS x;
+            COMMIT;
+        END TRY
+        BEGIN CATCH
+            SELECT XACT_STATE() AS state, @@TRANCOUNT AS trans, ERROR_NUMBER() AS number;
+            IF @@TRANCOUNT > 0 ROLLBACK;
+            INSERT {t} (v) VALUES (3);
+        END CATCH
+        SELECT XACT_STATE() AS state, @@TRANCOUNT AS trans;
+        """,
+        // The same without a guard, and a conversion error, which dooms whatever the setting.
+        """
+        BEGIN TRY
+            BEGIN TRAN;
+            BEGIN TRAN;
+            INSERT {t} (v) VALUES (2);
+            SELECT CONVERT(int, 'x') AS x;
+        END TRY
+        BEGIN CATCH
+            SELECT XACT_STATE() AS state, @@TRANCOUNT AS trans;
+            ROLLBACK;
+            SELECT XACT_STATE() AS state, @@TRANCOUNT AS trans, @@ERROR AS error;
+        END CATCH
+        """,
+        // An error that does not doom it: the CATCH commits what there is.
+        """
+        BEGIN TRY
+            BEGIN TRAN;
+            INSERT {t} (v) VALUES (2);
+            SELECT 1/0 AS x;
+        END TRY
+        BEGIN CATCH
+            SELECT XACT_STATE() AS state, @@TRANCOUNT AS trans;
+            IF XACT_STATE() = 1 COMMIT;
+        END CATCH
+        """,
+        // No transaction at all: nothing is undone, and there is none to see.
+        """
+        SET XACT_ABORT ON;
+        BEGIN TRY
+            INSERT {t} (v) VALUES (1);
+            SELECT 1/0 AS x;
+        END TRY
+        BEGIN CATCH
+            SELECT XACT_STATE() AS state, @@TRANCOUNT AS trans;
+        END CATCH
+        """,
+        // A COMMIT of a doomed one is refused, and that error can be caught.
+        """
+        SET XACT_ABORT ON;
+        BEGIN TRY
+            BEGIN TRY
+                BEGIN TRAN;
+                SELECT 1/0 AS x;
+            END TRY
+            BEGIN CATCH
+                COMMIT;
+            END CATCH
+        END TRY
+        BEGIN CATCH
+            SELECT ERROR_NUMBER() AS number, XACT_STATE() AS state;
+            ROLLBACK;
+        END CATCH
+        """,
+        // A new transaction after the doomed one, nesting, and a ROLLBACK that undoes only its own work.
+        """
+        SET XACT_ABORT ON;
+        BEGIN TRY
+            BEGIN TRAN;
+            SELECT 1/0 AS x;
+        END TRY
+        BEGIN CATCH
+            ROLLBACK;
+        END CATCH
+        INSERT {t} (v) VALUES (1);
+        BEGIN TRAN;
+        BEGIN TRAN;
+        INSERT {t} (v) VALUES (2);
+        COMMIT;
+        SELECT @@TRANCOUNT AS trans, XACT_STATE() AS state;
+        ROLLBACK;
+        BEGIN TRAN;
+        INSERT {t} (v) VALUES (3);
+        COMMIT;
+        SELECT @@TRANCOUNT AS trans, XACT_STATE() AS state;
+        """);
+
+    [Theory]
+    [MemberData(nameof(TransactionScripts))]
+    public async Task Transactions_and_errors_go_as_in_a_normal_run(string script)
+    {
+        script = script.Replace("{t}", "tempdb.dbo." + _table, StringComparison.Ordinal) + $"\nSELECT v FROM tempdb.dbo.{_table} ORDER BY id;";
+        await using var plain = await TestServer.OpenAsync();
+        var normal = await TestServer.RunAsync(plain, script, ct: Ct);
+        await TestServer.RunAsync(plain, $"TRUNCATE TABLE tempdb.dbo.{_table}", ct: Ct);
+
+        var s = await RunAsItRuns(script);
+
+        Assert.Equal(DebugStatus.Finished, s.Status);
+        Assert.Equal(0, s.System.TranCount);
+        Assert.Equal(Shown(normal), Shown(_events));
+        // The debugger opened nothing and took nothing along: what another session sees is what the script says it left.
+        Assert.Equal(Rows(_events.OfType<ResultSetStarted>().Last().ResultSetIndex).Count(), await CountSeenByAnotherSession());
+        Assert.DoesNotContain(_events.OfType<QueryError>(), e => e.Number == 3998);
+
+        static List<string> Shown(IEnumerable<QueryEvent> events) =>
+            [.. events.OfType<RowsReceived>().SelectMany(r => r.Rows).Select(r => string.Join(',', r))];
+    }
 }

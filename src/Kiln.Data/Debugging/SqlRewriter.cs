@@ -12,7 +12,7 @@ namespace Kiln.Data.Debugging;
 /// <item><c>@@ROWCOUNT</c>, <c>ROWCOUNT_BIG()</c>, <c>@@ERROR</c> and <c>SCOPE_IDENTITY()</c> become variables holding what the
 /// previous statement left, which Kiln read in that statement's own batch.</item>
 /// <item><c>ERROR_MESSAGE()</c> and the other error functions become variables holding the error the CATCH block is handling.</item>
-/// <item><c>@@TRANCOUNT</c> leaves out the debugger's own transaction.</item>
+/// <item><c>@@TRANCOUNT</c> and <c>XACT_STATE()</c> leave out the debugger's own transaction, and keep showing one an error doomed.</item>
 /// <item>A table variable becomes the temp table that stands in for it.</item>
 /// </list>
 /// </summary>
@@ -29,6 +29,8 @@ internal static class SqlRewriter
     public const string ErrorLine = "@__kiln_error_line";
     public const string ErrorProcedure = "@__kiln_error_procedure";
     public const string Condition = "@__kiln_cond";
+    public const string TranOffset = "@__kiln_tran_offset";
+    public const string XactState = "@__kiln_xact_state";
 
     private static readonly Dictionary<string, string> Functions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -40,6 +42,7 @@ internal static class SqlRewriter
         ["ERROR_STATE"] = ErrorState,
         ["ERROR_LINE"] = ErrorLine,
         ["ERROR_PROCEDURE"] = ErrorProcedure,
+        ["XACT_STATE"] = $"ISNULL({XactState}, XACT_STATE())",
     };
 
     /// <summary>What a module's body is rewritten for: how deep its frame is, and its object id.</summary>
@@ -78,8 +81,8 @@ internal static class SqlRewriter
                     {
                         "@@ROWCOUNT" => RowCount,
                         "@@ERROR" => Error,
-                        // The debugger's transaction is the outermost: the script sees only its own.
-                        "@@TRANCOUNT" => "(@@TRANCOUNT - 1)",
+                        // The script sees only its own transactions, not the debugger's (DebugBatch sets the difference).
+                        "@@TRANCOUNT" => $"(@@TRANCOUNT + {TranOffset})",
                         // Each statement runs as a batch of the session's own, at level 0: the frame's depth is added back.
                         "@@NESTLEVEL" when scope is { NestLevel: > 0 } m => $"(@@NESTLEVEL + {m.NestLevel})",
                         "@@PROCID" when scope is { } m => m.ProcId.ToString(System.Globalization.CultureInfo.InvariantCulture),

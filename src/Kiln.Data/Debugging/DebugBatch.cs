@@ -8,7 +8,7 @@ namespace Kiln.Data.Debugging;
 /// Turns a <see cref="DebugRequest"/> into the batch sent to the server, and reads the values back. Pure, so what is
 /// sent is tested without a server.
 /// <para>
-/// The batch is three parts. The first line opens the debugger's transaction if nothing is open (the script may have
+/// The batch is three parts. The first line, in rollback mode, opens the debugger's transaction if nothing is open (the script may have
 /// rolled it back) and declares the variables the statement uses, with their current values, and the stand-ins for
 /// <c>@@ROWCOUNT</c> and the rest. The statement follows from the second line, so an error's line maps straight back
 /// to the editor. Then one SELECT reads what the statement left: <c>@@ROWCOUNT</c>, <c>@@ERROR</c>,
@@ -42,7 +42,8 @@ public static class DebugBatch
 
         const string InTransaction = "IF @@TRANCOUNT = 0 BEGIN TRANSACTION; ";
         var sql = new StringBuilder();
-        if (r.Kind is not (DebugRequestKind.Watch or DebugRequestKind.WatchRows)) sql.Append(InTransaction);
+        var begin = r.System.RollbackMode ? InTransaction : "";
+        if (r.Kind is not (DebugRequestKind.Watch or DebugRequestKind.WatchRows)) sql.Append(begin);
         sql.Append("DECLARE ");
         var e = r.Handling;
         sql.Append(CultureInfo.InvariantCulture, $"{SqlRewriter.RowCount} bigint = {r.System.RowCount}, ");
@@ -54,7 +55,11 @@ public static class DebugBatch
         sql.Append(CultureInfo.InvariantCulture, $"{SqlRewriter.ErrorState} int = {SqlLiteral.Of(e?.State)}, ");
         sql.Append(CultureInfo.InvariantCulture, $"{SqlRewriter.ErrorLine} int = {SqlLiteral.Of(e?.Line)}, ");
         sql.Append(CultureInfo.InvariantCulture, $"{SqlRewriter.ErrorProcedure} nvarchar(128) = {SqlLiteral.Of(e?.Procedure)}, ");
-        sql.Append(CultureInfo.InvariantCulture, $"{SqlRewriter.Condition} bit = NULL");
+        sql.Append(CultureInfo.InvariantCulture, $"{SqlRewriter.Condition} bit = NULL, ");
+        // Added to the live @@TRANCOUNT, so a statement that opens a transaction itself still sees it. XACT_STATE() is live too (NULL
+        // here) unless the script has no transaction of its own, or has one that is doomed.
+        sql.Append(CultureInfo.InvariantCulture, $"{SqlRewriter.TranOffset} int = {r.System.Doomed - (r.System.RollbackMode ? 1 : 0)}, ");
+        sql.Append(CultureInfo.InvariantCulture, $"{SqlRewriter.XactState} smallint = {(r.System.Doomed > 0 ? "-1" : r.System.RollbackMode && r.System.ScriptTranCount == 0 ? "0" : "NULL")}");
         foreach (var v in r.Inputs)
             sql.Append(CultureInfo.InvariantCulture, $", {v.Name} {v.Type} = {Literal(v)}");
         sql.Append(';');
@@ -65,10 +70,10 @@ public static class DebugBatch
         {
             case DebugRequestKind.Watch:
                 sql.Append(CultureInfo.InvariantCulture, $"SELECT N'' AS [{WatchColumn}], ({r.Sql}\n) AS [value];");
-                return new Built(InTransaction + Contained(sql.ToString()), r.StartLine - 1);
+                return new Built(begin + Contained(sql.ToString()), r.StartLine - 1);
             case DebugRequestKind.WatchRows:
                 sql.Append(r.Sql).Append("\n;");
-                return new Built(InTransaction + Contained(sql.ToString()), r.StartLine - 1);
+                return new Built(begin + Contained(sql.ToString()), r.StartLine - 1);
             case DebugRequestKind.Condition:
                 sql.Append("IF ").Append(r.Sql).Append(CultureInfo.InvariantCulture, $"\nSET {SqlRewriter.Condition} = 1 ELSE SET {SqlRewriter.Condition} = 0");
                 break;
@@ -84,8 +89,9 @@ public static class DebugBatch
     // A watch that fails (a temp table that does not exist yet is the usual one) must not take the script's work with it, which
     // any error does under SET XACT_ABORT ON: the server rolls the transaction back. A SET inside sp_executesql ends with it,
     // so the script's own setting is untouched, even when the error ends the inner batch before anything could restore it.
+    // Nor may a watch that reads a table open a transaction, which it would under SET IMPLICIT_TRANSACTIONS ON.
     private static string Contained(string batch) =>
-        "EXEC sys.sp_executesql N'SET XACT_ABORT OFF; " + batch.Replace("'", "''", StringComparison.Ordinal) + "';";
+        "EXEC sys.sp_executesql N'SET XACT_ABORT OFF; SET IMPLICIT_TRANSACTIONS OFF; " + batch.Replace("'", "''", StringComparison.Ordinal) + "';";
 
     /// <summary>The outcome a capture row describes.</summary>
     /// <param name="r">The request it answers.</param>
@@ -100,14 +106,16 @@ public static class DebugBatch
         foreach (var d in r.Declares) values[d.Name.ToLowerInvariant()] = Value(row, ref at, d.Type);
 
         var tranCount = Int(At(row, 5)) ?? r.System.TranCount;
-        var system = new SystemValues(
-            RowCount: Long(At(row, 1)) ?? 0,
-            Error: Int(At(row, 2)) ?? 0,
-            ScopeIdentity: At(row, 3),
-            Identity: At(row, 4),
-            TranCount: tranCount,
-            XactState: Int(At(row, 6)) ?? 0,
-            FetchStatus: Int(At(row, 7)) ?? r.System.FetchStatus);
+        var system = r.System with
+        {
+            RowCount = Long(At(row, 1)) ?? 0,
+            Error = Int(At(row, 2)) ?? 0,
+            ScopeIdentity = At(row, 3),
+            Identity = At(row, 4),
+            TranCount = tranCount,
+            XactState = Int(At(row, 6)) ?? 0,
+            FetchStatus = Int(At(row, 7)) ?? r.System.FetchStatus,
+        };
 
         CaughtError? caught = null;
         if (Int(At(row, 8)) is { } number)

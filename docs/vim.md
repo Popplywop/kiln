@@ -70,6 +70,7 @@ In Normal and Visual mode, Vim wins:
 | Command | Does |
 |---|---|
 | `:debug` | Start |
+| `:debug rollback` | Start in a transaction you can roll back at the end |
 | `:break`, `:break 12`, `:break clear` | Breakpoints |
 | `:step` `:stepin` `:stepout` `:continue` `:stop` | Step |
 | `:watch expr`, `:unwatch 1`, `:frame 2` | Watches and call stack |

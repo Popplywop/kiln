@@ -216,14 +216,16 @@ public static class DebugCalls
         // The catalog views of the module's own database; all_objects and all_sql_modules so system procedures are found and refused by name.
         var db = call.Database is null ? "" : CallInfo.Quote(call.Database) + ".";
         var dbName = call.Database is null ? "DB_NAME()" : "N'" + call.Database.Replace("'", "''", StringComparison.Ordinal) + "'";
+        // The COMMIT is for SET IMPLICIT_TRANSACTIONS ON, under which the SELECT opens a transaction the script did not ask for.
         return $"""
-            DECLARE @__kiln_id int = OBJECT_ID({name});
+            DECLARE @__kiln_id int = OBJECT_ID({name}), @__kiln_open int = @@TRANCOUNT;
             SELECT N'' AS [{DebugBatch.CaptureColumn}], o.object_id, RTRIM(o.type), {dbName}, s.name, o.name, m.definition,
                 CAST(ISNULL(m.uses_native_compilation, 0) AS bit), o.is_ms_shipped, DB_NAME(), @@OPTIONS
             FROM {db}sys.all_objects o
             JOIN {db}sys.schemas s ON s.schema_id = o.schema_id
             LEFT JOIN {db}sys.all_sql_modules m ON m.object_id = o.object_id
             WHERE o.object_id = @__kiln_id;
+            IF @__kiln_open = 0 AND @@TRANCOUNT > 0 COMMIT;
             """;
     }
 

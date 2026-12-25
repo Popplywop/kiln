@@ -36,6 +36,9 @@ public class DebuggerModelTests
         };
     }
 
+    // Debugging in a transaction that can be rolled back at the end.
+    private static KilnModel WithRollback(KilnModel m) => Send(m, new StartDebugMsg(Rollback: true));
+
     private static KeyMsg AltF5 => Key(ConsoleKey.F5, null, alt: true);
     private static KeyMsg ShiftF5 => Key(ConsoleKey.F5, null, shift: true);
 
@@ -49,7 +52,8 @@ public class DebuggerModelTests
     // The server's answer to the step in flight: it ran, and these are the variables' values afterwards.
     private static KilnModel Answer(KilnModel m, params (string Name, object? Value)[] values) =>
         Send(m, new DebugStepDoneMsg(m.Run!.Id, new DebugOutcome(true,
-            values.ToImmutableDictionary(v => v.Name.ToLowerInvariant(), v => v.Value), new SystemValues(RowCount: 1))));
+            values.ToImmutableDictionary(v => v.Name.ToLowerInvariant(), v => v.Value),
+            new SystemValues(RowCount: 1, TranCount: m.Debugger.Session!.State.System.TranCount))));
 
     private static int? PausedLine(KilnModel m) => m.Debugger.Session?.State.CurrentSpan?.StartLine;
 
@@ -86,11 +90,52 @@ public class DebuggerModelTests
     }
 
     [Fact]
-    public void An_open_transaction_refuses_to_start_because_the_debugger_needs_the_outermost_one()
+    public void With_rollback_an_open_transaction_refuses_to_start_because_the_debugger_needs_the_outermost_one()
     {
-        var m = Send(On() with { OpenTransactions = 1 }, AltF5);
+        var m = WithRollback(On() with { OpenTransactions = 1 });
         Assert.False(m.Debugging);
         Assert.True(m.NoticeIsError);
+    }
+
+    [Fact]
+    public void An_open_transaction_is_the_scripts_to_use_and_is_left_open_at_the_end()
+    {
+        var m = Send(On() with { OpenTransactions = 1 }, AltF5);
+        Assert.True(m.Debugging);
+        Assert.Equal(1, m.Debugger.Session!.State.System.ScriptTranCount);
+        var (ending, cmd) = Step(m, ShiftF5);
+        Assert.Null(ending.Overlay);
+        Assert.NotNull(cmd);
+        var done = Send(ending, new DebugEndedMsg(ending.ActiveId, Commit: null, Remaining: 1, Error: null));
+        Assert.False(done.Debugging);
+        Assert.Equal(1, done.OpenTransactions);
+    }
+
+    [Theory]
+    [InlineData('d', false)]
+    [InlineData('r', true)]
+    public void On_prod_starting_asks_whether_to_debug_with_rollback(char answer, bool rollback)
+    {
+        var m = Send(On(env: ConnectionEnvironment.Prod), AltF5);
+        Assert.IsType<DebugProdOverlay>(m.Overlay);
+        Assert.False(m.Debugging);
+        Assert.Contains("[r] debug with rollback", Screen(m));
+        Assert.IsType<DebugProdOverlay>(Send(m, Key(ConsoleKey.Enter, '\r')).Overlay);
+        var cancelled = Send(m, Key(ConsoleKey.Escape));
+        Assert.Null(cancelled.Overlay);
+        Assert.False(cancelled.Debugging);
+
+        var go = Send(m, Key(Enum.Parse<ConsoleKey>(char.ToUpperInvariant(answer).ToString()), answer));
+        Assert.True(go.Debugging);
+        Assert.Equal(rollback, go.Debugger.Session!.State.System.RollbackMode);
+    }
+
+    [Fact]
+    public void Debug_rollback_is_an_ex_command_and_a_palette_command()
+    {
+        Assert.True(Ex(On(), ":debug rollback").Debugger.Session!.State.System.RollbackMode);
+        Assert.False(Ex(On(), ":debug").Debugger.Session!.State.System.RollbackMode);
+        Assert.False(Ex(On(), ":debug nonsense").Debugging);
     }
 
     [Fact]
@@ -100,8 +145,10 @@ public class DebuggerModelTests
         Assert.IsType<ConfirmDangerousOverlay>(m.Overlay);
         Assert.False(m.Debugging);
         var go = Send(m, Key(ConsoleKey.R, 'r'));
-        Assert.Null(go.Overlay);
-        Assert.True(go.Debugging);
+        Assert.IsType<DebugProdOverlay>(go.Overlay);
+        var debugging = Send(go, Key(ConsoleKey.D, 'd'));
+        Assert.Null(debugging.Overlay);
+        Assert.True(debugging.Debugging);
     }
 
     // ── Scrolling the tabs ───────────────────────────────────────────────────
@@ -191,7 +238,7 @@ public class DebuggerModelTests
     [Fact]
     public void Shift_F11_runs_to_the_end_and_the_question_opens()
     {
-        var m = Send(Send(On(), AltF5), Key(ConsoleKey.F11, null, shift: true));
+        var m = Send(WithRollback(On()), Key(ConsoleKey.F11, null, shift: true));
         m = Answer(m, ("@i", 1));
         m = Answer(m, ("@i", 2));
         m = Answer(m);
@@ -331,9 +378,60 @@ public class DebuggerModelTests
     // ── Ending ───────────────────────────────────────────────────────────────
 
     [Fact]
+    public void With_nothing_open_the_session_ends_without_a_question()
+    {
+        var m = Send(Send(On("SET NOCOUNT ON;\nSELECT 1;"), AltF5), Key(ConsoleKey.F5));
+        m = Answer(m);
+        m = Answer(m);
+        Assert.Null(m.Overlay);
+        Assert.True(m.Debugger.Session!.Ending);
+        var done = Send(m, new DebugEndedMsg(m.ActiveId, Commit: null, Remaining: 0, Error: null));
+        Assert.False(done.Debugging);
+        Assert.False(done.Results.Debugging);
+        Assert.Equal("Debugging ended.", done.Notice);
+    }
+
+    [Fact]
+    public void Stopping_halfway_says_the_changes_are_kept()
+    {
+        var m = Send(Send(On(), AltF5), ShiftF5);
+        Assert.Null(m.Overlay);
+        var done = Send(m, new DebugEndedMsg(m.ActiveId, Commit: null, Remaining: 0, Error: null));
+        Assert.False(done.Debugging);
+        Assert.Contains(done.Results.Log, l => l.Text.Contains("is kept", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_cleanup_that_fails_still_ends_the_session()
+    {
+        var m = Send(Send(On(), AltF5), ShiftF5);
+        var done = Send(m, new DebugEndedMsg(m.ActiveId, Commit: null, Remaining: null, Error: "broken"));
+        Assert.False(done.Debugging);
+        Assert.Contains(done.Results.Log, l => l.Text.Contains("broken", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_transaction_the_script_left_open_is_asked_about()
+    {
+        var m = Send(Send(On("BEGIN TRAN;"), AltF5), Key(ConsoleKey.F5));
+        m = Send(m, new DebugStepDoneMsg(m.Run!.Id, DebugOutcome.Ok(new SystemValues(TranCount: 1))));
+        Assert.IsType<DebugEndOverlay>(m.Overlay);
+        Assert.Contains("The script left a transaction open.", Screen(m));
+    }
+
+    [Fact]
+    public void The_connection_cannot_change_while_debugging()
+    {
+        var refused = Send(Send(On(), AltF5), new ConnectionsMsg());
+        Assert.Null(refused.Overlay);
+        Assert.True(refused.NoticeIsError);
+        Assert.Contains("Stop debugging first", refused.Notice, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Shift_F5_asks_and_on_a_prod_connection_enter_rolls_back()
     {
-        var m = Send(Send(On(env: ConnectionEnvironment.Prod), AltF5), ShiftF5);
+        var m = Send(WithRollback(On(env: ConnectionEnvironment.Prod)), ShiftF5);
         var end = Assert.IsType<DebugEndOverlay>(m.Overlay);
         Assert.True(end.RollbackByDefault);
         Assert.Contains("Enter rolls back", Screen(m));
@@ -354,7 +452,7 @@ public class DebuggerModelTests
     [Fact]
     public void Elsewhere_enter_commits_and_r_still_rolls_back()
     {
-        var m = Send(Send(On(), AltF5), ShiftF5);
+        var m = Send(WithRollback(On()), ShiftF5);
         Assert.False(Assert.IsType<DebugEndOverlay>(m.Overlay).RollbackByDefault);
         Assert.Equal("Committing…", Send(m, Key(ConsoleKey.Enter, '\r')).Notice);
         Assert.Equal("Rolling back…", Send(m, Key(ConsoleKey.R, 'r')).Notice);
@@ -364,7 +462,7 @@ public class DebuggerModelTests
     [Fact]
     public void Esc_in_the_question_goes_on_debugging()
     {
-        var m = Send(Send(Send(On(), AltF5), ShiftF5), Key(ConsoleKey.Escape));
+        var m = Send(Send(WithRollback(On()), ShiftF5), Key(ConsoleKey.Escape));
         Assert.Null(m.Overlay);
         Assert.True(m.Debugging);
         Assert.False(m.Debugger.Session!.Ending);
@@ -373,7 +471,7 @@ public class DebuggerModelTests
     [Fact]
     public void A_failed_commit_keeps_the_session_so_it_can_be_tried_again()
     {
-        var m = Send(Send(Send(On(), AltF5), ShiftF5), Key(ConsoleKey.C, 'c'));
+        var m = Send(Send(WithRollback(On()), ShiftF5), Key(ConsoleKey.C, 'c'));
         var failed = Send(m, new DebugEndedMsg(m.ActiveId, Commit: true, Remaining: null, Error: "broken"));
         Assert.True(failed.Debugging);
         Assert.False(failed.Debugger.Session!.Ending);
@@ -383,7 +481,7 @@ public class DebuggerModelTests
     [Fact]
     public void Stop_while_a_step_runs_cancels_it_and_asks_when_it_has_stopped()
     {
-        var m = Send(Send(On(), AltF5), Key(ConsoleKey.F10));
+        var m = Send(WithRollback(On()), Key(ConsoleKey.F10));
         var (stopping, cmd) = Step(m, ShiftF5);
         Assert.NotNull(cmd);
         Assert.Null(stopping.Overlay);

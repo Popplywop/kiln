@@ -398,8 +398,9 @@ internal sealed partial record KilnModel
     // ── Running ──────────────────────────────────────────────────────────────
 
     /// <summary>What a run would execute: the text, and the script lines it covers.</summary>
-    /// <remarks><paramref name="Debug"/> marks a request to debug rather than run; <paramref name="StartColumn"/> is where a selection starts on its first line.</remarks>
-    internal readonly record struct RunRequest(string Script, int StartLine, int LastLine, PlanMode? Plan = null, bool? Statistics = null, bool Debug = false, int StartColumn = 0);
+    /// <remarks><paramref name="Debug"/> marks a request to debug rather than run; <paramref name="StartColumn"/> is where a selection starts on its first line.
+    /// <paramref name="Rollback"/> says whether to debug in a transaction that can be rolled back at the end; null when nobody chose, which is no, but asks on a prod connection.</remarks>
+    internal readonly record struct RunRequest(string Script, int StartLine, int LastLine, PlanMode? Plan = null, bool? Statistics = null, bool Debug = false, int StartColumn = 0, bool? Rollback = null);
 
     /// <summary>The selection, or the whole script when nothing is selected.</summary>
     internal RunRequest PlanScript()
