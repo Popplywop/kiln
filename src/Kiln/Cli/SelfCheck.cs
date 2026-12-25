@@ -10,6 +10,7 @@ using Kiln.Data.Execution;
 using Kiln.Data.Plans;
 using Kiln.Data.Scripting;
 using Kiln.History;
+using Kiln.Keys;
 using Kiln.Session;
 using Kiln.Settings;
 
@@ -95,8 +96,8 @@ internal static class SelfCheck
         try
         {
             var settings = new SettingsStore(Path.Combine(directory, "settings.json"));
-            settings.Save(new KilnSettings { Vim = true, Snippets = new Dictionary<string, SnippetSetting?> { ["x"] = new() { Body = "SELECT 1" } } });
-            Expect(settings.Load(out var problem) is { Vim: true, History: true } s && s.Snippets["x"]?.Body == "SELECT 1", problem ?? "settings");
+            settings.Save(new KilnSettings { Vim = true, Snippets = new Dictionary<string, SnippetSetting?> { ["x"] = new() { Body = "SELECT 1" } }, Keys = KeyOverrides.Parse("""{ "run.script": "f13" }""") });
+            Expect(settings.Load(out var problem) is { Vim: true, History: true } s && s.Snippets["x"]?.Body == "SELECT 1" && s.Keys.Table.IsSet(KeyCommands.Run), problem ?? "settings");
 
             var profile = new ConnectionProfile("check", "server", Encrypt: EncryptMode.Strict, Environment: ConnectionEnvironment.Prod);
             var profiles = new ProfileStore(Path.Combine(directory, "connections.json"));

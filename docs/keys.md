@@ -42,7 +42,7 @@ Case doesn't matter, except for a letter alone: `y` is y, `Y` is Shift+y. Keys a
 
 ### Keys your terminal may not send
 
-Many terminals send the same thing for different keys. These need one with the Kitty keyboard protocol, such as Kitty, Ghostty, WezTerm or foot:
+Many terminals send the same thing for different keys. These need one with the Kitty keyboard protocol, such as Kitty, Ghostty, foot or Alacritty:
 
 | You press | They send |
 |---|---|

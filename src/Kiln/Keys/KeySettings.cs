@@ -49,7 +49,8 @@ internal static class KeySettings
 
         var table = keys.Count == 0 ? KeyTable.Default : new KeyTable(keys);
         problems.AddRange(Conflicts(table));
-        if (KeyContexts.All.Any(table.KeepsF1))
+        // Where only Vim has the palette's key, VimProblems says so.
+        if (KeyContexts.All.Any(c => c.Vim is null && table.KeepsF1(c)))
         {
             problems.Add(new([Property, KeyCommands.Commands.Name], table.KeysOf(KeyCommands.Commands).Count == 0
                 ? "The list of commands cannot be left without a key, so F1 still opens it."
@@ -98,6 +99,9 @@ internal static class KeySettings
                 chords.Add(chord);
                 if (chord.ArrivesAs() is { } other && !(command.Defaults.Any(d => d.Chord == chord) && written.Count > 1))
                     problems.Add(new(path, $"\"{text}\" reaches Kiln as {other} in many terminals; it needs one with the Kitty keyboard protocol.", IsWarning: true));
+                if (chord is { Ctrl: true, Alt: false, Key: ConsoleKey.LeftArrow or ConsoleKey.RightArrow or ConsoleKey.Home or ConsoleKey.End or ConsoleKey.Backspace or ConsoleKey.Delete }
+                    && KeyContexts.All.Any(c => c.Typing && command.Hears(chord, c)))
+                    problems.Add(new(path, $"{KeyText.Title(chord)} no longer {(chord.Key is ConsoleKey.Backspace or ConsoleKey.Delete ? "erases a word" : "moves the cursor")} in the editor.", IsWarning: true));
             }
         }
         problems.AddRange(refused.Select(r => new SettingsProblem(path, $"{r}{(r[^1] is '?' ? "" : ".")} {(chords.Count > 0 ? "It is ignored." : Keeps(command))}")));
@@ -148,7 +152,7 @@ internal static class KeySettings
                     if (table.IsSet(loser))
                         yield return new([Property, loser.Name], $"{name} is also given to {winner.Name}, which has it wherever both work.", IsWarning: true);
                     else
-                        yield return new([Property, winner.Name], $"{name} was {loser.Name}'s ({loser.About}), which {Left(table.InUse(loser), key.Chord)}.", IsWarning: true);
+                        yield return new([Property, winner.Name], $"{name} is taken from {loser.Name} ({loser.About}), which {Left(table.InUse(loser), key.Chord)}.", IsWarning: true);
                 }
             }
         }

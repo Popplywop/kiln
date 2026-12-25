@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -42,7 +43,15 @@ internal sealed class KeyOverrides : IEquatable<KeyOverrides>
     }
 
     internal static KeyOverrides Of(JsonElement value) =>
-        value.ValueKind == JsonValueKind.Null || (value.ValueKind == JsonValueKind.Object && !value.EnumerateObject().Any()) ? None : new(value.GetRawText());
+        value.ValueKind == JsonValueKind.Null || (value.ValueKind == JsonValueKind.Object && !value.EnumerateObject().Any()) ? None : new(Plain(value));
+
+    // Written anew rather than taken as it stands: a file may be read with comments and trailing commas allowed, which the text would still have.
+    private static string Plain(JsonElement value)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream)) value.WriteTo(writer);
+        return Encoding.UTF8.GetString(stream.ToArray());
+    }
 
     /// <inheritdoc/>
     public bool Equals(KeyOverrides? other) => other is not null && _json == other._json;

@@ -253,7 +253,7 @@ public sealed class KeySettingsTests : IDisposable
         var problem = Problem(Json);
         Assert.True(problem.IsWarning);
         Assert.Equal(["keys", "edit.format"], problem.Path);
-        Assert.Contains("F8 was run.statement's", problem.Message);
+        Assert.Contains("F8 is taken from run.statement (run statement)", problem.Message);
         Assert.Contains("still has Ctrl+Enter, and F8 where only it works", problem.Message);
 
         var table = Table(Json);
@@ -359,6 +359,18 @@ public sealed class KeySettingsTests : IDisposable
         Assert.IsType<SaveMsg>(KilnKeys.For(Editor, Table($$"""{ "file.save": "{{key}}" }""")).Handle(Press(key)));
     }
 
+    [Theory]
+    [InlineData("ctrl+left", "moves the cursor")]
+    [InlineData("ctrl+delete", "erases a word")]
+    public void A_key_the_editor_moves_or_erases_with_is_used_with_a_warning(string key, string what)
+    {
+        var problem = Assert.Single(KeySettings.Problems(Settings($$"""{ "file.save": "{{key}}" }""")), p => p.Path[1] == "file.save" && p.Message.Contains("in the editor", StringComparison.Ordinal));
+        Assert.True(problem.IsWarning);
+        Assert.Contains($"no longer {what}", problem.Message);
+        Assert.IsType<SaveMsg>(KilnKeys.For(Editor, Table($$"""{ "file.save": "{{key}}" }""")).Handle(Press(key)));
+        Assert.DoesNotContain(KeySettings.Problems(Settings($$"""{ "explorer.refresh": "{{key}}" }""")), p => p.Message.Contains("in the editor", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void Vim_keeps_its_keys_where_it_reads_them()
     {
@@ -402,6 +414,15 @@ public sealed class KeySettingsTests : IDisposable
         Assert.Null(problem);
         Assert.True(loaded.Vim);
         Assert.Equal("f5, ctrl+e", InUse(loaded.Keys.Table, "run.script"));
+    }
+
+    [Fact]
+    public void Comments_and_trailing_commas_do_no_harm_where_the_file_may_have_them()
+    {
+        var options = new System.Text.Json.JsonSerializerOptions { ReadCommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true };
+        var keys = System.Text.Json.JsonSerializer.Deserialize<KeyOverrides>("""{ /* mine */ "run.script": ["f13", /* or */ "f14",], } // end""", options)!;
+        Assert.Empty(keys.Problems);
+        Assert.Equal("f13, f14", InUse(keys.Table, "run.script"));
     }
 
     [Fact]

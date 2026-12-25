@@ -16,6 +16,9 @@ internal sealed class KeyTable
     /// <summary>Kiln's own keys, with nothing changed.</summary>
     public static KeyTable Default { get; } = new(new Dictionary<string, IReadOnlyList<KeyChord>>());
 
+    // One bit each in an int, see Binding; nobody has use for more.
+    private const int MostKeys = 31;
+
     private static readonly KeyChord F1 = new(ConsoleKey.F1);
 
     /// <summary>A command with its keys.</summary>
@@ -68,7 +71,7 @@ internal sealed class KeyTable
         _entries =
         [
             .. KeyCommands.All.Select(c => keys.TryGetValue(c.Name, out var own)
-                ? new Entry(c, [.. own.Where(k => !c.Fixed.Contains(k)).Distinct().Select(k => c.Defaults.FirstOrDefault(d => d.Chord == k) ?? BoundKey.Exactly(k))], custom: true)
+                ? new Entry(c, [.. own.Where(k => !c.Fixed.Contains(k)).Distinct().Take(MostKeys).Select(k => c.Defaults.FirstOrDefault(d => d.Chord == k) ?? BoundKey.Exactly(k))], custom: true)
                 : new Entry(c, c.Defaults, custom: false)),
         ];
         _byCommand = _entries.ToDictionary(e => e.Command, ReferenceEqualityComparer.Instance as IEqualityComparer<KeyCommand>);
@@ -246,7 +249,7 @@ internal sealed class KeyTable
     {
         var entry = _byCommand[command];
         var keys = entry.Keys.Where((_, i) => _given.Length == 0 && !IsCustom || KeyContexts.All.Any(c => Works(entry, i, c))).Select(k => k.Chord).ToList();
-        if (ReferenceEquals(command, KeyCommands.Commands) && !keys.Contains(F1) && KeyContexts.All.Any(KeepsF1)) keys.Add(F1);
+        if (ReferenceEquals(command, KeyCommands.Commands) && !keys.Contains(F1) && KeyContexts.All.Any(c => c.Vim is null && KeepsF1(c))) keys.Add(F1);
         return [.. keys, .. command.Fixed];
     }
 }
