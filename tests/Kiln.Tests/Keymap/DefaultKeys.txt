@@ -514,7 +514,7 @@ help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize �
 + palette: shift+F5 | debug: stop | StopDebugMsg { }
 + palette: shift+F11/alt+o | debug: step out | DebugGoMsg { Mode = StepOut }
 + palette:  | debug: call stack | ShowCallStackMsg { }
-+ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · F9 breakpoint · shift+F9 watch · esc cancel step · F6 pane · F7 tab
++ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · F9 breakpoint · shift+F9 watch · F6 pane · F7 tab
 ## Editor, debugging, running
 - ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
 - StartDebugMsg { Rollback =  }: alt+d ctrl+alt+d alt+shift+d ctrl+alt+shift+d alt+F5 ctrl+alt+F5 alt+shift+F5 ctrl+alt+shift+F5
@@ -983,7 +983,7 @@ help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6
 + palette: shift+F5 | debug: stop | StopDebugMsg { }
 + palette: shift+F11/alt+o | debug: step out | DebugGoMsg { Mode = StepOut }
 + palette:  | debug: call stack | ShowCallStackMsg { }
-+ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · F9 breakpoint · shift+F9 watch · esc cancel step · F6 pane · F7 tab
++ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · F9 breakpoint · shift+F9 watch · F6 pane · F7 tab
 ## Editor with Vim, debugging, running
 - ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
 - StartDebugMsg { Rollback =  }: alt+d ctrl+alt+d alt+shift+d ctrl+alt+shift+d alt+F5 ctrl+alt+F5 alt+shift+F5 ctrl+alt+shift+F5
@@ -1261,7 +1261,7 @@ help: enter view cell · s sort · / filter · F5 run · F8 run statement · ctr
 + palette: shift+F5 | debug: stop | StopDebugMsg { }
 + palette: shift+F11/alt+o | debug: step out | DebugGoMsg { Mode = StepOut }
 + palette:  | debug: call stack | ShowCallStackMsg { }
-+ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · F9 breakpoint · shift+F9 watch · esc cancel step · F6 pane · F7 tab
++ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · shift+F9 watch · F6 pane · F7 tab
 ## Grid, debugging, running
 - CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
 - StartDebugMsg { Rollback =  }: alt+d ctrl+alt+d alt+shift+d ctrl+alt+shift+d alt+F5 ctrl+alt+F5 alt+shift+F5 ctrl+alt+shift+F5
@@ -1283,7 +1283,7 @@ help: enter view cell · s sort · / filter · F5 run · F8 run statement · ctr
 + palette: shift+F11/alt+o | debug: step out | DebugGoMsg { Mode = StepOut }
 + palette:  | debug: call stack | ShowCallStackMsg { }
 + palette: esc | cancel query | CancelRunMsg { }
-+ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · F9 breakpoint · shift+F9 watch · esc cancel step · F6 pane · F7 tab
++ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · shift+F9 watch · esc cancel step · F6 pane · F7 tab
 
 # Plan
 ToggleExplorerMsg { }: ctrl+b ctrl+shift+b F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
@@ -1511,7 +1511,7 @@ help: F5 run · F8 run statement · ctrl+s save · F6 pane · m index script · 
 + palette: shift+F5 | debug: stop | StopDebugMsg { }
 + palette: shift+F11/alt+o | debug: step out | DebugGoMsg { Mode = StepOut }
 + palette:  | debug: call stack | ShowCallStackMsg { }
-+ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · F9 breakpoint · shift+F9 watch · esc cancel step · F6 pane · F7 tab
++ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · shift+F9 watch · F6 pane · F7 tab
 ## Plan, debugging, running
 - CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
 - ScrollPlanDetailsMsg { Direction = 1 }: ctrl+d ctrl+shift+d
@@ -1535,7 +1535,7 @@ help: F5 run · F8 run statement · ctrl+s save · F6 pane · m index script · 
 + palette: shift+F11/alt+o | debug: step out | DebugGoMsg { Mode = StepOut }
 + palette:  | debug: call stack | ShowCallStackMsg { }
 + palette: esc | cancel query | CancelRunMsg { }
-+ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · F9 breakpoint · shift+F9 watch · esc cancel step · F6 pane · F7 tab
++ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · shift+F9 watch · esc cancel step · F6 pane · F7 tab
 
 # Another results tab
 ToggleExplorerMsg { }: ctrl+b ctrl+shift+b F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
@@ -1776,7 +1776,7 @@ help:  view cell ·  sort ·  filter · F5 run · F8 run statement · ctrl+s sav
 + palette: shift+F5 | debug: stop | StopDebugMsg { }
 + palette: shift+F11/alt+o | debug: step out | DebugGoMsg { Mode = StepOut }
 + palette:  | debug: call stack | ShowCallStackMsg { }
-+ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · F9 breakpoint · shift+F9 watch · esc cancel step · F6 pane · F7 tab
++ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · shift+F9 watch · F6 pane · F7 tab
 ## Another results tab, debugging, running
 - CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
 - StartDebugMsg { Rollback =  }: alt+d ctrl+alt+d alt+shift+d ctrl+alt+shift+d alt+F5 ctrl+alt+F5 alt+shift+F5 ctrl+alt+shift+F5
@@ -1798,7 +1798,7 @@ help:  view cell ·  sort ·  filter · F5 run · F8 run statement · ctrl+s sav
 + palette: shift+F11/alt+o | debug: step out | DebugGoMsg { Mode = StepOut }
 + palette:  | debug: call stack | ShowCallStackMsg { }
 + palette: esc | cancel query | CancelRunMsg { }
-+ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · F9 breakpoint · shift+F9 watch · esc cancel step · F6 pane · F7 tab
++ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · shift+F9 watch · esc cancel step · F6 pane · F7 tab
 
 # Explorer
 ToggleExplorerMsg { }: ctrl+b ctrl+shift+b F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
@@ -2354,7 +2354,7 @@ help: s select · S select + run · c script · n new query · i insert name · 
 + palette: shift+F5 | debug: stop | StopDebugMsg { }
 + palette: shift+F11/alt+o | debug: step out | DebugGoMsg { Mode = StepOut }
 + palette:  | debug: call stack | ShowCallStackMsg { }
-+ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · F9 breakpoint · shift+F9 watch · esc cancel step · F6 pane · F7 tab
++ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · shift+F9 watch · F6 pane · F7 tab
 ## Explorer, debugging, running
 - ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
 - StartDebugMsg { Rollback =  }: alt+d ctrl+alt+d alt+shift+d ctrl+alt+shift+d alt+F5 ctrl+alt+F5 alt+shift+F5 ctrl+alt+shift+F5
@@ -2377,7 +2377,7 @@ help: s select · S select + run · c script · n new query · i insert name · 
 + palette: shift+F11/alt+o | debug: step out | DebugGoMsg { Mode = StepOut }
 + palette:  | debug: call stack | ShowCallStackMsg { }
 + palette: esc | cancel query | CancelRunMsg { }
-+ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · F9 breakpoint · shift+F9 watch · esc cancel step · F6 pane · F7 tab
++ help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · shift+F9 watch · esc cancel step · F6 pane · F7 tab
 
 # 4480 combinations
-D3D4257EDA08C55354007B10C2B7082F6F903F449FFD329C8C00B4DEE9F90ABC
+7E4E75D2034A278AC858D71C3D57ADB029ADC36CE0BE4EF57B105D31A777E331

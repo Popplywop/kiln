@@ -141,7 +141,7 @@ public class DefaultKeysTests
             lines.Add($"{does.Key}: {string.Join(' ', does)}");
         foreach (var action in map.Actions)
             lines.Add($"palette: {action.Binding.HelpKey} | {action.Binding.HelpDescription} | {Text(action.Command()!.GetAwaiter().GetResult())}");
-        lines.Add("help: " + string.Join(" · ", KilnKeys.Help(c).Select(b => b.HelpKey + " " + b.HelpDescription)));
+        lines.Add("help: " + string.Join(" · ", KilnKeys.Help(c).Where(b => b.Enabled).Select(b => b.HelpKey + " " + b.HelpDescription)));
         return lines;
     }
 
