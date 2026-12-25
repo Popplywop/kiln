@@ -25,7 +25,7 @@ internal sealed record RestoredSession(IReadOnlyList<ScriptBuffer> Buffers, int 
         var full = Path.GetFullPath(path);
         for (var i = 0; i < Buffers.Count; i++)
         {
-            if (Buffers[i].Editor.Path is { } p && string.Equals(Path.GetFullPath(p), full, StringComparison.Ordinal))
+            if (Buffers[i].Editor.Path is { } p && Settings.SettingsDisk.SamePath(p, full))
                 return this with { ActiveIndex = i };
         }
         var buffer = new ScriptBuffer { Id = NextBufferId, Editor = editor };

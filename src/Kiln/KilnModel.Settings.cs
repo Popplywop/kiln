@@ -85,6 +85,28 @@ internal sealed partial record KilnModel
         return (commands.Count == 0 ? model : model.Refound(), Cmd.Batch([.. commands]));
     }
 
+    /// <summary>
+    /// Leaves one buffer with the settings, when the file was opened twice under different names (a link to it): the one saved
+    /// last, or the first. One with unsaved changes or something running is never closed, so then both stay.
+    /// </summary>
+    private Step OneSettingsBuffer(int? keep)
+    {
+        var holding = AllBuffers.Where(b => HoldsSettings(b.Editor)).ToList();
+        if (holding.Count < 2) return this;
+        var kept = holding.Find(b => b.Id == keep) ?? holding.Find(b => b.Editor.IsDirty) ?? holding[0];
+        var closable = holding.Where(b => b.Id != kept.Id && !b.Editor.IsDirty && b.Run is null && b.PendingRun is null && b.OpenTransactions == 0).Select(b => b.Id).ToList();
+        if (closable.Count == 0) return Say("settings.json is open twice, with unsaved changes: save one and close the other.", error: true);
+        var model = closable.Contains(ActiveId) ? SwitchTo(AllBuffers.FindIndex(b => b.Id == kept.Id)) : this;
+        var commands = new List<ICmd?>();
+        foreach (var id in closable)
+        {
+            var (next, cmd) = model.CloseBuffer(id);
+            model = (KilnModel)next;
+            commands.Add(cmd);
+        }
+        return (model.Say("settings.json was open already."), Cmd.Batch([.. commands]));
+    }
+
     private Step OpenSettings()
     {
         var at = AllBuffers.FindIndex(b => HoldsSettings(b.Editor));

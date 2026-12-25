@@ -88,6 +88,89 @@ public sealed class SettingsFileModelTests : IDisposable
         Assert.StartsWith("x", m.Editor.FullText);
     }
 
+    // Ctrl+O and Enter on a typed path, with what the file says once it has been read and coloured.
+    private static async Task<KilnModel> OpenedByPath(KilnModel m, string path)
+    {
+        var before = m.AllBuffers.Select(b => b.Id).ToHashSet();
+        m = m with { Overlay = new OpenFileOverlay(new TextInputState(path), Path.GetDirectoryName(path)!, Reading: path) };
+        m = await Play(m, new FileReadMsg(path, File.ReadAllText(path)));
+        return before.Contains(m.ActiveId) ? m : await Play(m, new HighlightDueMsg(m.Editor.Version, m.ActiveId));
+    }
+
+    private string Link()
+    {
+        var link = Path.Combine(_dir, "link.json");
+        File.CreateSymbolicLink(link, SettingsPath);
+        return link;
+    }
+
+    [Fact]
+    public async Task Opening_twice_before_it_has_been_read_makes_one_buffer()
+    {
+        var (first, one) = Step(InMain(), new OpenSettingsMsg());
+        var (second, two) = Step(first, new OpenSettingsMsg());
+        var m = await Run(await Run(second, one), two);
+        Assert.Equal(2, m.Buffers.Count);
+        Assert.Equal(SettingsPath, m.Editor.Path);
+    }
+
+    [Fact]
+    public async Task Opening_it_as_any_file_goes_to_the_buffer_that_has_it()
+    {
+        var m = Send(await Opened(), new SwitchBufferMsg(0));
+        m = await OpenedByPath(m, SettingsPath);
+        Assert.Equal((2, 1), (m.Buffers.Count, m.ActiveIndex));
+    }
+
+    [Fact]
+    public async Task Opening_a_link_to_it_goes_to_the_buffer_that_has_it()
+    {
+        if (OperatingSystem.IsWindows()) return; // Making a link needs a privilege there.
+        var m = Type(await Opened(), "x");
+        m = await OpenedByPath(Send(m, new SwitchBufferMsg(0)), Link());
+        Assert.Equal((2, 1), (m.Buffers.Count, m.ActiveIndex));
+        Assert.Equal(SettingsPath, m.Editor.Path);
+        Assert.StartsWith("x", m.Editor.FullText);
+        Assert.Contains("open already", m.Notice);
+    }
+
+    [Fact]
+    public async Task Opening_the_settings_goes_to_a_link_that_is_open()
+    {
+        if (OperatingSystem.IsWindows()) return; // Making a link needs a privilege there.
+        File.WriteAllText(SettingsPath, "{ }");
+        var m = Send(await OpenedByPath(InMain(), Link()), new SwitchBufferMsg(0));
+        m = await OpenedByPath(m, SettingsPath);
+        Assert.Equal((2, 1), (m.Buffers.Count, m.ActiveIndex));
+        Assert.Equal(2, (await Opened(Send(m, new SwitchBufferMsg(0)))).Buffers.Count);
+    }
+
+    [Fact]
+    public async Task Another_buffer_cannot_be_saved_over_it_while_it_is_open()
+    {
+        var m = Send(await Opened(), new SwitchBufferMsg(0));
+        m = await Ex(m, ":w! " + SettingsPath);
+        Assert.True(m.NoticeIsError);
+        Assert.Contains("open in another buffer", m.Notice);
+        Assert.Equal(SettingsText.Default, File.ReadAllText(SettingsPath));
+    }
+
+    [Fact]
+    public async Task Two_with_unsaved_changes_both_stay_until_one_is_saved()
+    {
+        if (OperatingSystem.IsWindows()) return; // Making a link needs a privilege there.
+        // As a session brings them back: under two names, both changed.
+        File.WriteAllText(SettingsPath, "{ }");
+        var m = await Opened();
+        m = WithText(m, "{ \"maxRows\": 1 }");
+        m = Send(m, new NewBufferMsg());
+        m = m with { Editor = EditorState.Open(Link(), "{ }") };
+        m = WithText(m, "{ \"maxRows\": 2 }");
+        m = await Play(m, new HighlightDueMsg(m.Editor.Version, m.ActiveId));
+        Assert.Equal(3, m.Buffers.Count);
+        Assert.Contains("open twice", m.Notice);
+    }
+
     [Fact]
     public async Task It_is_in_the_palette_and_takes_over_an_unused_buffer()
     {

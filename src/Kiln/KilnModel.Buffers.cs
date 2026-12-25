@@ -134,9 +134,11 @@ internal sealed partial record KilnModel
     internal int IndexOfPath(string path)
     {
         var full = Path.GetFullPath(path);
+        // Kiln's settings are one file under whatever name it was opened.
+        var settings = Settings.SettingsDisk.SamePath(full, SettingsPath);
         var all = AllBuffers;
         for (var i = 0; i < all.Count; i++)
-            if (all[i].Editor.Path is { } p && string.Equals(Path.GetFullPath(p), full, StringComparison.Ordinal)) return i;
+            if (all[i].Editor.Path is { } p && (Settings.SettingsDisk.SamePath(p, full) || (settings && HoldsSettings(all[i].Editor)))) return i;
         return -1;
     }
 

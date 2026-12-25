@@ -51,8 +51,14 @@ internal sealed partial record KilnModel
                 return this with { Editor = Editor.WithHighlight(h.Version, h.Lines) };
             case DiagnosticsMsg d when d.Version == Editor.Version && d.Language == Editor.Language:
                 return this with { Editor = Editor.WithErrors(d.Errors) };
+            case OneSettingsBufferMsg one:
+                return OneSettingsBuffer(one.Keep);
             case SettingsLinkMsg link when link.Path == Editor.Path:
-                return (this with { Editor = Editor with { IsSettingsFile = true } }).LanguageChanged();
+                {
+                    var (known, recolour) = (this with { Editor = Editor with { IsSettingsFile = true } }).LanguageChanged();
+                    // Now that it is known to be the settings, another buffer may turn out to have them already.
+                    return (known, Cmd.Batch(recolour, Cmd.Msg(new OneSettingsBufferMsg())));
+                }
         }
 
         // Changing a buffer's connection borrows the connect screen's form; the rest of the window carries on
@@ -548,7 +554,7 @@ internal sealed partial record KilnModel
             (next, recolour) = ((KilnModel)changed, cmd);
         }
         // Applied in a turn of its own: this one may be about a buffer that is not in front, and settings are the window's.
-        var also = Cmd.Batch(recolour, saved.Settings is { } settings ? Cmd.Msg(settings) : null);
+        var also = Cmd.Batch(recolour, saved.Settings is { } settings ? Cmd.Msg(settings) : null, saved.Settings is null ? null : Cmd.Msg(new OneSettingsBufferMsg(ActiveId)));
         if (AfterSave is not { } then) return (next, also);
         var (done, more) = next.Perform(then);
         return (done, Cmd.Batch(also, more));
@@ -557,6 +563,8 @@ internal sealed partial record KilnModel
     /// <summary>Writes the buffer to <paramref name="path"/>.</summary>
     private Step SaveTo(string path, ExistingFile existing = ExistingFile.Replace)
     {
+        if (!HoldsSettings(Editor) && SettingsDisk.SamePath(path, SettingsPath) && AllBuffers.Exists(b => b.Id != ActiveId && HoldsSettings(b.Editor)))
+            return (this with { AfterSave = null }).Say("settings.json is open in another buffer; change it there.", error: true);
         var editor = Editor;
         IReadOnlyList<string> kept = [];
         // The settings file saved as itself: with what Kiln changed while its text could not be read.

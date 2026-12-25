@@ -7,6 +7,10 @@ namespace Kiln;
 /// <summary>Open <c>settings.json</c> in a buffer, or go to the one that has it.</summary>
 internal sealed record OpenSettingsMsg : IMsg;
 
+/// <summary>A buffer turned out to hold <c>settings.json</c>: if another does too, one of them goes.</summary>
+/// <param name="Keep">The buffer to keep, which was just saved; null keeps the one that had it first, or has unsaved changes.</param>
+internal sealed record OneSettingsBufferMsg(int? Keep = null) : IMsg;
+
 /// <summary>The settings file was read to be opened. <paramref name="Created"/>: there was none, so it was made first.</summary>
 internal sealed record SettingsOpenedMsg(string Path, string Text, bool Created) : IMsg;
 
