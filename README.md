@@ -87,6 +87,12 @@ dotnet run --project src/Kiln
 
 Kiln is made with [ConsoleForge](https://github.com/Popplywop/ConsoleForge), an Elm-style terminal UI framework for .NET.
 
+## How this was built
+
+All of Kiln's code was written by Claude under my direction. I decide the features, the design and what ships, and I understand how it works.
+
+Every pull request is tested against a real SQL Server. The Linux and Windows programs are then compiled and checked against a live server.
+
 ## License
 
 MIT
