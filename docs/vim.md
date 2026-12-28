@@ -1,6 +1,6 @@
 # Vim keys
 
-Off by default. Turn them on with "toggle Vim mode" in the palette (Ctrl+P), or for one run with `kiln --vim`. They apply to the editor only.
+They apply to the editor, and [move around](#in-the-results-and-the-explorer) the results and the explorer. Off by default.
 
 ## What works
 
@@ -17,9 +17,23 @@ Off by default. Turn them on with "toggle Vim mode" in the palette (Ctrl+P), or 
 
 **Not there:** named registers, macros, marks, Visual block, regular expressions.
 
+## In the results and the explorer
+
+| Key | Results grid | Explorer |
+|---|---|---|
+| `j` `k` | Row down, up | Down, up |
+| `h` `l` | Column left, right | Close or go to the parent, open or go inside |
+| `gg` `G` | First, last row | Top, bottom |
+| `0` `$` | First, last column | |
+| Ctrl+D, Ctrl+U | Half a page down, up | Half a page down, up |
+
+Counts work with `j`, `k`, `gg` and `G` (`5j`, `20G`), and with `h` and `l` in the grid. The other results tabs move with the same keys; on the Plan tab, Ctrl+D and Ctrl+U scroll the details.
+
+Every other key does what it does [without Vim](keys.md): `/` filters, and `n` in the explorer opens a new query.
+
 ## Where Vim and Kiln share a key
 
-In Normal and Visual mode, Vim wins:
+In the editor's Normal and Visual mode, Vim wins:
 
 | Key | Is Vim's | For Kiln's, use |
 |---|---|---|
@@ -28,6 +42,8 @@ In Normal and Visual mode, Vim wins:
 | Ctrl+B | Page up | F2 for the explorer |
 | Ctrl+R | Redo | Ctrl+H to replace |
 | Ctrl+U | Half a page up | `:use`, or the palette, to switch database |
+
+Ctrl+U is also Vim's in the results and the explorer; the rest of these stay Kiln's there.
 
 Keys you [set yourself](keys.md#change-a-key) follow the same rule: Vim's come first in the modes that read them.
 

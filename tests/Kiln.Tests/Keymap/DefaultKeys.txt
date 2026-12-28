@@ -1189,14 +1189,21 @@ help: enter view cell · s sort · / filter · F5 run · F8 run statement · ctr
 + palette: enter | replace match | ReplaceOneMsg { }
 + palette: esc | close find bar | CloseFindMsg { }
 + palette:  | change connection… | ConnectionsMsg { }
+## Grid, vim Insert
+- DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- palette: ctrl+u | switch database… | DatabasesMsg { }
++ palette:  | switch database… | DatabasesMsg { }
 ## Grid, vim Insert, running
 - CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
 - EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
 - palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
 - palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- palette: ctrl+u | switch database… | DatabasesMsg { }
 - help: enter view cell · s sort · / filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
 + CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
 + palette: esc | cancel query | CancelRunMsg { }
++ palette:  | switch database… | DatabasesMsg { }
 + help: esc cancel · enter view cell · s sort · / filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
 ## Grid, explorer shown
 + palette:  | explorer: filter | ExplorerFilterMsg { }
@@ -1708,14 +1715,21 @@ help:  view cell ·  sort ·  filter · F5 run · F8 run statement · ctrl+s sav
 + palette: enter | replace match | ReplaceOneMsg { }
 + palette: esc | close find bar | CloseFindMsg { }
 + palette:  | change connection… | ConnectionsMsg { }
+## Another results tab, vim Insert
+- DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- palette: ctrl+u | switch database… | DatabasesMsg { }
++ palette:  | switch database… | DatabasesMsg { }
 ## Another results tab, vim Insert, running
 - CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
 - EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
 - palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
 - palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- palette: ctrl+u | switch database… | DatabasesMsg { }
 - help:  view cell ·  sort ·  filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
 + CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
 + palette: esc | cancel query | CancelRunMsg { }
++ palette:  | switch database… | DatabasesMsg { }
 + help: esc cancel ·  view cell ·  sort ·  filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
 ## Another results tab, explorer shown
 + palette:  | explorer: filter | ExplorerFilterMsg { }
@@ -1973,15 +1987,22 @@ help: s select · S select + run · c script · n new query · i insert name · 
 + palette: esc | close find bar | CloseFindMsg { }
 + palette:  | change connection… | ConnectionsMsg { }
 + help: enter next · shift+enter previous · alt+c case · alt+w word · alt+a all · esc close
+## Explorer, vim Insert
+- DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- palette: ctrl+u | switch database… | DatabasesMsg { }
++ palette:  | switch database… | DatabasesMsg { }
 ## Explorer, vim Insert, running
 - ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
 - EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
 - palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
 - palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- palette: ctrl+u | switch database… | DatabasesMsg { }
 - help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
 + CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
 + ConnectionsMsg { }: alt+c alt+shift+c
 + palette: esc | cancel query | CancelRunMsg { }
++ palette:  | switch database… | DatabasesMsg { }
 + help: esc cancel · s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
 ## Explorer, on a Server
 - ExplorerScriptMsg { }: c
@@ -2392,4 +2413,4 @@ help: s select · S select + run · c script · n new query · i insert name · 
 + help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · shift+F9 watch · esc cancel step · F6 pane · F7 tab
 
 # 4480 combinations
-A0F277E5A84857E1533A69DBBFC533895A90E48348C7587A0CD24104779FAEF7
+7444690721158EF1E985504ECC68C356369411998C3DBE3659FB0429B1471219

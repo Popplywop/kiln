@@ -1,4 +1,4 @@
-using ConsoleForge.Core;
+﻿using ConsoleForge.Core;
 
 using Kiln.Connection;
 using Kiln.Data.Execution;
@@ -99,9 +99,9 @@ internal sealed partial record KilnModel
         switch (msg)
         {
             case KeyMsg key:
-                if (CommandFor(key) is { } action) return Route(action);
+                if (CommandFor(key) is { } action) return (this with { PanePending = default }).Route(action);
                 if (IsTakenAway(key)) return this;
-                return Focus switch { Pane.Editor => EditorKey(key), Pane.Results => ResultsKey(key), _ => ExplorerKey(key) };
+                return Focus switch { Pane.Editor => EditorKey(key), _ => PaneKey(key) };
             case PasteMsg paste when Focus == Pane.Editor:
                 return Editor.Vim is null ? Edited(Editor.Insert(paste.Text, out var pasted), pasted) : VimPaste(paste.Text);
 
@@ -464,8 +464,14 @@ internal sealed partial record KilnModel
         // subscription it keys is started by the loop.
         var run = new Running.RunState
         {
-            Id = NextRunId, Handle = new Running.RunHandle(), Script = script, StartLine = startLine, Plan = mode,
-            TimeoutSeconds = EffectiveTimeout().Seconds, MaxRows = EffectiveMaxRows().Rows, Statistics = counting,
+            Id = NextRunId,
+            Handle = new Running.RunHandle(),
+            Script = script,
+            StartLine = startLine,
+            Plan = mode,
+            TimeoutSeconds = EffectiveTimeout().Seconds,
+            MaxRows = EffectiveMaxRows().Rows,
+            Statistics = counting,
         };
         return this with
         {

@@ -1,4 +1,4 @@
-using ConsoleForge.Core;
+﻿using ConsoleForge.Core;
 
 using Kiln.Explorer;
 
@@ -76,6 +76,8 @@ internal readonly record struct KeyContext(
     /// </summary>
     public bool VimReads(KeyChord chord)
     {
+        if (Vim is not null && Focus != Pane.Editor && Surface == KeySurface.Window && !OnPlan)
+            return chord is { Character: 'd' or 'u', Ctrl: true, Shift: false, Alt: false };
         if (!VimEditing) return false;
         if (chord == new KeyChord(ConsoleKey.Escape)) return VimBusy;
         return chord is { Character: not '\0', Ctrl: true, Shift: false, Alt: false } && chord.Character switch
