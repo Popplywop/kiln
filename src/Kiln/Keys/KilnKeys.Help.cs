@@ -53,7 +53,7 @@ internal static class KeyHints
             ];
         }
 
-        var cancel = KeyIf(c.Running, KeyCommands.Cancel, "cancel");
+        var cancel = KeyIf(c.Running || (results && c is { OnReferences: true, Searching: true }), KeyCommands.Cancel, "cancel");
         var explorer = KeyIf(c.ExplorerAvailable, KeyCommands.ToggleExplorer, c.ExplorerShown ? "hide explorer" : "explorer");
         var (palette, quit) = (Key(KeyCommands.Commands, "commands"), Key(KeyCommands.Quit, "quit"));
         if (c.VimEditing)
@@ -92,10 +92,11 @@ internal static class KeyHints
             // The explorer's key is in the palette, but a user who never opened the palette would not know the pane is there to be
             // shown: so the help bar says it wherever the window has room for the pane.
             explorer,
+            KeyIf(results && c.ReferenceSelected, KeyCommands.OpenReference, "open"),
             KeyIf(results && c.OnPlan && c.MissingIndex, KeyCommands.MissingIndex, "index script"),
             KeyIf(results && c.ErrorSelected, KeyCommands.GoToError, "go to line"),
             KeyIf(c.Errors && !results, KeyCommands.NextError, "next error"),
-            .. results ? [Key(KeyCommands.NextTab, c.OnPlan ? "tab" : "messages"), Sets(c, keys)] : new[] { Key(KeyCommands.Maximize, "maximize") },
+            .. results ? [Key(KeyCommands.NextTab, c.OnPlan || c.OnReferences ? "tab" : "messages"), Sets(c, keys)] : new[] { Key(KeyCommands.Maximize, "maximize") },
             palette, quit,
         ];
     }
@@ -111,7 +112,7 @@ internal static class KeyHints
     [
         .. new[]
         {
-            ("explorer.selectTop", "select"), ("explorer.selectTopAndRun", "select + run"), ("explorer.scriptCreate", "script"), ("explorer.modify", "modify"),
+            ("explorer.selectTop", "select"), ("explorer.selectTopAndRun", "select + run"), ("explorer.scriptCreate", "script"), ("explorer.modify", "modify"), ("explorer.findReferences", "references"),
             ("explorer.newQuery", "new query"), ("explorer.insertName", "insert name"), ("explorer.useDatabase", "use"), ("explorer.refresh", "refresh"), ("explorer.filter", "filter"),
         }.Select(h => (KeyCommands.Find(h.Item1)!, h.Item2)), // Each is in the list; the tests go through them.
     ];

@@ -114,7 +114,7 @@ rest 27EF21D927436272
 <1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ -> tab Messages
 rest 01A433910064E6D7
 
-# list open, 1084 keys do 43 things
+# list open, 1084 keys do 44 things
 <01> <1b><01> <1b>[65;5u <1b>[65;6u <1b>[65;7u <1b>[65;8u <1b>[97;6u <1b>[97;8u -> notice , text 3 3 sel
 <02> <1b>F <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[S <1b>[66;5u <1b>[66;6u <1b>[98;6u -> cmd True, notice 
 <1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, notice , list 0
@@ -131,11 +131,12 @@ rest 01A433910064E6D7
 <1a> <1b>[90;5u <1b>[127;5u <1b>[127;6u <1b>[127;7u <1b>[127;8u -> cmd True, notice , text 0 0 
 <1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
 <1b>P <1b>p <1b>[24;3~ <1b>[24;4~ <1b>[24;7~ <1b>[24;8~ <1b>[80;3u -> cmd True, overlay PeekOverlay, notice 
+<1b>R <1b>r <1b>[24;2~ <1b>[82;3u -> cmd True, notice Looking up sel…
 <1b>[1;3B <1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Results, notice 
 <1b>[1;5D <1b>[1;7D <1b>[H <1b>[1;3H <1b>[1;5H <1b>[1;7H -> notice , text 3 0 
 <1b>[1;6D <1b>[1;8D <1b>[1;2H <1b>[1;4H <1b>[1;6H <1b>[1;8H -> notice , text 3 0 sel
 <1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ -> notice , tab Messages
-rest A7378D69170E634F
+rest CD1F7F230222244C
 
 # buffers, 1084 keys do 6 things
 1 <1b>1 <1b>[49;2u <1b>[49;4u <1b>[57400;1u <1b>[57400;2u <1b>[57400;3u <1b>[57400;4u <1b>[57400;5u <1b>[57400;6u <1b>[57400;7u <1b>[57400;8u -> overlay , notice , text 42 10 , buffer 0 of 3, list 
@@ -144,13 +145,12 @@ rest A7378D69170E634F
 <1b>[H <1b>[1;2H <1b>[1;3H <1b>[1;4H <1b>[1;5H <1b>[1;6H <1b>[1;7H <1b>[1;8H <1b>[5~ <1b>[5;2~ <1b>[5;3~ <1b>[5;4~ <1b>[5;5~ <1b>[5;6~ <1b>[5;7~ <1b>[5;8~ -> notice , list 0
 rest A8CDBB27610C5D0C
 
-# vim insert, 595 keys do 54 things
+# vim insert, 599 keys do 54 things
 <00> <1b><00> <1b>/ <1b>[32;5u <1b>[32;6u <1b>[32;7u <1b>[32;8u <1b>[47;4u <1b>[47:63;4u <1b>[47;7u <1b>[47;8u <1b>[50;6u <1b>[50;8u <1b>[57410;7u <1b>[57410;8u -> cmd True, notice Reading the schema; keywords only until it arrives…
 <01> <1b><01> <1b>[H <1b>[1;3H <1b>[1;5H <1b>[1;7H <1b>[65;5u <1b>[65;7u -> text 50 0 
 <02> <1b>F <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[S <1b>[66;5u <1b>[66;6u <1b>[98;6u -> cmd True
 <1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, list 0
 <1b><03> <1b>C <1b>c <1b>[67;3u <1b>[67;7u <1b>[67;8u <1b>[99;8u -> overlay PickerOverlay
-<1b><07> <1b><0b> <1b>G <1b>K <1b>P <1b>g <1b>k <1b>p <1b>[24~ <1b>[24;3~ <1b>[24;4~ <1b>[24;7~ <1b>[24;8~ <1b>[71;3u <1b>[71;7u <1b>[71;8u <1b>[75;3u <1b>[75;7u <1b>[75;8u <1b>[80;3u <1b>[103;8u <1b>[107;8u -> notice No name under the cursor.
 <08> <1b><08> <1b>[127;2u <1b>[127;4u -> cmd True, text 49 7 
 <0b> <1b>[75;5u <1b>[75;6u <1b>[107;6u -> cmd True, text 41 8 
 <0e> <14> <1b><14> <1b>[78;5u <1b>[78;6u <1b>[84;5u <1b>[84;6u <1b>[84;7u <1b>[84;8u <1b>[110;6u <1b>[116;6u <1b>[116;8u -> notice New buffer, text 0 0 , vim Normal, buffer 1 of 2
@@ -170,14 +170,13 @@ rest A8CDBB27610C5D0C
 <1b>[3~ <1b>[3;2~ <1b>[3;3~ <1b>[3;4~ -> cmd True, text 49 8 
 <1b>[3;5~ <1b>[3;6~ <1b>[3;7~ <1b>[3;8~ -> cmd True, text 43 8 
 <1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ -> tab Messages
-rest F976FB0C509D46DD
+rest FE29CFCD31684022
 
-# vim command, 250 keys do 31 things
+# vim command, 258 keys do 31 things
 <02> <11> <1b><11> <1b>F <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[S <1b>[66;5u <1b>[66;6u <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[98;6u <1b>[113;6u <1b>[113;8u -> cmd True
 <1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, list 0
 <1b><03> <1b>C <1b>c <1b>[67;3u <1b>[67;7u <1b>[67;8u <1b>[99;8u -> overlay PickerOverlay
 <06> <1b><06> <1b>[R <1b>[1;2R <1b>[1;3R <1b>[1;4R <1b>[1;5R <1b>[1;6R <1b>[1;7R <1b>[1;8R <1b>[70;5u <1b>[70;6u <1b>[70;7u <1b>[70;8u <1b>[72;5u <1b>[72;6u <1b>[72;7u <1b>[72;8u <1b>[102;6u <1b>[102;8u <1b>[104;5u <1b>[104;6u <1b>[104;7u <1b>[104;8u -> find   SearchOptions { MatchCase = False, WholeWord = False } Find
-<1b><07> <1b><0b> <1b>G <1b>K <1b>P <1b>g <1b>k <1b>p <1b>[24~ <1b>[24;3~ <1b>[24;4~ <1b>[24;7~ <1b>[24;8~ <1b>[71;3u <1b>[71;7u <1b>[71;8u <1b>[75;3u <1b>[75;7u <1b>[75;8u <1b>[80;3u <1b>[103;8u <1b>[107;8u -> notice SELECT is a keyword.
 <0a> <1b><0a> <0d> <1b><0d> <1b>[13;2u <1b>[13;4u -> notice Not an editor command: no, vim Normal
 <0e> <14> <1b><14> <1b>[78;5u <1b>[78;6u <1b>[84;5u <1b>[84;6u <1b>[84;7u <1b>[84;8u <1b>[110;6u <1b>[116;6u <1b>[116;8u -> notice New buffer, text 0 0 , vim Normal, buffer 1 of 2
 <0f> <1b><0f> <1b>[79;5u <1b>[79;6u <1b>[79;7u <1b>[79;8u <1b>[111;6u <1b>[111;8u -> cmd True, overlay OpenFileOverlay
@@ -188,7 +187,7 @@ rest F976FB0C509D46DD
 <1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
 <1b>[1;3B <1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Results
 <1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ -> tab Messages
-rest AE98C44422F1A975
+rest D8A6444DB12E5AAE
 
 # grid, 267 keys do 38 things
 <02> <11> <1b><11> <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[66;5u <1b>[66;6u <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[98;6u <1b>[113;6u <1b>[113;8u -> cmd True
@@ -390,7 +389,7 @@ rest 95EA4B4F713D8F2A
 <1b>[1;3D <1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Explorer
 rest ED06A84B6BAA5982
 
-# explorer, 260 keys do 36 things
+# explorer, 261 keys do 37 things
 <02> <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[66;5u <1b>[66;6u <1b>[98;6u -> cmd True, focus Editor
 <1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, list 0
 <1b><03> <1b>C <1b>c <1b>[67;3u <1b>[67;7u <1b>[67;8u <1b>[99;8u -> overlay PickerOverlay
@@ -403,7 +402,7 @@ rest ED06A84B6BAA5982
 <1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
 <1b>[A <1b>[1;2A <1b>[D <1b>[1;2D -> explorer False  serversrvdatabases:db:AdventureWorkstables:
 <1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ -> tab Messages
-rest 54A94BD1D8FAFBA6
+rest DD0888375C57092B
 
 # explorer filtering, 467 keys do 131 things
 <02> <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[66;5u <1b>[66;6u <1b>[98;6u -> cmd True, focus Editor
@@ -432,7 +431,7 @@ rest 54A94BD1D8FAFBA6
 <1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ -> tab Messages
 rest CD80E32DD7A9D518
 
-# explorer filtered, 268 keys do 37 things
+# explorer filtered, 269 keys do 38 things
 <02> <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[66;5u <1b>[66;6u <1b>[98;6u -> cmd True, focus Editor
 <1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, list 0
 <1b><03> <1b>C <1b>c <1b>[67;3u <1b>[67;7u <1b>[67;8u <1b>[99;8u -> overlay PickerOverlay
@@ -446,7 +445,7 @@ rest CD80E32DD7A9D518
 <1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
 <1b>[A <1b>[1;2A <1b>[D <1b>[1;2D -> explorer False o serversrvdatabases:db:AdventureWorkstables:
 <1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ -> tab Messages
-rest 5FB7D831506B3355
+rest FB62087D7FD5ED6A
 
 # activity, 66 keys do 7 things
 <0a> <1b><0a> <0d> <1b><0d> <1b>[13;2u <1b>[13;4u <1b>[13;5u <1b>[13;6u <1b>[13;7u <1b>[13;8u -> cmd True, list 52 ActivityFilter { HideSleeping = False, ShowSystem = False } 0 False False False
@@ -595,13 +594,12 @@ rest E3B0C44298FC1C14
 = <1b>[61;2u <1b>[57415;5u <1b>[57415;6u -> screen Connect EditingProfile 0 = 
 rest 0B2993A70C962460
 
-# switching, 598 keys do 53 things
+# switching, 602 keys do 53 things
 <00> <1b><00> <1b>/ <1b>[32;5u <1b>[32;6u <1b>[32;7u <1b>[32;8u <1b>[47;4u <1b>[47:63;4u <1b>[47;7u <1b>[47;8u <1b>[50;6u <1b>[50;8u <1b>[57410;7u <1b>[57410;8u -> cmd True, notice Reading the schema; keywords only until it arrives…
 <01> <1b><01> <1b>[65;5u <1b>[65;6u <1b>[65;7u <1b>[65;8u <1b>[97;6u <1b>[97;8u -> text 42 42 SELECT 1; SELECT 2; SELECT one, two three;
 <02> <11> <1b><11> <1b>F <1b>[Q <1b>[1;2Q <1b>[1;3Q <1b>[1;4Q <1b>[1;5Q <1b>[1;6Q <1b>[1;7Q <1b>[1;8Q <1b>[S <1b>[66;5u <1b>[66;6u <1b>[81;5u <1b>[81;6u <1b>[81;7u <1b>[81;8u <1b>[98;6u <1b>[113;6u <1b>[113;8u -> cmd True
 <1b><02> <1b>B <1b>b <1b>[66;3u <1b>[66;7u <1b>[66;8u <1b>[98;8u -> overlay BuffersOverlay, list 0
 <03> <1b><03> <1b> <1b>[67;5u <1b>[67;6u <1b>[67;7u <1b>[67;8u <1b>[99;6u <1b>[99;8u <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> notice Cancelled.
-<1b><07> <1b><0b> <1b>G <1b>K <1b>P <1b>g <1b>k <1b>p <1b>[24~ <1b>[24;3~ <1b>[24;4~ <1b>[24;7~ <1b>[24;8~ <1b>[71;3u <1b>[71;7u <1b>[71;8u <1b>[75;3u <1b>[75;7u <1b>[75;8u <1b>[80;3u <1b>[103;8u <1b>[107;8u -> notice SELECT is a keyword.
 <08> <1b><08> <1b>[127;2u <1b>[127;4u <1b>[127;5u <1b>[127;6u <1b>[127;7u <1b>[127;8u -> cmd True, text 41 9 
 <09> <1b><09> <1b>[Z <1b>[1;3Z <1b>[1;7Z <1b>[9;7u -> cmd True, text 46 14 
 <0b> <1b>[75;5u <1b>[75;6u <1b>[107;6u -> cmd True, text 33 10 
@@ -619,5 +617,5 @@ rest 0B2993A70C962460
 <1b>[3~ <1b>[3;2~ <1b>[3;3~ <1b>[3;4~ -> cmd True, text 41 10 
 <1b>[3;5~ <1b>[3;6~ <1b>[3;7~ <1b>[3;8~ -> cmd True, text 35 10 
 <1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ -> tab Messages
-rest C5EAF9356BEB7272
+rest A54DE4345A97F86F
 

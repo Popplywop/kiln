@@ -233,9 +233,11 @@ internal static class KeySettings
     {
         if (chord.Ctrl || chord.Alt || chord.Key is not (ConsoleKey.Enter or ConsoleKey.Spacebar)) return null;
         var heard = KeyContexts.With(vim: false).Where(c => c.Surface == KeySurface.Window && command.Hears(chord, c)).ToList();
-        string?[] trees = [heard.Any(c => c is { Focus: Pane.Explorer, ExplorerFiltering: false }) ? "the explorer" : null, heard.Any(c => c is { Focus: Pane.Results, OnPlan: true }) ? "the plan" : null];
-        var where = string.Join(" and ", trees.Where(t => t is not null));
-        return where.Length == 0 ? null : $"{KeyText.Title(chord)} no longer opens and closes what the cursor is on in {where}; Right and Left still do.";
+        string?[] places = [heard.Any(c => c is { Focus: Pane.Explorer, ExplorerFiltering: false }) ? "the explorer" : null, heard.Any(c => c is { Focus: Pane.Results, OnPlan: true }) ? "the plan" : null,
+            heard.Any(c => c is { Focus: Pane.Results, OnReferences: true, ReferenceSelected: false }) ? "the references" : null];
+        var trees = places.OfType<string>().ToList();
+        var where = trees.Count > 2 ? $"{string.Join(", ", trees[..^1])} and {trees[^1]}" : string.Join(" and ", trees);
+        return trees.Count == 0 ? null : $"{KeyText.Title(chord)} no longer opens and closes what the cursor is on in {where}; Right and Left still do.";
     }
 
     /// <summary>Keys as a sentence lists them: <c>F5 and Ctrl+E</c>.</summary>

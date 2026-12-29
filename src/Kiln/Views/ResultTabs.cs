@@ -7,13 +7,14 @@ namespace Kiln.Views;
 /// <summary>The results pane's tab bar: its labels, and which tab a column of it belongs to.</summary>
 internal static class ResultTabs
 {
-    /// <summary>The tabs there are, in the order they are drawn: Results, Messages, and Plan and Stats once a run has brought them.</summary>
+    /// <summary>The tabs there are, in the order they are drawn: Results, Messages, and Plan and Stats once a run has brought them, and References once asked for.</summary>
     public static IReadOnlyList<ResultsTab> Order(ResultsState r) =>
     [
         ResultsTab.Results,
         ResultsTab.Messages,
         .. r.Plan.HasPlan ? [ResultsTab.Plan] : Array.Empty<ResultsTab>(),
         .. r.Stats.HasData ? [ResultsTab.Stats] : Array.Empty<ResultsTab>(),
+        .. r.References.HasTarget ? [ResultsTab.References] : Array.Empty<ResultsTab>(),
         .. r.Debugging ? [ResultsTab.Locals, ResultsTab.Watch, ResultsTab.CallStack] : Array.Empty<ResultsTab>(),
     ];
 
@@ -23,6 +24,7 @@ internal static class ResultTabs
         ResultsTab.Results => r.Sets.Count > 0 ? $"Results ({r.Sets.Count})" : "Results",
         ResultsTab.Messages => r.ErrorCount > 0 ? $"Messages ({r.ErrorCount} error{(r.ErrorCount == 1 ? "" : "s")})" : "Messages",
         ResultsTab.Plan => "Plan",
+        ResultsTab.References => "References",
         ResultsTab.Locals => "Locals",
         ResultsTab.Watch => "Watch",
         ResultsTab.CallStack => "Call stack",

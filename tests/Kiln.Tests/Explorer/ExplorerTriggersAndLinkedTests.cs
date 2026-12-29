@@ -139,7 +139,7 @@ public class ExplorerTriggersAndLinkedTests
     [Fact]
     public void EachNodeOffersOnlyTheKeysThatWorkOnIt()
     {
-        Assert.Equal("cmniur", Letters(Trigger(new(1, "dbo", "t", [], false, false))));
+        Assert.Equal("cmdniur", Letters(Trigger(new(1, "dbo", "t", [], false, false))));
         Assert.Equal("cmnir", Letters(Trigger(new(1, null, "t", [], false, false), database: null)));
         Assert.Equal("sSnir", Letters(LinkedTable()));
         Assert.Equal("nir", Letters(LinkedServer()));

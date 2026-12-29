@@ -66,6 +66,7 @@ public class DefaultKeysTests
         ("Editor with Vim", new KeyContext(Pane.Editor, false, false, false, Vim: VimMode.Normal)),
         ("Grid", new KeyContext(Pane.Results, false, false, true, OnGrid: true)),
         ("Plan", new KeyContext(Pane.Results, false, false, true, HasPlan: true, OnPlan: true, MissingIndex: true)),
+        ("References", new KeyContext(Pane.Results, false, false, true, OnReferences: true, ReferenceSelected: true)),
         ("Another results tab", new KeyContext(Pane.Results, false, false, true)),
         ("Explorer", new KeyContext(Pane.Explorer, false, false, false, ExplorerShown: true, ExplorerAvailable: true, Node: ExplorerKind.Table)),
     ];
@@ -100,6 +101,7 @@ public class DefaultKeysTests
         yield return ("grid filtered", c with { GridFiltered = true });
         yield return ("statistics", c with { Statistics = true });
         yield return ("has stats", c with { HasStats = true });
+        yield return ("searching", c with { Searching = true });
         yield return ("debugging", c with { Debugging = true });
         yield return ("debugging, running", c with { Debugging = true, Running = true });
     }

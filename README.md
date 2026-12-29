@@ -50,7 +50,7 @@ Passwords are never saved. [More on connecting](https://github.com/Popplywop/kil
 | **F8** | Run the statement under the cursor |
 | **F2** | Object explorer |
 | **F6**, **Alt+Arrow** | Next pane, or the one on that side |
-| **F12** | Go to definition |
+| **F12**, **Shift+F12** | Go to definition, find references |
 | **Alt+F5** | Debug |
 
 The bar at the bottom shows what works where you are. [All keys](https://github.com/Popplywop/kiln/blob/main/docs/keys.md)
@@ -59,7 +59,7 @@ The bar at the bottom shows what works where you are. [All keys](https://github.
 
 | | |
 |---|---|
-| [**Write**](https://github.com/Popplywop/kiln/blob/main/docs/editing.md) | Autocomplete that follows aliases, CTEs, temp tables and linked servers. Snippets, formatting, go to definition |
+| [**Write**](https://github.com/Popplywop/kiln/blob/main/docs/editing.md) | Autocomplete that follows aliases, CTEs, temp tables and linked servers. Snippets, formatting, go to definition, find references also in dynamic SQL |
 | [**Run**](https://github.com/Popplywop/kiln/blob/main/docs/results.md) | Results stream in while you keep working. Sort, filter, view, copy and export them |
 | [**Debug**](https://github.com/Popplywop/kiln/blob/main/docs/debugger.md) | Breakpoints, stepping into procedures, locals, watches, call stack |
 | [**Explore**](https://github.com/Popplywop/kiln/blob/main/docs/explorer.md) | Tables, views, procedures, functions, triggers, linked servers |

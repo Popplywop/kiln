@@ -20,6 +20,9 @@ internal enum AssistAction
 
     /// <summary>Show the hover box.</summary>
     Hover,
+
+    /// <summary>Find what refers to it and what it uses.</summary>
+    References,
 }
 
 /// <summary>

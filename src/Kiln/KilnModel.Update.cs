@@ -77,6 +77,7 @@ internal sealed partial record KilnModel
         if (UpdateDebug(msg) is { } debug) return debug;
         if (UpdateExtras(msg) is { } extra) return extra;
         if (UpdateAssist(msg) is { } assist) return assist;
+        if (UpdateReferences(msg) is { } references) return references;
         if (UpdateWorkflow(msg) is { } workflow) return workflow;
         if (UpdateLimits(msg) is { } limits) return limits;
         if (UpdateSnippets(msg) is { } snippets) return snippets;
@@ -130,7 +131,7 @@ internal sealed partial record KilnModel
             case PlanSaveFailedMsg failed:
                 return Say("Could not save the plan: " + failed.Error, error: true);
             case ScrollPlanDetailsMsg scroll:
-                return ScrollPlanDetails(scroll.Direction);
+                return OnReferences ? ScrollReferenceCode(scroll.Direction) : ScrollPlanDetails(scroll.Direction);
             case MissingIndexMsg:
                 return MissingIndexScript();
             case RegionChangedMsg { FocusKey: Views.PlanView.TreeKey } region:
@@ -386,6 +387,8 @@ internal sealed partial record KilnModel
             return ReferenceEquals(plan, Results.Plan) ? this : this with { Results = Results with { Plan = plan } };
         }
 
+        if (OnReferences) return WithReferences(Results.References.HandleKey(key));
+
         if (Results.Tab == ResultsTab.Messages)
             return this with { Results = Results with { LogScroll = Results.LogScroll.HandleKey(key) } };
 
@@ -410,6 +413,7 @@ internal sealed partial record KilnModel
             var text = string.Join('\n', Plans.PlanDetails.Lines(node, MissingIndexHint).Select(l => l.PlainText));
             return (this.Say("Copied details"), Cmd.SetClipboard(Plans.PlanDetails.Title(node) + "\n" + text));
         }
+        if (OnReferences) return Results.References.Selected?.Found is { } found ? (Say("Copied " + found.Reference.Object.DisplayName), Cmd.SetClipboard(found.Reference.Object.DisplayName)) : this;
         if (Results.CurrentSet is not { } set || set.ViewCount == 0) return this;
         return CopyFromGrid(GridPart.Row);
     }
@@ -490,6 +494,8 @@ internal sealed partial record KilnModel
 
     private Step Cancel()
     {
+        // With the tab in front it is the search that is meant, also while a query runs.
+        if (Focus == Pane.Results && OnReferences && Results.References.Searching) return StopReferences();
         // Connecting to another server: the reply, when it comes, is dropped and its session closed.
         if (Run is null && PendingRun is null && Switching is not null) return (this with { Switching = null }).Say("Cancelled.");
         if (Run is null && PendingRun is not null) return (this with { PendingRun = null }).Say("Cancelled.");

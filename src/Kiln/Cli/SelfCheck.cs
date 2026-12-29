@@ -8,6 +8,7 @@ using Kiln.Data.Connections;
 using Kiln.Data.Debugging;
 using Kiln.Data.Execution;
 using Kiln.Data.Plans;
+using Kiln.Data.References;
 using Kiln.Data.Scripting;
 using Kiln.History;
 using Kiln.Keys;
@@ -78,6 +79,13 @@ internal static class SelfCheck
                 return $"{ShowPlanParser.Parse((string)plan[0][0]!).Statements.Count} statement";
             });
             await Check("debugger", () => DebuggerAsync(session, ct));
+            await Check("references", async () =>
+            {
+                var catalog = new CatalogClient(connectionString);
+                // Whatever is there: an empty database has nothing to look up, and the queries run all the same.
+                await foreach (var _ in catalog.FindReferencesAsync(new ReferenceObject(session.Database, 0, "dbo", "kiln", "P"), ReferenceDirection.ReferencedBy, ct)) { }
+                return "catalog and module text searched";
+            });
             await Check("schema", async () =>
             {
                 var catalog = new CatalogClient(connectionString);
@@ -129,6 +137,9 @@ internal static class SelfCheck
         var formatted = SqlFormatter.Format(Sample);
         Expect(formatted.Text.Contains("SELECT", StringComparison.Ordinal) && formatted.Skipped.Count == 0, formatted.Skipped is [var note, ..] ? note.Message : "format");
         Expect(DebugCompiler.Compile(Sample).Program is not null, "debugger");
+        // The scanner walks every kind of node there is, and goes by the names of some.
+        var names = ModuleNames.Find("CREATE PROC dbo.p AS UPDATE dbo.a SET n = 1; EXEC('DROP TABLE dbo.b');");
+        Expect(names is [{ Name: "a", Usage: ReferenceUsage.Update }, { Name: "b", Usage: ReferenceUsage.Ddl, Source: ReferenceSource.Dynamic }], "references");
         var tokens = SqlHighlighter.Tokenize(Sample).Count;
         return $"{tokens} tokens, formatted to {formatted.Text.Split('\n').Length} lines";
     }

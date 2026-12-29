@@ -6,7 +6,7 @@
 | **F8** | The statement under the cursor |
 | **Esc** | Nothing: it cancels |
 
-Rows arrive while you keep working. **F7** goes through the tabs: Results, Messages, and Plan or Stats when a run brought them.
+Rows arrive while you keep working. **F7** goes through the tabs: Results, Messages, Plan or Stats when a run brought them, and [References](editing.md#find-references) once you have asked for them.
 
 ## In the grid
 

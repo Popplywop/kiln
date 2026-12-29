@@ -11,7 +11,7 @@ internal static class KeyList
     public static IReadOnlyList<(string Area, string Title)> Areas { get; } =
     [
         ("run", "Run"), ("edit", "Edit"), ("find", "Find and replace"), ("error", "Errors"), ("file", "Files"), ("buffer", "Buffers"), ("connection", "Connections"),
-        ("transaction", "Transactions"), ("pane", "Panes"), ("results", "Results"), ("grid", "Results grid"), ("cellViewer", "Cell viewer"), ("plan", "Execution plan"), ("stats", "Statistics"),
+        ("transaction", "Transactions"), ("pane", "Panes"), ("results", "Results"), ("grid", "Results grid"), ("cellViewer", "Cell viewer"), ("plan", "Execution plan"), ("stats", "Statistics"), ("references", "References"),
         ("explorer", "Object explorer"), ("debug", "Debugger"), ("activity", "Activity monitor"), ("history", "Query history"), ("settings", "Settings"), ("palette", "Command palette"), ("help", "Help"), ("app", "Kiln"),
     ];
 

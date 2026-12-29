@@ -38,7 +38,7 @@ Case doesn't matter, except for a letter alone: `y` is y, `Y` is Shift+y. Keys a
 - A key you give away is taken from the command that had it, wherever both work. F5 can run a script in the editor and do something else in the grid.
 - Letters, Enter, Tab and the like can only go to commands of a pane or dialog that isn't typed in. Arrows, Home, End and the page keys can't be given away.
 - Ctrl with punctuation only works for `,` `.` `/` and `-`.
-- In the explorer and the plan, Enter and Space open and close. Give them away and Right and Left still do.
+- In the explorer, the plan and the references, Enter and Space open and close. Give them away and Right and Left still do.
 - F1 keeps opening the palette if nothing else would.
 
 ### Keys your terminal may not send
@@ -88,11 +88,12 @@ One without a key is in the palette.
 | | Format the script, also with a selection | `edit.formatDocument` |
 | F12, Alt+G | Go to definition | `edit.goToDefinition` |
 | Alt+F12, Alt+P | Peek at definition | `edit.peekDefinition` |
+| Shift+F12, Alt+R | Find references | `edit.findReferences` |
 | Alt+K | What is this? | `edit.showHover` |
 | Alt+X | Expand `*` | `edit.expandStar` |
 | Ctrl+Z | Undo | `edit.undo` |
 | Ctrl+Y, Ctrl+Shift+Z | Redo | `edit.redo` |
-| Ctrl+C | Copy the selection, the grid's row or the plan's details | `edit.copy` |
+| Ctrl+C | Copy the selection, the grid's row, the plan's details or a reference's name | `edit.copy` |
 | Ctrl+X | Cut | `edit.cut` |
 | Ctrl+A | Select all | `edit.selectAll` |
 
@@ -185,12 +186,13 @@ One without a key is in the palette.
 | `Y` | Copy the value as the server sent it | `cellViewer.copyRaw` |
 | `q`, Esc, Enter | Close it | `cellViewer.close` |
 | | Show the execution plan | `plan.show` |
-| Ctrl+D | Scroll its details down | `plan.scrollDown` |
+| Ctrl+D | Scroll its details down, or the code in References | `plan.scrollDown` |
 | Ctrl+U | Scroll them up | `plan.scrollUp` |
 | `m` | Missing index in a new buffer | `plan.scriptMissingIndex` |
 | | Copy the plan's XML | `plan.copyXml` |
 | | Save it as `.sqlplan` | `plan.save` |
 | | Show the statistics | `stats.show` |
+| Enter | Open the object, in References | `references.open` |
 
 ### Object explorer
 
@@ -203,6 +205,7 @@ One without a key is in the palette.
 | `S` | Write it and run it | `explorer.selectTopAndRun` |
 | `c` | Script its `CREATE` | `explorer.scriptCreate` |
 | `m` | Open it as `CREATE OR ALTER` | `explorer.modify` |
+| `d` | Find references | `explorer.findReferences` |
 | `n` | New query here | `explorer.newQuery` |
 | `i` | Insert its name | `explorer.insertName` |
 | `u` | Switch to its database | `explorer.useDatabase` |

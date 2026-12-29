@@ -5,6 +5,7 @@ using Kiln.Connection;
 using Kiln.Data.Execution;
 using Kiln.Editor;
 using Kiln.Keys;
+using Kiln.References;
 using Kiln.Results;
 using Kiln.Running;
 
@@ -138,7 +139,7 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         Focus,
         Run is not null || PendingRun is not null || Switching is not null,
         Editor.Text.HasSelection,
-        Results.Tab == ResultsTab.Plan ? Results.Plan.Selected is not null : Results.CurrentSet is { Rows.Count: > 0 },
+        Results.Tab == ResultsTab.Plan ? Results.Plan.Selected is not null : OnReferences ? Results.References.Selected?.Found is not null : Results.CurrentSet is { Rows.Count: > 0 },
         Editor.CanUndo,
         Editor.CanRedo,
         Finding: Find is not null && Focus == Pane.Editor,
@@ -151,6 +152,9 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
         ExplorerFiltering: Explorer.Filtering && Focus == Pane.Explorer,
         HasPlan: Results.Plan.HasPlan,
         OnPlan: Results.Tab == ResultsTab.Plan,
+        OnReferences: OnReferences,
+        ReferenceSelected: OnReferences && Results.References.Selected?.Found is not null,
+        Searching: Results.References.Searching,
         MissingIndex: Results.Plan.MissingIndex is not null,
         ActualPlan: IncludeActualPlan,
         Statistics: IncludeStatistics,
@@ -223,6 +227,9 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
             }
         }
         if (subs.Count > 0) subs.Add(("kiln/clock", Sub.Interval(ClockInterval, now => new ClockMsg(now))));
+        foreach (var buffer in AllBuffers)
+            if (buffer.Results.References is { Catalog: { } catalog } references)
+                subs.AddRange(references.Running.Select(search => (ReferenceSubscription.Key(buffer.Id, search.Id), ReferenceSubscription.Create(catalog, buffer.Id, search))));
         // The monitor looks again by itself while it is open, and stops when it closes (the model no longer asks for it).
         if (Overlay is Activity.ActivityOverlay) subs.Add(("kiln/activity", Sub.Interval(ActivityInterval, now => new ActivityTickMsg(now))));
         return subs;
