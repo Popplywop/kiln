@@ -145,7 +145,7 @@ internal sealed record EditorState
     public bool IsNumbered => Path is null && Title is null;
 
     /// <summary>The name shown for the buffer.</summary>
-    public string DisplayName => Path is null ? Title ?? $"Query {QueryNumber}" : System.IO.Path.GetFileName(Path);
+    public string DisplayName => Path is null ? Title ?? $"[Query {QueryNumber}]" : System.IO.Path.GetFileName(Path);
 
     /// <summary>A buffer holding <paramref name="text"/>, as just read from <paramref name="path"/>.</summary>
     public static EditorState Open(string? path, string text)

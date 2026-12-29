@@ -98,7 +98,7 @@ internal static class OverlayView
     private static IWidget Buffers(KilnModel m, BuffersOverlay overlay)
     {
         var tabs = m.Tabs;
-        var items = tabs.Select(t => $"{t.Number,2}  {t.Name}{(t.Dirty ? "*" : "")}{(t.Running ? " ▶" : "")}{(t.Database is { } db ? "   " + db : "")}{(t.Env == ConnectionEnvironment.None ? "" : "  " + t.Env.Label())}{(t.Transactions > 0 ? $"  TRAN {t.Transactions}" : "")}").ToList();
+        var items = tabs.Select(t => $"{t.Number,2}  {t.Name}{(t.Dirty ? " ●" : "")}{(t.Running ? " ▶" : "")}{(t.Database is { } db ? "   " + db : "")}{(t.Env == ConnectionEnvironment.None ? "" : "  " + t.Env.Label())}{(t.Transactions > 0 ? $"  TRAN {t.Transactions}" : "")}").ToList();
         var rows = Math.Min(items.Count, BuffersOverlay.Rows);
         return Dialog(m, "Buffers",
             new Container(Axis.Vertical,

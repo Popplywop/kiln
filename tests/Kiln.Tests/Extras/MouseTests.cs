@@ -299,14 +299,25 @@ public class MouseTests
     {
         var m = Settled(buffers: 3);
         Assert.Equal(0, m.ActiveIndex);
-        var second = Where(m, " Query 2");
+        var second = Where(m, " [Query 2]");
         var after = Send(m, Click(second.Col + 3, second.Row));
         Assert.Equal(1, after.ActiveIndex);
 
-        var third = Where(Frame.Settle(after), " Query 3");
+        var third = Where(Frame.Settle(after), " [Query 3]");
         Assert.Equal(2, Send(after, Click(third.Col + 5, third.Row)).ActiveIndex);
-        // The gap between two tabs is nobody's.
-        Assert.Equal(1, Send(after, Click(third.Col - 1, third.Row)).ActiveIndex);
+        // The separator between two plain tabs is nobody's.
+        var edge = Where(Frame.Settle(after), "│");
+        Assert.Equal(1, Send(after, Click(edge.Col, edge.Row)).ActiveIndex);
+    }
+
+    [Fact]
+    public void A_click_in_the_text_lands_on_its_line_below_the_tabs()
+    {
+        var m = Settled(buffers: 2);
+        var at = Where(m, "select 22");
+        var clicked = Send(m, Click(at.Col + 3, at.Row));
+        Assert.StartsWith("select 22", clicked.Editor.Text.Lines[clicked.Editor.Text.CursorRow].TrimStart());
+        Assert.Equal(Cursor(Send(Settled(), Click(at.Col + 3, at.Row - 1))), Cursor(clicked));
     }
 
     [Fact]
@@ -314,10 +325,10 @@ public class MouseTests
     {
         BufferTab[] tabs = [new(1, "a.sql", false, false, true), new(2, "b.sql", true, true, false), new(3, "c.sql", false, false, false)];
         var plain = BufferStrip.Plain(tabs, 80);
-        var (second, third) = (plain.IndexOf(" b.sql", StringComparison.Ordinal), plain.IndexOf(" c.sql", StringComparison.Ordinal));
+        var (second, bar) = (plain.IndexOf(" b.sql", StringComparison.Ordinal), plain.IndexOf('│'));
         for (var x = 0; x < plain.Length; x++)
         {
-            var expected = x == second - 1 || x == third - 1 ? -1 : x < second ? 0 : x < third ? 1 : 2;
+            var expected = x < second ? 0 : x < bar ? 1 : x == bar ? -1 : 2;
             Assert.True(expected == BufferStrip.TabAt(tabs, 80, x), $"x={x} in '{plain}': {BufferStrip.TabAt(tabs, 80, x)} not {expected}");
         }
         Assert.Equal(-1, BufferStrip.TabAt(tabs, 80, plain.Length));

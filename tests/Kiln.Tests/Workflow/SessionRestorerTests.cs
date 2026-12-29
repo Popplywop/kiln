@@ -123,10 +123,10 @@ public sealed class SessionRestorerTests : IDisposable
 
         // 3 twice is a hand edit; 0 is what an older Kiln's file reads as.
         var store = Saved(0, Numbered(1, 3), Numbered(2, 0), Entry(3, File_("a.sql", "a")), Numbered(4, 3), Numbered(5, 1));
-        Assert.Equal(["Query 3", "Query 4", "a.sql", "Query 5", "Query 1"], SessionRestorer.Restore(store, out _)!.Buffers.Select(b => b.Editor.DisplayName));
+        Assert.Equal(["[Query 3]", "[Query 4]", "a.sql", "[Query 5]", "[Query 1]"], SessionRestorer.Restore(store, out _)!.Buffers.Select(b => b.Editor.DisplayName));
 
         var old = Saved(0, Entry(1, unsaved: "x"), Entry(2, unsaved: "y"));
-        Assert.Equal(["Query 1", "Query 2"], SessionRestorer.Restore(old, out _)!.Buffers.Select(b => b.Editor.DisplayName));
+        Assert.Equal(["[Query 1]", "[Query 2]"], SessionRestorer.Restore(old, out _)!.Buffers.Select(b => b.Editor.DisplayName));
     }
 
     [Fact]

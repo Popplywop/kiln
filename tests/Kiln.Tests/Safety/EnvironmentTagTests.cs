@@ -236,8 +236,8 @@ public class EnvironmentTagTests
         var tabs = two.Tabs;
         Assert.Equal([ConnectionEnvironment.Prod, ConnectionEnvironment.None], tabs.Select(t => t.Env));
         var strip = BufferStrip.Plain(tabs, 80);
-        Assert.Contains(" Query 1 PROD ", strip);
-        Assert.DoesNotContain("Query 2 PROD", strip);
+        Assert.Contains(" [Query 1] PROD ", strip);
+        Assert.DoesNotContain("[Query 2] PROD", strip);
         Assert.Contains("PROD", Draw(two)[0]);
         Assert.Equal(Theming.Error.Fg, BufferStrip.Build(tabs, 80).Spans.First(s => s.Text.Contains("PROD")).Style.Fg);
     }

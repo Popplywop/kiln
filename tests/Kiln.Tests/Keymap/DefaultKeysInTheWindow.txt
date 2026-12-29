@@ -10,7 +10,7 @@
 <12> <1b><12> <1b>[72;5u <1b>[72;6u <1b>[72;7u <1b>[72;8u <1b>[82;5u <1b>[82;6u <1b>[82;7u <1b>[82;8u <1b>[104;5u <1b>[104;6u <1b>[104;7u <1b>[104;8u <1b>[114;6u <1b>[114;8u -> find sel  SearchOptions { MatchCase = False, WholeWord = False } Replace
 <13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay
 <15> <1b><15> <1b>[85;5u <1b>[85;6u <1b>[85;7u <1b>[85;8u <1b>[117;6u <1b>[117;8u -> cmd True, notice Reading databases…
-<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> notice Closed Query 1, find    , text 0 0 
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> notice Closed [Query 1], find    , text 0 0 
 <1a> <1b>[90;5u <1b>[127;5u <1b>[127;6u <1b>[127;7u <1b>[127;8u -> find   SearchOptions { MatchCase = False, WholeWord = False } Find
 <1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> find    
 * <1b>[42;2u <1b>[56:42;2u <1b>[57411;5u <1b>[57411;6u -> find sel*  SearchOptions { MatchCase = False, WholeWord = False } Find
@@ -49,7 +49,7 @@ rest 824A5293425FF956
 <10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay
 <13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay
 <15> <1b><15> <1b>[85;5u <1b>[85;6u <1b>[85;7u <1b>[85;8u <1b>[117;6u <1b>[117;8u -> cmd True, notice Reading databases…
-<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> notice Closed Query 1, find    , text 0 0 
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> notice Closed [Query 1], find    , text 0 0 
 <1a> <1b>[90;5u <1b>[127;5u <1b>[127;6u <1b>[127;7u <1b>[127;8u -> find   SearchOptions { MatchCase = False, WholeWord = False } Find
 <1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> find    
 * <1b>[42;2u <1b>[56:42;2u <1b>[57411;5u <1b>[57411;6u -> find sel*  SearchOptions { MatchCase = False, WholeWord = False } Find
@@ -183,7 +183,7 @@ rest 85DCA4C609973CEA
 <0f> <1b><0f> <1b>[79;5u <1b>[79;6u <1b>[79;7u <1b>[79;8u <1b>[111;6u <1b>[111;8u -> cmd True, overlay OpenFileOverlay
 <10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay
 <13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay
-<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> notice Closed Query 1, text 0 0 , vim Normal
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> notice Closed [Query 1], text 0 0 , vim Normal
 <1b><18> <1b>X <1b>x <1b>[88;3u <1b>[88;7u <1b>[88;8u <1b>[120;8u -> notice The cursor is not on a * in a select list.
 <1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> vim Normal
 <1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
@@ -201,7 +201,7 @@ rest 8CE996132EFF3E82
 <0f> <1b><0f> <1b>[79;5u <1b>[79;6u <1b>[79;7u <1b>[79;8u <1b>[111;6u <1b>[111;8u -> cmd True, overlay OpenFileOverlay
 <10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay
 <13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay
-<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed Query 1, text 0 0 , grid     
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed [Query 1], text 0 0 , grid     
 <1b>C <1b>E <1b>c <1b>e <1b>[67;3u <1b>[69;3u -> overlay PickerOverlay
 <1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
 <1b>[D <1b>[1;2D <1b>[H <1b>[1;2H -> grid 0 0 -1  
@@ -220,7 +220,7 @@ rest EE09786BC4411B40
 <0f> <1b><0f> <1b>[79;5u <1b>[79;6u <1b>[79;7u <1b>[79;8u <1b>[111;6u <1b>[111;8u -> cmd True, overlay OpenFileOverlay
 <10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay
 <13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay
-<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed Query 1, text 0 0 , grid     
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed [Query 1], text 0 0 , grid     
 <1a> <1b>[90;5u <1b>[127;5u <1b>[127;6u <1b>[127;7u <1b>[127;8u -> grid 0 1 -1  
 <1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> notice Filter cleared, grid 0 1 -1  
 * <1b>[42;2u <1b>[56:42;2u <1b>[57411;5u <1b>[57411;6u -> grid 0 1 -1 bo* bo*
@@ -256,7 +256,7 @@ rest 742B0B1DA0136B08
 <0f> <1b><0f> <1b>[79;5u <1b>[79;6u <1b>[79;7u <1b>[79;8u <1b>[111;6u <1b>[111;8u -> cmd True, overlay OpenFileOverlay, notice 
 <10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay, notice 
 <13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay, notice 
-<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed Query 1, text 0 0 , grid     
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed [Query 1], text 0 0 , grid     
 <1b> <1b>[27;2u <1b>[27;3u <1b>[27;4u <1b>[27;5u <1b>[27;6u <1b>[27;7u <1b>[27;8u -> notice Filter cleared, grid 0 1 -1  
 <1b>C <1b>E <1b>c <1b>e <1b>[67;3u <1b>[69;3u -> overlay PickerOverlay, notice 
 <1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
@@ -298,7 +298,7 @@ rest 3AEA2F38257C29EE
 <10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay
 <13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay
 <15> <1b><15> <1b>[85;5u <1b>[85;6u <1b>[85;7u <1b>[85;8u <1b>[117;6u <1b>[117;8u -> cmd True, notice Reading databases…
-<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed Query 1, text 0 0 , tab Results
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed [Query 1], text 0 0 , tab Results
 <1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
 [ ] <1b>[1;3C <1b>[1;4C <1b>[1;7C <1b>[1;8C <1b>[1;3D <1b>[1;4D <1b>[1;7D <1b>[1;8D <1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ <1b>[91;2u <1b>[93;2u -> tab Results
 <1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Explorer
@@ -313,7 +313,7 @@ rest 81F82C7149749A11
 <0f> <1b><0f> <1b>[79;5u <1b>[79;6u <1b>[79;7u <1b>[79;8u <1b>[111;6u <1b>[111;8u -> cmd True, overlay OpenFileOverlay
 <10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay
 <13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay
-<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed Query 1, text 0 0 , tab Results
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed [Query 1], text 0 0 , tab Results
 <1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
 [ ] <1b>[1;3C <1b>[1;4C <1b>[1;7C <1b>[1;8C <1b>[1;3D <1b>[1;4D <1b>[1;7D <1b>[1;8D <1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ <1b>[91;2u <1b>[93;2u -> tab Results
 <1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Explorer
@@ -329,7 +329,7 @@ rest EFD1D5F94425E358
 <10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay, notice 
 <13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay, notice 
 <15> <1b><15> <1b>[85;5u <1b>[85;6u <1b>[85;7u <1b>[85;8u <1b>[117;6u <1b>[117;8u -> cmd True, notice Reading databases…
-<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed Query 1, text 0 0 , tab Results, watches 0
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed [Query 1], text 0 0 , tab Results, watches 0
 <1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
 [ ] <1b>[1;3C <1b>[1;4C <1b>[1;7C <1b>[1;8C <1b>[1;3D <1b>[1;4D <1b>[1;7D <1b>[1;8D <1b>[91;2u <1b>[93;2u -> notice , tab Results
 a i <1b>[2~ <1b>[2;2~ <1b>[2;3~ <1b>[2;4~ <1b>[2;5~ <1b>[2;6~ <1b>[2;7~ <1b>[2;8~ <1b>[20;2~ -> overlay WatchPromptOverlay, notice 
@@ -385,7 +385,7 @@ rest 95EA4B4F713D8F2A
 <10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay
 <13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay
 <15> <1b><15> <1b>[85;5u <1b>[85;6u <1b>[85;7u <1b>[85;8u <1b>[117;6u <1b>[117;8u -> cmd True, notice Reading databases…
-<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed Query 1, text 0 0 , tab Results
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> focus Editor, notice Closed [Query 1], text 0 0 , tab Results
 <1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
 [ ] <1b>[1;3C <1b>[1;4C <1b>[1;7C <1b>[1;8C <1b>[1;3D <1b>[1;4D <1b>[1;7D <1b>[1;8D <1b>[18~ <1b>[18;2~ <1b>[18;3~ <1b>[18;4~ <1b>[18;5~ <1b>[18;6~ <1b>[18;7~ <1b>[18;8~ <1b>[91;2u <1b>[93;2u -> tab Results
 <1b>[17~ <1b>[17;2~ <1b>[17;3~ <1b>[17;4~ <1b>[17;5~ <1b>[17;6~ <1b>[17;7~ <1b>[17;8~ -> focus Explorer
@@ -611,7 +611,7 @@ rest 0B2993A70C962460
 <10> <1b><10> <1b>[P <1b>[1;2P <1b>[1;3P <1b>[1;4P <1b>[1;5P <1b>[1;6P <1b>[1;7P <1b>[1;8P <1b>[80;5u <1b>[80;6u <1b>[80;7u <1b>[80;8u <1b>[112;6u <1b>[112;8u -> overlay PaletteOverlay
 <13> <1b><13> <1b>[83;5u <1b>[83;6u <1b>[83;7u <1b>[83;8u <1b>[115;6u <1b>[115;8u -> cmd True, overlay SaveAsOverlay
 <15> <1b><15> <1b>[85;5u <1b>[85;6u <1b>[85;7u <1b>[85;8u <1b>[117;6u <1b>[117;8u -> cmd True, notice Reading databases…
-<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> notice Closed Query 1, text 0 0 
+<17> <1b><17> <1b>[87;5u <1b>[87;6u <1b>[87;7u <1b>[87;8u <1b>[119;6u <1b>[119;8u -> notice Closed [Query 1], text 0 0 
 <1b><18> <1b>X <1b>x <1b>[88;3u <1b>[88;7u <1b>[88;8u <1b>[120;8u -> notice The cursor is not on a * in a select list.
 <1b>M <1b>m <1b>[77;3u <1b>[77;7u <1b>[77;8u <1b>[109;7u <1b>[109;8u -> notice Runs now include the actual execution plan (it shows in the Plan tab).
 <1b>[A <1b>[1;5H <1b>[1;7H <1b>[5~ <1b>[5;3~ -> text 42 0 

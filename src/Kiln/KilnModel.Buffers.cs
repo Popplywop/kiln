@@ -33,7 +33,7 @@ internal sealed partial record KilnModel
     public int NextBufferId { get; init; } = 2;
 
     /// <summary>
-    /// Number for the next buffer that has neither a file nor a title ("Query 3"). Not the buffer's id: opening a file takes one of
+    /// Number for the next buffer that has neither a file nor a title ("[Query 3]"). Not the buffer's id: opening a file takes one of
     /// those, which would leave gaps. A closed buffer's number is not given out again.
     /// </summary>
     public int NextQueryNumber { get; init; } = 2;
@@ -158,11 +158,7 @@ internal sealed partial record KilnModel
         get
         {
             var all = AllBuffers;
-            string? KeyOf(ScriptBuffer b) => b.Opener?.Key ?? b.Info?.Server;
-            var front = KeyOf(all[ActiveIndex]);
-            // Only a buffer somewhere else than the one in front is marked, and only when there is a choice of servers at all.
             return [.. all.Select((b, i) => new BufferTab(i + 1, b.Editor.DisplayName, b.Editor.IsDirty, b.IsBusy, i == ActiveIndex, b.Info?.Database,
-                i != ActiveIndex && KeyOf(b) is { } key && key != front ? b.Opener?.Server ?? b.Info?.Server : null,
                 b.Opener?.Environment ?? ConnectionEnvironment.None, b.OpenTransactions))];
         }
     }
@@ -385,13 +381,12 @@ internal sealed partial record KilnModel
 
 /// <summary>One buffer as the tab strip and picker show it.</summary>
 /// <param name="Number">Position from 1, the number Alt+digit and <c>:b</c> use.</param>
-/// <param name="Name">File name, title, or <c>Query 1</c>.</param>
+/// <param name="Name">File name, title, or <c>[Query 1]</c>.</param>
 /// <param name="Dirty">Unsaved changes.</param>
 /// <param name="Running">A query is running, or about to be.</param>
 /// <param name="Active">The buffer in front.</param>
 /// <param name="Database">The database its session is in.</param>
-/// <param name="OtherServer">The server it is on, when that is not the server of the buffer in front; null otherwise.</param>
 /// <param name="Env">The connection's environment tag.</param>
 /// <param name="Transactions">Transactions open on its session.</param>
-internal sealed record BufferTab(int Number, string Name, bool Dirty, bool Running, bool Active, string? Database = null, string? OtherServer = null,
+internal sealed record BufferTab(int Number, string Name, bool Dirty, bool Running, bool Active, string? Database = null,
     ConnectionEnvironment Env = ConnectionEnvironment.None, int Transactions = 0);

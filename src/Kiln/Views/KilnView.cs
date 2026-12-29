@@ -72,7 +72,8 @@ internal static class KilnView
     {
         var e = m.Editor;
         var boxed = m.Layout.Boxed;
-        var inner = boxed ? m.Layout.EditorInnerRows : rows;
+        var gap = m.TabGapRows;
+        var inner = (boxed ? m.Layout.EditorInnerRows : rows) - gap;
         var bar = m.FindBarRows;
         var vim = e.SyncedVim;
         var matches = Matches(m);
@@ -105,11 +106,13 @@ internal static class KilnView
         if (bar > 0 && m.Find is { } find)
             body = new Container(Axis.Vertical, [text, .. FindBar.Render(m, find, e, focused, bar)]) { Height = SizeConstraint.Fixed(inner) };
         if (!boxed) return body;
+        if (gap > 0)
+            body = new Container(Axis.Vertical, [new TextBlock("") { Height = SizeConstraint.Fixed(gap) }, body]) { Height = SizeConstraint.Fixed(inner + gap) };
 
         // The box is the pane's chrome: the border colour says where the keys go, and the top edge says
         // what is in it. One buffer shows its file name and dirty marker; several show a strip of tabs
         // with the database of the one in front at the right-hand end.
-        var title = $" {e.DisplayName}{(e.IsDirty ? "*" : "")} ";
+        var title = $" {e.DisplayName}{(e.IsDirty ? " ●" : "")} ";
         var box = new BorderBox(title, body, Theming.EnvBorder(m.Env, focused)) { Height = SizeConstraint.Fixed(rows) };
         if (m.Buffers.Count < 2)
         {

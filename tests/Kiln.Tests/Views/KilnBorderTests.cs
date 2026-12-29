@@ -49,8 +49,8 @@ public class KilnBorderTests
     public void A_dirty_buffer_says_so_in_the_title()
     {
         var m = (KilnModel)Model().Update(new KeyMsg(ConsoleKey.C, 'c')).Model;
-        Assert.Contains("demo.sql*", Draw(m)[0]);
-        Assert.DoesNotContain("*", Draw(Model())[0]);
+        Assert.Contains("demo.sql ●", Draw(m)[0]);
+        Assert.DoesNotContain("●", Draw(Model())[0]);
     }
 
     [Fact]

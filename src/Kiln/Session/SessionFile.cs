@@ -31,7 +31,7 @@ internal sealed record SessionBuffer
     /// <summary>The file the buffer was loaded from or saved to; null for a buffer that has none.</summary>
     public string? Path { get; init; }
 
-    /// <summary>The number the buffer is named by ("Query 3"); 0 when it has a file or a title, and in a file an older Kiln wrote.</summary>
+    /// <summary>The number the buffer is named by ("[Query 3]"); 0 when it has a file or a title, and in a file an older Kiln wrote.</summary>
     public int QueryNumber { get; init; }
 
     /// <summary>Cursor row, 0-based.</summary>

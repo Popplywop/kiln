@@ -227,7 +227,7 @@ public class FindTests
         var withBar = Send(Searching(InMain("a", "/w/a.sql"), "a"), Key(ConsoleKey.N, 'n', ctrl: true));
         Assert.Null(withBar.Find);
         Assert.Equal("", withBar.Editor.FullText);
-        Assert.Equal(withBar.Layout.EditorInnerRows, Frame.Settle(withBar).Editor.Viewport);
+        Assert.Equal(withBar.Layout.EditorInnerRows - withBar.TabGapRows, Frame.Settle(withBar).Editor.Viewport);
     }
 
     // ── Replacing ────────────────────────────────────────────────────────────

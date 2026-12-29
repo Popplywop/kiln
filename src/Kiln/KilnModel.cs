@@ -177,6 +177,12 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
     /// <summary>Rows the find bar takes off the bottom of the editor pane: one, two with the replace row, none while closed or the pane is too small.</summary>
     public int FindBarRows => Find is null ? 0 : Math.Min(Find.Replacing ? 2 : 1, Math.Max(0, Layout.EditorInnerRows - 1));
 
+    /// <summary>
+    /// Blank rows between the buffer tabs and the text, so the first line does not sit against the tabs. None without tabs, or in a
+    /// pane at its smallest, where the row is worth more as text.
+    /// </summary>
+    public int TabGapRows => Layout.Boxed && Buffers.Count > 1 && Layout.EditorInnerRows > PaneLayout.MinPaneRows ? 1 : 0;
+
     /// <summary>The model with every pane's viewport recomputed from the window size and layout.</summary>
     public KilnModel Relayout()
     {

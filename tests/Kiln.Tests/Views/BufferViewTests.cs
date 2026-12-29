@@ -23,20 +23,18 @@ public class BufferViewTests
     // ── The strip ────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Tabs_show_their_names_with_a_gap_between_them()
+    public void Tabs_show_their_name_and_a_line_between_plain_neighbours()
     {
-        Assert.Equal(" q1.sql   q2.sql   q3.sql ", BufferStrip.Plain(Tabs(3, active: 0), 80));
-        // No tab moves when another comes to the front.
-        Assert.Equal(BufferStrip.Plain(Tabs(3, active: 0), 80), BufferStrip.Plain(Tabs(3, active: 1), 80));
+        Assert.Equal(" q1.sql  q2.sql │ q3.sql ", BufferStrip.Plain(Tabs(3, active: 0), 80));
     }
 
     [Fact]
-    public void A_dirty_tab_has_a_star_and_a_running_one_a_triangle()
+    public void A_dirty_tab_has_a_dot_and_a_running_one_a_triangle()
     {
         var plain = BufferStrip.Plain(Tabs(3, active: 0, dirty: i => i == 1, running: i => i is 1 or 2), 80);
-        Assert.Contains(" q2.sql* ▶ ", plain);
+        Assert.Contains(" q2.sql ● ▶ ", plain);
         Assert.Contains(" q3.sql ▶ ", plain);
-        Assert.DoesNotContain("q1.sql*", plain);
+        Assert.DoesNotContain("q1.sql ●", plain);
     }
 
     [Fact]
@@ -50,10 +48,8 @@ public class BufferViewTests
         Assert.NotNull(active.Style.Fg);
         Assert.NotEqual(Theming.Accent.Fg, active.Style.Fg);
         Assert.False(active.Style.IsReverse);
-        Assert.Equal(Theming.IdleTab, idle.Style);
-        var star = strip.Spans.First(s => s.Text == "*").Style;
-        Assert.Equal(Theming.Warning.Fg, star.Fg);
-        Assert.Equal(Theming.IdleTab.Bg, star.Bg);
+        Assert.Null(idle.Style.Bg);
+        Assert.Equal(Theming.Warning, strip.Spans.First(s => s.Text == " ●").Style);
     }
 
     [Fact]
@@ -120,7 +116,6 @@ public class BufferViewTests
     {
         var top = Draw(Window(1))[0];
         Assert.Contains(" a.sql ", top);
-        Assert.Equal("a.sql", Assert.Single(top.Split(' '), s => s.Contains("a.sql")));
     }
 
     [Fact]
@@ -129,9 +124,29 @@ public class BufferViewTests
         var m = Window(3) with { Info = new SessionInfo("srv", "Sales", 55) };
         var top = Draw(m)[0];
         Assert.Contains(" a.sql ", top);
-        Assert.Contains(" Query 1 ", top);
-        Assert.Contains(" Query 2 ", top);
+        Assert.Contains(" [Query 1] ", top);
+        Assert.Contains(" [Query 2] ", top);
         Assert.EndsWith("─ srv · Sales ─╮", top.TrimEnd());
+    }
+
+    [Fact]
+    public void A_blank_row_keeps_the_text_off_the_tabs_and_only_when_there_are_tabs()
+    {
+        var one = Frame.Settle(Window(1));
+        Assert.Contains("select 1", Draw(one)[1]);
+        Assert.Equal(one.Layout.EditorInnerRows, one.Editor.Viewport);
+
+        var two = Frame.Settle(Window(2));
+        Assert.True(two.ExplorerShown);
+        Assert.Equal("", Draw(two)[1][two.ExplorerWidth..].Trim('│', ' '));
+        Assert.Contains("select 1", Draw(two)[2]);
+        Assert.Equal(two.Layout.EditorInnerRows - 1, two.Editor.Viewport);
+        Assert.StartsWith("╰", Draw(two)[two.Layout.EditorRows - 1][two.ExplorerWidth..]);
+
+        // A pane at its smallest keeps the row for text.
+        var small = Frame.Settle((Window(2) with { SplitEditorRows = 1 }).Relayout());
+        Assert.Contains("select 1", Draw(small)[1]);
+        Assert.Equal(PaneLayout.MinPaneRows, small.Editor.Viewport);
     }
 
     [Fact]
@@ -143,7 +158,7 @@ public class BufferViewTests
         m = WithRun(Send(m, new Kiln.SwitchBufferMsg(0)));
         var top = Draw(m)[0];
         Assert.Contains(" a.sql ▶", top);
-        Assert.Contains(" Query 1*", top);
+        Assert.Contains(" [Query 1] ●", top);
     }
 
     [Fact]

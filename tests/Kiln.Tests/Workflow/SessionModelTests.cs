@@ -172,8 +172,8 @@ public sealed class SessionModelTests : IDisposable
         Store().Save(m.SessionNow());
 
         var back = InMain().WithRestored(SessionRestorer.Restore(Store(), out _)!);
-        Assert.Equal(["Query 1", "Query 3"], back.Tabs.Select(t => t.Name));
-        Assert.Equal("Query 4", Send(back, new NewBufferMsg()).Editor.DisplayName);
+        Assert.Equal(["[Query 1]", "[Query 3]"], back.Tabs.Select(t => t.Name));
+        Assert.Equal("[Query 4]", Send(back, new NewBufferMsg()).Editor.DisplayName);
     }
 
     [Fact]

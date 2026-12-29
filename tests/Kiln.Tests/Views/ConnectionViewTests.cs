@@ -60,16 +60,12 @@ public class ConnectionViewTests
     // ── Tabs ─────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void A_tab_on_another_server_than_the_one_in_front_says_which()
+    public void Tabs_name_no_server_even_when_the_buffers_are_on_different_ones()
     {
         var m = Elsewhere(Window());
-        var top = Draw(m)[0];
-        Assert.Contains(" Query 1 @localhost ", top);
-        Assert.DoesNotContain("Query 2 @", top, StringComparison.Ordinal);
-
-        var back = Draw(Send(m, new Kiln.SwitchBufferMsg(0)))[0];
-        Assert.Contains(" Query 2 @127.0.0.1 ", back);
-        Assert.DoesNotContain("Query 1 @", back, StringComparison.Ordinal);
+        // The tabs are the same whichever is in front; its server is at the right-hand end.
+        Assert.Contains(" [Query 1]  [Query 2] ─", Draw(m)[0]);
+        Assert.Contains(" [Query 1]  [Query 2] ─", Draw(Send(m, new Kiln.SwitchBufferMsg(0)))[0]);
     }
 
     [Fact]
@@ -77,13 +73,6 @@ public class ConnectionViewTests
     {
         var top = Draw(NewBuffer(Window()))[0];
         Assert.DoesNotContain("@", top, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void A_long_server_name_is_cut_in_the_tab()
-    {
-        var m = NewBuffer(Window()) with { Opener = new SessionOpener("Server=a-rather-long-host-name.example.com;User Id=u;Password=never-used", "far"), Info = new SessionInfo("a-rather-long-host-name.example.com", "Hr", 0) };
-        Assert.Contains(" @a-rather-lo… ", Draw(Send(m, new Kiln.SwitchBufferMsg(0)))[0]);
     }
 
     // ── Status bar ───────────────────────────────────────────────────────────
