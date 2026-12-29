@@ -28,6 +28,7 @@ internal sealed partial record KilnModel
         ReferenceTargetMsg found => OnReferenceTarget(found, inFront: true),
         ReferenceTargetFailedMsg failed => failed.Asked == Results.References.Asked ? Say("No references: " + failed.Error, error: true) : this,
         ReferencesFoundMsg found => WithReferences(Results.References.Added(found.SearchId, found.Found)),
+        ReferencesReachedMsg reached => WithReferences(Results.References.Reached(reached.SearchId, reached.Progress)),
         ReferencesEndedMsg ended => WithReferences(Results.References.Ended(ended.SearchId, ended.End, ended.Error)),
         RegionChangedMsg { FocusKey: ReferencesView.TreeKey } region => WithReferences(Results.References.WithViewport(region.Region.Height)),
         FocusRequestedMsg { Key: ReferencesView.TreeKey } when Overlay is null => (this with { Focus = Pane.Results }).Relayout(),
@@ -38,24 +39,30 @@ internal sealed partial record KilnModel
 
     private Step References(NameTarget target)
     {
-        if (target.Kind == TargetKind.Linked) return Say($"{target.Text} is on a linked server; references are looked for in this database only.");
+        if (target.Kind == TargetKind.Linked) return Say($"{target.Text} is on a linked server; references are looked for in this server's databases only.");
         if (target.Kind == TargetKind.Alias) return Say($"{target.Text} is made by the query itself (a CTE, derived table or temp table): nothing else refers to it.");
         if (target.Kind == TargetKind.Column && target.Object is null) return Say($"{target.Text} is a column of something the query makes up: nothing else refers to it.");
-        if (target.Database is { } database && CurrentDatabase is { } current && !string.Equals(database, current, StringComparison.OrdinalIgnoreCase))
-            return Say($"{target.Text} is in {database}; references are looked for in this buffer's database ({current}) only.");
-        // A column's references are its table's, for now.
-        var (schema, name) = target is { Kind: TargetKind.Column, Object: { } owner } ? (owner.Schema, owner.Name) : (target.Schema ?? target.Routine?.Schema ?? target.Object?.Schema, target.Name);
-        return name.Length == 0 ? Say("No name to look up here.") : AskReferences(CurrentDatabase, schema, name, ServerKey);
+        var database = target.Database ?? CurrentDatabase;
+        if (target is { Kind: TargetKind.Column, Object: { } owner }) return AskReferences(database, owner.Schema, owner.Name, target.Name, ServerKey);
+        return target.Name.Length == 0 ? Say("No name to look up here.") : AskReferences(database, target.Schema ?? target.Routine?.Schema ?? target.Object?.Schema, target.Name, null, ServerKey);
     }
+
+    // `Orders.Status`: a schema and an object as far as the names go, unless there is no such object and Orders is a table with that column.
+    private NameTarget AsColumn(NameTarget target) =>
+        target is { Kind: TargetKind.Object, Remote: false, Schema: { Length: > 0 } table }
+        && CurrentSchema?.FindObject(null, table) is { } o && o.Columns.FirstOrDefault(c => string.Equals(c.Name, target.Name, StringComparison.OrdinalIgnoreCase)) is { } column
+            ? target with { Kind = TargetKind.Column, Object = o, Column = column, Name = column.Name } : target;
 
     private Step ExplorerReferences()
     {
-        if (Explorer.Selected is not { IsObject: true, Name: { } name, Database: { } database } node) return Say("Select a table, view, procedure, function or trigger in the explorer first.");
+        if (Explorer.Selected is { Kind: ExplorerKind.Column, Name: { } column, Database: { } from } && Explorer.OwnerOf(Explorer.Selected.Id) is { Name: { } table } owner)
+            return AskReferences(from, owner.Schema, table, column, owner.ServerKey);
+        if (Explorer.Selected is not { IsObject: true, Name: { } name, Database: { } database } node) return Say("Select a table, view, procedure, function, trigger or column in the explorer first.");
         // A trigger of the database has no schema, and one of a table has its table's, which its node does not say.
-        return AskReferences(database, node.Kind == ExplorerKind.Trigger ? null : node.Schema, name, node.ServerKey);
+        return AskReferences(database, node.Kind == ExplorerKind.Trigger ? null : node.Schema, name, null, node.ServerKey);
     }
 
-    private Step AskReferences(string? database, string? schema, string name, string? serverKey)
+    private Step AskReferences(string? database, string? schema, string name, string? column, string? serverKey)
     {
         if (CatalogFor(serverKey) is not { } catalog || database is null) return Say("Not connected.", error: true);
         var (buffer, asked) = (ActiveId, Results.References.Asked + 1);
@@ -63,14 +70,15 @@ internal sealed partial record KilnModel
         {
             try
             {
-                return (IMsg)new ReferenceTargetMsg(buffer, asked, serverKey, catalog, await catalog.FindReferenceTargetAsync(database, schema, name, ct).ConfigureAwait(false));
+                return (IMsg)new ReferenceTargetMsg(buffer, asked, serverKey, catalog, await catalog.FindReferenceTargetAsync(database, schema, name, column, ct).ConfigureAwait(false));
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 return new ReferenceTargetFailedMsg(buffer, asked, e.Message);
             }
         });
-        return (WithReferences(Results.References with { Asked = asked }).Say($"Looking up {(schema is { Length: > 0 } ? schema + "." : "")}{name}…"), cmd);
+        var what = (schema is { Length: > 0 } ? schema + "." : "") + name + (column is null ? "" : "." + column);
+        return (WithReferences(Results.References with { Asked = asked }).Say($"Looking up {what}…"), cmd);
     }
 
     // The tab comes to the front of the buffer that asked; the keyboard only goes to it when that buffer is the one in front.
@@ -103,9 +111,9 @@ internal sealed partial record KilnModel
         if (Results.References.Selected is not { Found.Reference: { } reference, Search.Direction: var direction }) return this;
         var o = reference.Object;
         if (!o.HasDefinition)
-            return Say(o.Id is null ? $"{o.DisplayName} is not in {Results.References.Target!.Database}, so it cannot be opened from here." : $"A {o.Description} has no definition to open: {o.DisplayName}.");
+            return Say(o.Id is null ? $"{o.DisplayName} was not found in {o.Database}, so there is nothing to open." : $"A {o.Description} has no definition to open: {o.DisplayName}.");
         // What an object uses is opened itself; the line is where it is used, in the object above it.
-        var place = direction == ReferenceDirection.ReferencedBy ? new DefinitionPlace(reference.Line, reference.Through, reference.Column) : new DefinitionPlace(0, null, null);
+        var place = direction == ReferenceDirection.ReferencedBy ? new DefinitionPlace(reference.Line, reference.Through, reference.Column ?? Results.References.Selected.Search.Target.Column) : new DefinitionPlace(0, null, null);
         var serverKey = Results.References.ServerKey;
         if (IndexOfDefinition(o, serverKey) is var open and >= 0)
         {

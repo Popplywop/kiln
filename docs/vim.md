@@ -27,7 +27,7 @@ They apply to the editor, and [move around](#in-the-results-and-the-explorer) th
 | `0` `$` | First, last column | |
 | Ctrl+D, Ctrl+U | Half a page down, up | Half a page down, up |
 
-Counts work with `j`, `k`, `gg` and `G` (`5j`, `20G`), and with `h` and `l` in the grid. The other results tabs move with the same keys; on the Plan and References tabs, Ctrl+D and Ctrl+U scroll the box beside the tree.
+Counts work with `j`, `k`, `gg` and `G` (`5j`, `20G`), and with `h` and `l` in the grid. The other results tabs move with the same keys; on the Plan and References tabs, Ctrl+D and Ctrl+U scroll what is beside the tree.
 
 Every other key does what it does [without Vim](keys.md): `/` filters, and `n` in the explorer opens a new query.
 
@@ -94,7 +94,7 @@ Keys you [set yourself](keys.md#change-a-key) follow the same rule: Vim's come f
 | `:connect name`, `:use db` | Change server, change database |
 | `:env prod` | Tag the connection |
 | `:def name`, `:peek name` | Open or peek at a definition |
-| `:refs name` | Find references; without a name, to what is under the cursor |
+| `:refs name` | Find references, to an object or a column (`:refs Orders.Total`); without a name, to what is under the cursor |
 | `:fmt`, `:snippet name` | Format, insert a snippet |
 | `:activity` | Activity monitor |
 | `:keys` | Every command and its keys |

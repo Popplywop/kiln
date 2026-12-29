@@ -81,7 +81,7 @@ internal static class KeyCommands
         InExplorer("explorer.selectTopAndRun", KilnKeys.ExplorerSelectRun, new ExplorerSelectMsg(true), c => CanSelect(c.Node)),
         InExplorer("explorer.scriptCreate", KilnKeys.ExplorerScript, new ExplorerScriptMsg(), c => CanScript(c.Node)),
         InExplorer("explorer.modify", KilnKeys.ExplorerModify, new ExplorerModifyMsg(), c => CanModify(c.Node)),
-        InExplorer("explorer.findReferences", KilnKeys.ExplorerReferences, new ExplorerReferencesMsg(), c => CanScript(c.Node) && !c.NodeOffDatabase),
+        InExplorer("explorer.findReferences", KilnKeys.ExplorerReferences, new ExplorerReferencesMsg(), c => (CanScript(c.Node) || c.Node == ExplorerKind.Column) && !c.NodeOffDatabase),
         InExplorer("explorer.newQuery", KilnKeys.ExplorerNewQuery, new ExplorerNewQueryMsg(), c => c.Node is not null),
         InExplorer("explorer.insertName", KilnKeys.ExplorerInsert, new ExplorerInsertNameMsg(), c => CanName(c.Node)),
         InExplorer("explorer.useDatabase", KilnKeys.ExplorerUse, new ExplorerUseMsg(), CanUse),

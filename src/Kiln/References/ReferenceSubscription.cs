@@ -25,7 +25,7 @@ internal static class ReferenceSubscription
 
     /// <summary>The subscription for <paramref name="search"/> of the buffer <paramref name="bufferId"/>.</summary>
     public static ISub Create(CatalogClient catalog, int bufferId, ReferenceSearch search) =>
-        ct => Stream(token => catalog.FindReferencesAsync(search.Target, search.Direction, token), bufferId, search.Id, ct);
+        ct => Stream(token => search.Elsewhere ? catalog.FindReferencesElsewhereAsync(search.Target, token) : catalog.FindReferencesAsync(search.Target, search.Direction, token), bufferId, search.Id, ct);
 
     internal static async IAsyncEnumerable<IMsg> Stream(Func<CancellationToken, IAsyncEnumerable<ReferenceEvent>> find, int bufferId, int searchId, [EnumeratorCancellation] CancellationToken ct)
     {
@@ -46,10 +46,12 @@ internal static class ReferenceSubscription
                     found.Clear();
                     due = Task.Delay(BatchEvery, ct);
                 }
+                SearchingDatabase? reached = null;
                 try
                 {
                     if (!await next.ConfigureAwait(false)) break;
                     if (events.Current is ReferencesSearched over) end = over;
+                    else if (events.Current is SearchingDatabase database) reached = database;
                     else found.AddRange(await Task.Run(() => Coloured(events.Current), ct).ConfigureAwait(false));
                 }
                 catch (Exception e)
@@ -58,6 +60,7 @@ internal static class ReferenceSubscription
                 }
                 // Nobody is listening any more, and the driver reports a cancelled read as an error of its own.
                 if (ct.IsCancellationRequested) yield break;
+                if (reached is not null) yield return new ReferencesReachedMsg(bufferId, searchId, $"{reached.Database} ({reached.Number} of {reached.Count})");
             }
         }
         finally

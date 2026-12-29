@@ -65,8 +65,8 @@ internal static class ReferencesView
     /// <summary>The summary the results box carries on its top edge while the tab is in front.</summary>
     public static string Title(ReferencesState state)
     {
-        var hidden = state.Searches.GetValueOrDefault(ReferencesState.ReferencedBy)?.End?.Hidden ?? 0;
-        return $" {state.Target!.DisplayName} in {state.Target.Database}"
+        var hidden = new[] { ReferencesState.ReferencedBy, ReferencesState.Elsewhere }.Sum(root => state.Searches.GetValueOrDefault(root)?.End?.Hidden ?? 0);
+        return $" {state.Target!.Title} in {state.Target.Database}"
             + (state.Searching ? " · searching…" : "")
             + (hidden > 0 ? $" · {Modules(hidden)} skipped" : "")
             + (state.Searches.Values.Any(s => s.End is { DependenciesReadable: false }) ? " · text only" : "") + " ";
@@ -77,7 +77,7 @@ internal static class ReferencesView
     {
         var (name, use) = state.Selected is { Found.Reference: { } r }
             ? (r.Line > 0 ? Place(r, state) : r.Object.DisplayName, string.Join(" · ", new[] { ReferenceTree.Usage(r), r.Line > 0 ? "line " + r.Line.ToString(CultureInfo.InvariantCulture) : "" }.Where(p => p.Length > 0)))
-            : (state.Target!.DisplayName, "");
+            : (state.Target!.Title, "");
         var end = use + (above || below ? (use.Length > 0 ? "  " : "") + (above ? "▲" : " ") + (below ? "▼" : " ") : "");
         var (lead, fill) = geometry.SideBySide ? (" ", ' ') : ("── ", '─');
         name = TextUtils.TruncateToWidth(name, Math.Max(0, geometry.CodeWidth - lead.Length - 1));
@@ -108,19 +108,24 @@ internal static class ReferencesView
         {
             if (r.Line == 0) return ([.. code.Lines.Select(l => new StyledText([new StyledSpan(" "), .. l.Spans]))], 0);
             var digits = (code.FirstLine + code.Lines.Count - 1).ToString(CultureInfo.InvariantCulture).Length;
+            // A name further along than there is room for is brought into view; the lines around it stay, for their indentation to be read.
+            var room = width - digits - 3;
+            var cut = found.Match.Start + found.Match.Length > room ? Math.Max(0, found.Match.Start - room / 2) : 0;
+            var match = found.Match with { Start = found.Match.Start - cut + (cut > 0 ? 1 : 0) };
             return ([.. code.Lines.Select((line, i) =>
             {
                 var number = code.FirstLine + i;
                 var label = number.ToString(CultureInfo.InvariantCulture).PadLeft(digits) + "  ";
                 return number == r.Line
-                    ? Band([new StyledSpan("▌", Theming.Accent), new StyledSpan(label, Theming.Accent), .. Marked(line, found.Match)], width)
+                    ? Band([new StyledSpan("▌", Theming.Accent), new StyledSpan(label, Theming.Accent), .. Marked(Without(line, cut), match)], width)
                     : new StyledText([new StyledSpan(" " + label, Theming.Muted), .. line.Spans]);
             })], r.Line - code.FirstLine);
         }
         var text = r switch
         {
             { Hidden: true } => "Its definition is encrypted, or hidden from this sign-in, so there is no line to show.",
-            { Group: ReferenceGroup.Elsewhere } => "It is in another database. Only this one is looked through.",
+            { Group: ReferenceGroup.Elsewhere, Through: not null } => "It is on a linked server, which is not looked into.",
+            { Group: ReferenceGroup.Elsewhere, Object.Id: null } => $"It was not found in {r.Object.Database}: there is no such object, or this sign-in may not see it.",
             { Group: ReferenceGroup.Missing } => "There is nothing by this name in the database.",
             _ when node.Search.Status == SearchStatus.Running => "Reading…",
             _ => "The server has a record of this reference, but its text does not show where.",
@@ -130,6 +135,20 @@ internal static class ReferencesView
 
     private static List<StyledText> Said(IEnumerable<StyledText> lines, int width) =>
         [.. lines.SelectMany(l => PlanView.Wrap(l, Math.Max(1, width - 2))).Select(l => new StyledText([new StyledSpan(" "), .. l.Spans]))];
+
+    // A line from its character `cut` on, with a mark for what is left out.
+    private static StyledText Without(StyledText line, int cut)
+    {
+        if (cut == 0) return line;
+        var spans = new List<StyledSpan> { new("…", Theming.Muted) };
+        foreach (var span in line.Spans)
+        {
+            var gone = Math.Min(cut, span.Text.Length);
+            cut -= gone;
+            if (gone < span.Text.Length) spans.Add(span with { Text = span.Text[gone..] });
+        }
+        return new StyledText(spans);
+    }
 
     // The line of the reference, across the whole width.
     private static StyledText Band(IReadOnlyList<StyledSpan> spans, int width)
@@ -158,9 +177,13 @@ internal static class ReferencesView
     {
         static StyledText Line(string text, Style? style = null) => new([new StyledSpan(text, style ?? Style.Default)]);
         var inward = search.Direction == ReferenceDirection.ReferencedBy;
-        yield return Line($"{(inward ? "What refers to" : "What is used by")} the {search.Target.Description} {search.Target.DisplayName}, in {search.Target.Database}.");
+        var what = search.Target.Column is null ? $"the {search.Target.Description} {search.Target.DisplayName}" : $"the column {search.Target.Title}";
+        yield return Line(search.Elsewhere ? $"What refers to {what} from the other databases on this server." : $"{(inward ? "What refers to" : "What is used by")} {what}, in {search.Target.Database}.");
         switch (search.Status)
         {
+            case SearchStatus.Waiting:
+                yield return Line("Not searched yet. Opening this row reads through every database you can open, one after another, which can take a while on a large server.", Theming.Muted);
+                yield break;
             case SearchStatus.Running:
                 yield return Line($"Searching the text of procedures, views, functions and triggers… {m.Press(KeyCommands.Cancel)} stops.", Theming.Muted);
                 yield break;
@@ -173,10 +196,13 @@ internal static class ReferencesView
         }
         if (search.End is not { } end) yield break;
         if (end.Hidden > 0)
-            yield return Line(inward ? $"{Modules(end.Hidden)} skipped: encrypted, or hidden from this sign-in." : "Its definition is encrypted, or hidden from this sign-in, so its text was not searched.", Theming.Warning);
+            yield return Line(inward || search.Elsewhere ? $"{Modules(end.Hidden)} skipped: encrypted, or hidden from this sign-in." : "Its definition is encrypted, or hidden from this sign-in, so its text was not searched.", Theming.Warning);
         if (!end.DependenciesReadable)
             yield return Line("This sign-in cannot read the server's record of dependencies, so only the text was searched: no constraints or computed columns. It takes SELECT and VIEW DEFINITION on the database.", Theming.Warning);
+        if (end.Unsearched.Count > 0)
+            yield return Line($"Not searched, being offline or closed to this sign-in: {string.Join(", ", end.Unsearched)}.", Theming.Warning);
         if (!end.SeesAllObjects) yield return Line("Objects this sign-in may not see are missing from the list.", Theming.Warning);
+        if (inward && search.Target.Column is not null) yield return Line("Where it could be another table's column, it is under Possible matches.", Theming.Muted);
         yield return Line("Names put together at run time cannot be found.", Theming.Muted);
         if (ReferenceEquals(state.Selected?.Search, search)) yield return Line($"{m.Press(KeyCommands.OpenReference)} on an object opens it.", Theming.Muted);
     }

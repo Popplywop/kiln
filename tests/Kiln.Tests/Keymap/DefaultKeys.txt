@@ -2598,15 +2598,13 @@ help: s select · S select + run · c script · d references · n new query · i
 + help: n new query · u use · r refresh · / filter · F6 pane · ctrl+q quit
 ## Explorer, on a Column
 - ExplorerScriptMsg { }: c
-- ExplorerReferencesMsg { }: d
 - ExplorerSelectMsg { Run = False }: s
 - ExplorerSelectMsg { Run = True }: shift+s
 - palette: s | explorer: SELECT TOP 1000 | ExplorerSelectMsg { Run = False }
 - palette: S | explorer: SELECT TOP 1000 and run | ExplorerSelectMsg { Run = True }
 - palette: c | explorer: script CREATE | ExplorerScriptMsg { }
-- palette: d | explorer: find references | ExplorerReferencesMsg { }
 - help: s select · S select + run · c script · d references · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
-+ help: n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
++ help: d references · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
 ## Explorer, on a Index
 - ExplorerScriptMsg { }: c
 - ExplorerReferencesMsg { }: d
@@ -2894,4 +2892,4 @@ help: s select · S select + run · c script · d references · n new query · i
 + help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · shift+F9 watch · esc cancel step · F6 pane · F7 tab
 
 # 4480 combinations
-69BDA85780087DD37BB9D017B8FA23DDE9C4BEFDD4CA4AFDDD7BD505BB2B8509
+ABA32095AB32178311DE29C3132A6A0F5657057C5809E65E64F41F7F69826EC8

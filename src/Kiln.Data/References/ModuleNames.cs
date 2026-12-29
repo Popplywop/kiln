@@ -29,7 +29,7 @@ public sealed record NameUse(string? Server, string? Database, string? Schema, s
 /// what is not a literal. When that parses it is searched like code; when it does not, being a piece of a statement, its words are.
 /// </para>
 /// </summary>
-public static class ModuleNames
+public static partial class ModuleNames
 {
     // Strings in strings in strings: deeper than anything written by hand.
     private const int MaxDepth = 8;
@@ -61,7 +61,7 @@ public static class ModuleNames
         }
     }
 
-    private sealed class Search(string module, string? lookFor, bool quotedIdentifiers)
+    private sealed partial class Search(string module, string? lookFor, bool quotedIdentifiers, ColumnLook? column = null)
     {
         // What stands in a joined string for the parts that are not literals. No name can be it, since it is a variable's.
         private const string Unknown = "@p";
@@ -74,10 +74,12 @@ public static class ModuleNames
         public void Module()
         {
             var piece = new Piece(module, null, ReferenceSource.Code, 0);
-            if (Parse(module) is { } parsed) parsed.Accept(new Visitor(this, piece));
+            if (Parse(module) is { } parsed) parsed.Accept(Reader(piece));
             // The server took it and the parser did not (syntax newer than it): the words are still there.
             else Words(piece, reads: true, all: true);
         }
+
+        private PieceVisitor Reader(Piece piece) => column is null ? new Visitor(this, piece) : new ColumnVisitor(this, piece, column);
 
         public void Add(Piece piece, int offset, IReadOnlyList<string?> parts, ReferenceUsage usage, ReferenceSource? source = null)
         {
@@ -137,7 +139,7 @@ public static class ModuleNames
             var reads = runs || (first.Kind == Kind.Word && Starters.Contains(first.Text));
             if (reads && Parse(piece.Text) is { } parsed)
             {
-                parsed.Accept(new Visitor(this, piece));
+                parsed.Accept(Reader(piece));
                 return;
             }
             Words(piece, reads, runs);
@@ -158,6 +160,7 @@ public static class ModuleNames
         /// </summary>
         private void Words(Piece piece, bool reads, bool all)
         {
+            if (column is not null) { ColumnWords(piece, reads, column); return; }
             if (!reads)
             {
                 // Prose, where a quote is an apostrophe: there is nothing to read, only the word to find.
@@ -167,27 +170,10 @@ public static class ModuleNames
             var tokens = Lex(piece.Text);
             for (var i = 0; i < tokens.Count; i++)
             {
-                if (tokens[i].Kind == Kind.String)
-                {
-                    var (text, map) = (new StringBuilder(), new List<int>());
-                    Decode(piece, tokens[i].Start, tokens[i].End, text, map);
-                    String(new Piece(text.ToString(), [.. map], ReferenceSource.Dynamic, piece.Depth + 1), runs: false);
-                    continue;
-                }
+                if (tokens[i].Kind == Kind.String) { Inner(piece, tokens[i]); continue; }
                 if (!tokens[i].IsName || (i > 0 && tokens[i - 1].Is('.'))) continue;
 
-                var parts = new List<string?> { tokens[i].Text };
-                var starts = new List<int> { tokens[i].Start };
-                var last = i;
-                while (last + 1 < tokens.Count && tokens[last + 1].Is('.'))
-                {
-                    // `db..name` leaves the schema out.
-                    if (last + 2 < tokens.Count && tokens[last + 2].Is('.')) { parts.Add(null); starts.Add(tokens[last + 2].Start); last++; continue; }
-                    if (last + 2 >= tokens.Count || !tokens[last + 2].IsName) break;
-                    parts.Add(tokens[last + 2].Text);
-                    starts.Add(tokens[last + 2].Start);
-                    last += 2;
-                }
+                var (parts, starts, last) = Dotted(tokens, i);
                 var (placed, usage) = Place(tokens, i, last);
                 if (placed) { Add(piece, starts[^1], parts, usage); continue; }
                 // Not where a name is expected: a column of the table (`Orders.Id`), or a word that is only spelled like it.
@@ -195,6 +181,32 @@ public static class ModuleNames
                 if (at < 0 || (tokens[i].Kind == Kind.Word && parts.Count == 1 && Starters.Contains(tokens[i].Text))) continue;
                 Add(piece, starts[at], parts[..(at + 1)], ReferenceUsage.Unknown, all || at > 0 ? null : ReferenceSource.Possible);
             }
+        }
+
+        // A string among the words.
+        private void Inner(Piece piece, Token token)
+        {
+            var (text, map) = (new StringBuilder(), new List<int>());
+            Decode(piece, token.Start, token.End, text, map);
+            String(new Piece(text.ToString(), [.. map], ReferenceSource.Dynamic, piece.Depth + 1), runs: false);
+        }
+
+        // The name that starts at a token: its parts, where each starts, and its last token.
+        private static (List<string?> Parts, List<int> Starts, int Last) Dotted(List<Token> tokens, int first)
+        {
+            var parts = new List<string?> { tokens[first].Text };
+            var starts = new List<int> { tokens[first].Start };
+            var last = first;
+            while (last + 1 < tokens.Count && tokens[last + 1].Is('.'))
+            {
+                // `db..name` leaves the schema out.
+                if (last + 2 < tokens.Count && tokens[last + 2].Is('.')) { parts.Add(null); starts.Add(tokens[last + 2].Start); last++; continue; }
+                if (last + 2 >= tokens.Count || !tokens[last + 2].IsName) break;
+                parts.Add(tokens[last + 2].Text);
+                starts.Add(tokens[last + 2].Start);
+                last += 2;
+            }
+            return (parts, starts, last);
         }
 
         // Whether the name at tokens [first..last] is where a statement names an object, and what the statement does with it.
@@ -331,16 +343,73 @@ public static class ModuleNames
 
     // ── What parses ──────────────────────────────────────────────────────────
 
+    // What reading names and reading columns have in common: the strings, each read once and with what it is joined to.
+    private abstract class PieceVisitor(Search search, Piece piece) : TSqlFragmentVisitor
+    {
+        protected Search Search { get; } = search;
+
+        protected Piece Piece { get; } = piece;
+
+        // Nodes that have been dealt with from one above them.
+        protected HashSet<TSqlFragment> Done { get; } = new(ReferenceEqualityComparer.Instance);
+
+        protected void Skip(TSqlFragment? node) { if (node is not null) Done.Add(node); }
+
+        public override void Visit(ExecutableProcedureReference node)
+        {
+            if (Same(node.ProcedureReference?.ProcedureReference?.Name?.BaseIdentifier?.Value, "sp_executesql") && node.Parameters.FirstOrDefault()?.ParameterValue is StringLiteral sql) Strings([sql], runs: true);
+        }
+
+        public override void Visit(FunctionCall node)
+        {
+            if (Same(node.FunctionName?.Value, "CONCAT") && node.CallTarget is null) Strings(node.Parameters, runs: false);
+        }
+
+        public override void Visit(ExecutableStringList node) => Strings(node.Strings, runs: true);
+
+        public override void Visit(BinaryExpression node)
+        {
+            if (node.BinaryExpressionType == BinaryExpressionType.Add && !Done.Contains(node)) Strings(Operands(node), runs: false);
+        }
+
+        public override void Visit(StringLiteral node)
+        {
+            if (!Done.Contains(node)) Strings([node], runs: false);
+        }
+
+        private List<ScalarExpression> Operands(ScalarExpression expression)
+        {
+            // Joined from the left, so a long one is deep on that side only.
+            var operands = new Stack<ScalarExpression>();
+            var rest = expression;
+            while (true)
+            {
+                if (rest is ParenthesisExpression parenthesis) { rest = parenthesis.Expression; continue; }
+                if (rest is not BinaryExpression { BinaryExpressionType: BinaryExpressionType.Add } sum) break;
+                Done.Add(sum);
+                operands.Push(sum.SecondExpression);
+                rest = sum.FirstExpression;
+            }
+            operands.Push(rest);
+            return [.. operands];
+        }
+
+        private void Strings(IEnumerable<ScalarExpression> parts, bool runs)
+        {
+            var all = parts.ToList();
+            var any = false;
+            foreach (var literal in all.OfType<StringLiteral>()) any |= Done.Add(literal);
+            if (any) Search.Joined(Piece, all, runs);
+        }
+    }
+
     // A node is visited before what is in it, so a statement says what its target is there for before the name itself comes by.
-    private sealed class Visitor(Search search, Piece piece) : TSqlFragmentVisitor
+    private sealed class Visitor(Search search, Piece piece) : PieceVisitor(search, piece)
     {
         private static readonly HashSet<string> XmlMethods = new(StringComparer.OrdinalIgnoreCase) { "value", "query", "exist", "nodes", "modify" };
 
         private readonly Dictionary<TSqlFragment, ReferenceUsage> _usages = new(ReferenceEqualityComparer.Instance);
-        private readonly HashSet<TSqlFragment> _done = new(ReferenceEqualityComparer.Instance);
         private ReferenceUsage _otherwise;
-
-        private void Skip(TSqlFragment? name) { if (name is not null) _done.Add(name); }
 
         private void Mark(TSqlFragment? name, ReferenceUsage usage) { if (name is not null) _usages.TryAdd(name, usage); }
 
@@ -356,7 +425,7 @@ public static class ModuleNames
         {
             if (node.WithCtesAndXmlNamespaces?.CommonTableExpressions is not { Count: > 0 } ctes) return;
             var names = ctes.Select(c => c.ExpressionName.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            node.Accept(new CteUses(names, _done));
+            node.Accept(new CteUses(names, Done));
         }
 
         private sealed class CteUses(HashSet<string> names, HashSet<TSqlFragment> done) : TSqlFragmentVisitor
@@ -417,61 +486,21 @@ public static class ModuleNames
 
         public override void Visit(ExecutableProcedureReference node)
         {
-            var name = node.ProcedureReference?.ProcedureReference?.Name;
-            Mark(name, ReferenceUsage.Exec);
-            if (Same(name?.BaseIdentifier?.Value, "sp_executesql") && node.Parameters.FirstOrDefault()?.ParameterValue is StringLiteral sql) Strings([sql], runs: true);
+            Mark(node.ProcedureReference?.ProcedureReference?.Name, ReferenceUsage.Exec);
+            base.Visit(node);
         }
 
         public override void Visit(FunctionCall node)
         {
-            if (Same(node.FunctionName?.Value, "CONCAT") && node.CallTarget is null) Strings(node.Parameters, runs: false);
+            base.Visit(node);
             if (node.CallTarget is not MultiPartIdentifierCallTarget { MultiPartIdentifier.Identifiers: { } before } || node.FunctionName is not { } name || XmlMethods.Contains(name.Value)) return;
-            search.Add(piece, name.StartOffset, [.. before.Select(i => i.Value), name.Value], ReferenceUsage.Call);
+            Search.Add(Piece, name.StartOffset, [.. before.Select(i => i.Value), name.Value], ReferenceUsage.Call);
         }
 
         public override void Visit(SchemaObjectName node)
         {
-            if (!_done.Add(node) || node.BaseIdentifier is not { } name) return;
-            search.Add(piece, name.StartOffset, [.. node.Identifiers.Select(i => i.Value)], _usages.GetValueOrDefault(node, _otherwise));
-        }
-
-        // ── Strings ──────────────────────────────────────────────────────────
-
-        public override void Visit(ExecutableStringList node) => Strings(node.Strings, runs: true);
-
-        public override void Visit(BinaryExpression node)
-        {
-            if (node.BinaryExpressionType == BinaryExpressionType.Add && !_done.Contains(node)) Strings(Operands(node), runs: false);
-        }
-
-        public override void Visit(StringLiteral node)
-        {
-            if (!_done.Contains(node)) Strings([node], runs: false);
-        }
-
-        private List<ScalarExpression> Operands(ScalarExpression expression)
-        {
-            // Joined from the left, so a long one is deep on that side only.
-            var operands = new Stack<ScalarExpression>();
-            var rest = expression;
-            while (true)
-            {
-                if (rest is ParenthesisExpression parenthesis) { rest = parenthesis.Expression; continue; }
-                if (rest is not BinaryExpression { BinaryExpressionType: BinaryExpressionType.Add } sum) break;
-                _done.Add(sum);
-                operands.Push(sum.SecondExpression);
-                rest = sum.FirstExpression;
-            }
-            operands.Push(rest);
-            return [.. operands];
-        }
-
-        private void Strings(IEnumerable<ScalarExpression> parts, bool runs)
-        {
-            var all = parts.ToList();
-            var any = false;
-            foreach (var literal in all.OfType<StringLiteral>()) any |= _done.Add(literal);
-            if (any) search.Joined(piece, all, runs);
+            if (!Done.Add(node) || node.BaseIdentifier is not { } name) return;
+            Search.Add(Piece, name.StartOffset, [.. node.Identifiers.Select(i => i.Value)], _usages.GetValueOrDefault(node, _otherwise));
         }
     }
 }

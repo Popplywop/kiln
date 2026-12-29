@@ -33,6 +33,9 @@ internal enum SearchStatus
 
     /// <summary>It ended with an error.</summary>
     Failed,
+
+    /// <summary>It has not been asked for.</summary>
+    Waiting,
 }
 
 /// <summary>The references of one object in one direction: what is under a node of the tree that has been opened.</summary>
@@ -43,6 +46,12 @@ internal sealed record ReferenceSearch(int Id, ReferenceObject Target, Reference
 {
     /// <summary>How far it is.</summary>
     public SearchStatus Status { get; init; }
+
+    /// <summary>It looks through the other databases of the server, not the object's own.</summary>
+    public bool Elsewhere { get; init; }
+
+    /// <summary>For one of the other databases, which it is in now: <c>Sales (2 of 7)</c>.</summary>
+    public string? Progress { get; init; }
 
     /// <summary>What it has found, in the order it came.</summary>
     public ImmutableList<FoundReference> Found { get; init; } = [];
@@ -61,8 +70,8 @@ internal sealed record ReferenceSearch(int Id, ReferenceObject Target, Reference
     {
         get
         {
-            var located = Found.Where(f => f.Reference.Source is ReferenceSource.Code or ReferenceSource.Dynamic).Select(f => f.Reference.Object.Id).ToHashSet();
-            return [.. Found.Where(f => f.Reference is not { Source: ReferenceSource.Catalog, Code: null } || !located.Contains(f.Reference.Object.Id))];
+            var located = Found.Where(f => f.Reference.Source is ReferenceSource.Code or ReferenceSource.Dynamic).Select(f => f.Reference.Object.Identity).ToHashSet();
+            return [.. Found.Where(f => f.Reference is not { Source: ReferenceSource.Catalog, Code: null } || !located.Contains(f.Reference.Object.Identity))];
         }
     }
 }
@@ -80,8 +89,8 @@ internal sealed record ReferenceNode(ReferenceSearch Search, FoundReference? Fou
 /// </summary>
 internal sealed record ReferencesState
 {
-    /// <summary>Node ids of the two roots.</summary>
-    internal const string ReferencedBy = "in", Uses = "out";
+    /// <summary>Node ids of the roots. The last one's search only starts when it is opened: it reads through every database.</summary>
+    internal const string ReferencedBy = "in", Uses = "out", Elsewhere = "far";
 
     /// <summary>The object that was asked about, or null before anything was.</summary>
     public ReferenceObject? Target { get; init; }
@@ -101,7 +110,7 @@ internal sealed record ReferencesState
     /// <summary>The question the user is waiting for: the answer to an older one is dropped.</summary>
     public int Asked { get; init; }
 
-    /// <summary>The two roots.</summary>
+    /// <summary>The roots.</summary>
     public IReadOnlyList<TreeNode> Roots { get; init; } = [];
 
     /// <summary>Expansion, selection and scroll.</summary>
@@ -150,6 +159,9 @@ internal sealed record ReferencesState
     /// <summary>What search <paramref name="id"/> found, added; the same state when that search is over or gone.</summary>
     public ReferencesState Added(int id, IReadOnlyList<FoundReference> found) => Changed(id, s => s with { Found = s.Found.AddRange(found) });
 
+    /// <summary>Search <paramref name="id"/> has come to another database.</summary>
+    public ReferencesState Reached(int id, string progress) => Changed(id, s => s with { Progress = progress });
+
     /// <summary>Search <paramref name="id"/> came to its end.</summary>
     public ReferencesState Ended(int id, ReferencesSearched? end, string? error) =>
         Changed(id, s => s with { Status = error is null ? SearchStatus.Done : SearchStatus.Failed, End = end, Error = error });
@@ -172,8 +184,11 @@ internal sealed record ReferencesState
         if (ReferenceEquals(nav, Nav)) return this;
         // Another reference has its own code: show that from where it is.
         var next = this with { Nav = nav, CodeScroll = nav.SelectedId == Nav.SelectedId ? CodeScroll : 0 };
-        if (load is null || Searches.ContainsKey(load) || Nodes.GetValueOrDefault(load) is not { Found: { } found } node) return next;
-        var search = new ReferenceSearch(NextSearch, found.Reference.Object, node.Search.Direction);
+        if (load is null || Searches.ContainsKey(load) || Nodes.GetValueOrDefault(load) is not { } node) return next;
+        ReferenceSearch search;
+        if (load == Elsewhere) search = new ReferenceSearch(NextSearch, Target!, ReferenceDirection.ReferencedBy) { Elsewhere = true };
+        else if (node.Found is { } found) search = new ReferenceSearch(NextSearch, found.Reference.Object, node.Search.Direction);
+        else return next;
         return (next with { Searches = Searches.Add(load, search), NextSearch = NextSearch + 1 }).Rebuilt();
     }
 

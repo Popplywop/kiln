@@ -7,7 +7,7 @@ using Kiln.Data.References;
 
 namespace Kiln.References;
 
-/// <summary>Turns the references found into the tree the tab shows: two roots, their groups, and the objects in them, each with its own.</summary>
+/// <summary>Turns the references found into the tree the tab shows: its roots, their groups, and the objects in them, each with its own.</summary>
 internal static class ReferenceTree
 {
     // In ids, which are never shown.
@@ -19,7 +19,8 @@ internal static class ReferenceTree
     {
         var nodes = ImmutableDictionary.CreateBuilder<string, ReferenceNode>();
         var groups = new List<string>();
-        var above = target.Id is { } id ? ImmutableHashSet.Create(id) : [];
+        // What refers to a column's table is another question than what refers to the column.
+        ImmutableHashSet<(string, int)> above = target is { Column: null, Identity: { } asked } ? [asked] : [];
 
         TreeNode Root(string node, string label)
         {
@@ -29,10 +30,21 @@ internal static class ReferenceTree
         }
 
         // Null while nothing has come yet, which the tree shows as loading.
-        IReadOnlyList<TreeNode>? Children(string parent, ReferenceSearch search, ImmutableHashSet<int> over)
+        IReadOnlyList<TreeNode>? Children(string parent, ReferenceSearch search, ImmutableHashSet<(string, int)> over)
         {
             if (search is { Status: SearchStatus.Running, Found.Count: 0 }) return null;
-            return [.. search.Listed.GroupBy(f => f.Reference.Group).OrderBy(g => g.Key).Select(g =>
+            if (!search.Elsewhere) return Grouped(parent, search, search.Listed, over);
+            return [.. search.Listed.GroupBy(f => f.Reference.Object.Database, StringComparer.OrdinalIgnoreCase).OrderBy(d => d.Key, StringComparer.OrdinalIgnoreCase).Select(d =>
+            {
+                var database = parent + Separator + d.Key;
+                groups.Add(database);
+                nodes[database] = new ReferenceNode(search);
+                return new TreeNode(database, d.Key) { Detail = Objects(d), Children = Grouped(database, search, d, over) };
+            })];
+        }
+
+        List<TreeNode> Grouped(string parent, ReferenceSearch search, IEnumerable<FoundReference> listed, ImmutableHashSet<(string, int)> over) =>
+            [.. listed.GroupBy(f => f.Reference.Group).OrderBy(g => g.Key).Select(g =>
             {
                 var group = parent + Separator + g.Key;
                 groups.Add(group);
@@ -41,42 +53,54 @@ internal static class ReferenceTree
                     .DistinctBy(f => Key(f.Reference)).Select(f => Item(group, search, f, over)).ToList();
                 return new TreeNode(group, Label(g.Key)) { Detail = items.Count.ToString("N0", CultureInfo.CurrentCulture), Children = items };
             })];
-        }
 
-        TreeNode Item(string group, ReferenceSearch search, FoundReference found, ImmutableHashSet<int> over)
+        TreeNode Item(string group, ReferenceSearch search, FoundReference found, ImmutableHashSet<(string, int)> over)
         {
             var o = found.Reference.Object;
             var node = group + Separator + Key(found.Reference);
-            var repeats = o.Id is { } same && over.Contains(same);
+            var repeats = o.Identity is { } same && over.Contains(same);
             nodes[node] = new ReferenceNode(search, found, repeats);
             var name = found.Reference.Group == ReferenceGroup.Elsewhere ? o.Database + "." + o.DisplayName : o.DisplayName;
-            var item = new TreeNode(node, name) { Detail = (repeats ? "↻ " : "") + Detail(found.Reference, search.Status) };
-            // Nothing can refer to a trigger, and what is not in this database is not looked into.
-            if (repeats || o.Id is not { } inside || (search.Direction == ReferenceDirection.ReferencedBy && o.Group == ReferenceGroup.Triggers)) return item;
+            var detail = Detail(found.Reference, search.Status);
+            // What a column's own table does with it: the table goes without saying, its index or constraint does not.
+            if (search.Target.Column is not null && o.Identity == search.Target.Identity && found.Reference.Through is { } through) (name, detail) = (through, Usage(found.Reference));
+            var item = new TreeNode(node, name) { Detail = (repeats ? "↻ " : "") + detail };
+            // Nothing can refer to a trigger, and what cannot be found has nothing to look into.
+            if (repeats || o.Identity is not { } inside || (search.Direction == ReferenceDirection.ReferencedBy && o.Group == ReferenceGroup.Triggers)) return item;
             if (!searches.TryGetValue(node, out var own)) return item with { HasChildren = true };
             var children = Children(node, own, over.Add(inside));
             return item with { Children = children, HasChildren = children is not { Count: 0 }, Detail = children is { Count: 0 } ? item.Detail + " · " + Counted(own) : item.Detail };
         }
 
-        TreeNode[] roots = [Root(ReferencesState.ReferencedBy, "Referenced by"), Root(ReferencesState.Uses, "Uses")];
+        var elsewhere = searches.ContainsKey(ReferencesState.Elsewhere)
+            ? Root(ReferencesState.Elsewhere, "Other databases")
+            : new TreeNode(ReferencesState.Elsewhere, "Other databases") { Detail = "not searched" };
+        nodes.TryAdd(ReferencesState.Elsewhere, new ReferenceNode(new ReferenceSearch(0, target, ReferenceDirection.ReferencedBy) { Elsewhere = true, Status = SearchStatus.Waiting }));
+        TreeNode[] roots = [Root(ReferencesState.ReferencedBy, "Referenced by"), Root(ReferencesState.Uses, "Uses"), elsewhere];
         return ([.. roots.Select(r => r.Children is null ? r with { HasChildren = true } : r)], nodes.ToImmutable(), groups);
     }
 
     private static string Key(ObjectReference r) =>
-        string.Join(Separator, r.Object.Id?.ToString(CultureInfo.InvariantCulture) ?? $"{r.Object.Database}.{r.Object.DisplayName}", r.Line, r.Usage, r.Source, r.Through);
+        string.Join(Separator, r.Object.Identity?.ToString() ?? $"{r.Object.Database}.{r.Object.DisplayName}", r.Line, r.Usage, r.Source, r.Through);
 
     /// <summary>How many objects a search has found, and what state it is in when that is not the whole answer.</summary>
     internal static string Counted(ReferenceSearch search)
     {
-        var count = search.Listed.Where(f => f.Reference.Group != ReferenceGroup.Possible).Select(f => (f.Reference.Object.Id, f.Reference.Object.DisplayName)).Distinct().Count();
-        var objects = count == 0 ? "" : count == 1 ? "1 object" : count.ToString("N0", CultureInfo.CurrentCulture) + " objects";
+        var objects = Objects(search.Listed);
+        var searching = search.Progress is { } database ? $"searching {database}…" : "searching…";
         return search.Status switch
         {
-            SearchStatus.Running => objects.Length > 0 ? objects + ", searching…" : "searching…",
+            SearchStatus.Running => objects.Length > 0 ? objects + ", " + searching : searching,
             SearchStatus.Stopped => objects.Length > 0 ? objects + ", stopped" : "stopped",
             SearchStatus.Failed => objects.Length > 0 ? objects + ", failed" : "failed",
             _ => objects.Length > 0 ? objects : "none",
         };
+    }
+
+    private static string Objects(IEnumerable<FoundReference> found)
+    {
+        var count = found.Where(f => f.Reference.Group != ReferenceGroup.Possible).Select(f => (f.Reference.Object.Identity, f.Reference.Object.Database, f.Reference.Object.DisplayName)).Distinct().Count();
+        return count == 0 ? "" : count == 1 ? "1 object" : count.ToString("N0", CultureInfo.CurrentCulture) + " objects";
     }
 
     private static string Detail(ObjectReference r, SearchStatus status)
@@ -92,24 +116,30 @@ internal static class ReferenceTree
     internal static string Usage(ObjectReference r) => r.Source switch
     {
         ReferenceSource.Dynamic => "dynamic",
-        ReferenceSource.Possible => "text",
-        _ => r.Usage switch
-        {
-            ReferenceUsage.Unknown => "",
-            ReferenceUsage.Call => "call",
-            ReferenceUsage.Ddl => "DDL",
-            ReferenceUsage.TriggerOn => "trigger on",
-            ReferenceUsage.ForeignKey => "foreign key",
-            ReferenceUsage.Constraint => "constraint",
-            ReferenceUsage.ComputedColumn => "computed column",
-            ReferenceUsage.Synonym => "synonym",
-            _ => r.Usage.ToString().ToUpperInvariant(),
-        },
+        ReferenceSource.Possible when r.Usage == ReferenceUsage.Unknown => "text",
+        ReferenceSource.Possible => Word(r.Usage) + "?",
+        _ => Word(r.Usage) + (r.Group == ReferenceGroup.AllColumns ? " *" : ""),
+    };
+
+    private static string Word(ReferenceUsage usage) => usage switch
+    {
+        ReferenceUsage.Unknown => "",
+        ReferenceUsage.Call => "call",
+        ReferenceUsage.Ddl => "DDL",
+        ReferenceUsage.TriggerOn => "trigger on",
+        ReferenceUsage.ForeignKey => "foreign key",
+        ReferenceUsage.Constraint => "constraint",
+        ReferenceUsage.ComputedColumn => "computed column",
+        ReferenceUsage.Synonym => "synonym",
+        ReferenceUsage.Index => "index",
+        ReferenceUsage.Included => "included in index",
+        _ => usage.ToString().ToUpperInvariant(),
     };
 
     private static string Label(ReferenceGroup group) => group switch
     {
         ReferenceGroup.ForeignKeys => "Foreign keys",
+        ReferenceGroup.AllColumns => "All columns (*)",
         ReferenceGroup.Elsewhere => "Other databases",
         ReferenceGroup.Missing => "Not found",
         ReferenceGroup.Possible => "Possible matches",

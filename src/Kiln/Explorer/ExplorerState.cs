@@ -266,6 +266,14 @@ internal sealed record ExplorerState
             foreach (var id in Ids(child)) yield return id;
     }
 
+    /// <summary>The table or view a column of it is under.</summary>
+    public ExplorerNodeInfo? OwnerOf(string id)
+    {
+        for (var at = ParentOf(Roots, id); at is not null; at = ParentOf(Roots, at))
+            if (Infos.GetValueOrDefault(at) is { IsObject: true } owner) return owner;
+        return null;
+    }
+
     private static string? ParentOf(IReadOnlyList<TreeNode> nodes, string id)
     {
         foreach (var n in nodes)
