@@ -13,8 +13,11 @@ namespace Kiln.References;
 /// <param name="FirstLine">1-based number of the first of them in the module's text.</param>
 internal sealed record ReferenceCode(IReadOnlyList<StyledText> Lines, int FirstLine);
 
-/// <summary>A reference with the code it is in, when that has been read.</summary>
-internal sealed record FoundReference(ObjectReference Reference, ReferenceCode? Code = null);
+/// <summary>Where the name is in the line of a reference, as shown; nowhere when its length is 0.</summary>
+internal readonly record struct ReferenceMatch(int Start, int Length);
+
+/// <summary>A reference with the code it is in, when that has been read, and where the name is in its line.</summary>
+internal sealed record FoundReference(ObjectReference Reference, ReferenceCode? Code = null, ReferenceMatch Match = default);
 
 /// <summary>How far the search for one object's references is.</summary>
 internal enum SearchStatus

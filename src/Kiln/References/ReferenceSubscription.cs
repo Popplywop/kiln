@@ -73,12 +73,26 @@ internal static class ReferenceSubscription
     private static List<FoundReference> Coloured(ReferenceEvent e)
     {
         if (e is not ModuleReferences module) return [.. ((CatalogReferences)e).References.Select(r => new FoundReference(r, r.Code is null ? null : new ReferenceCode(Highlighting.Compute(r.Code), 1)))];
+        var written = module.Text.ReplaceLineEndings("\n").Split('\n');
         // The whole text, since a comment or string that began far above colours the lines that are kept.
-        var lines = Highlighting.Compute(module.Text.Replace("\t", "    ", StringComparison.Ordinal).ReplaceLineEndings("\n"));
+        var lines = Highlighting.Compute(module.Text.Replace("\t", Tab, StringComparison.Ordinal).ReplaceLineEndings("\n"));
         return [.. module.References.Select(r =>
         {
             var first = Math.Max(1, r.Line - Around);
-            return new FoundReference(r, new ReferenceCode([.. lines.Skip(first - 1).Take(r.Line - first + 1 + Around)], first));
+            return new FoundReference(r, new ReferenceCode([.. lines.Skip(first - 1).Take(r.Line - first + 1 + Around)], first), r.Line <= written.Length ? MatchIn(written[r.Line - 1], r.At) : default);
         })];
+    }
+
+    // What a tab is shown as.
+    private const string Tab = "    ";
+
+    /// <summary>Where the name that starts at character <paramref name="at"/> of <paramref name="line"/> is once its tabs are spaces, brackets included.</summary>
+    internal static ReferenceMatch MatchIn(string line, int at)
+    {
+        if (at < 0 || at >= line.Length) return default;
+        var end = at;
+        if (line[at] is '[' or '"') end = line.IndexOf(line[at] == '[' ? ']' : '"', at + 1) is var close and > 0 ? close + 1 : line.Length;
+        else while (end < line.Length && (char.IsLetterOrDigit(line[end]) || line[end] is '_' or '$' or '#' or '@')) end++;
+        return new ReferenceMatch(at + line.AsSpan(0, at).Count('\t') * (Tab.Length - 1), end - at);
     }
 }

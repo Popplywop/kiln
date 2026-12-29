@@ -421,7 +421,7 @@ public class ReferencesModelTests
     private static string Drawn(KilnModel m)
     {
         var state = m.Results.References;
-        var (lines, first) = ReferencesView.Shown(m, state, new PlanGeometry(true, 70, 12));
+        var (lines, first) = ReferencesView.Shown(m, state, new ReferencesGeometry(true, 70, 10));
         return string.Join('\n', lines.Skip(first).Take(10).Select(l => l.PlainText));
     }
 
@@ -430,12 +430,34 @@ public class ReferencesModelTests
     {
         var m = On(Answered(), "dbo.Report", nth: 1);
 
-        Assert.Contains("▶ 40 -- row 40", Drawn(m));
+        Assert.Contains("▌40  -- row 40", Drawn(m));
         var down = Send(m, new KeyMsg(ConsoleKey.D, null, false, false, true));
         Assert.True(down.Results.References.CodeScroll > 0);
         Assert.Equal(0, Send(down, new KeyMsg(ConsoleKey.U, null, false, false, true)).Results.References.CodeScroll);
         Assert.Equal(0, Send(down, new KeyMsg(ConsoleKey.UpArrow, null)).Results.References.CodeScroll);
     }
+
+    [Fact]
+    public void The_line_of_the_reference_is_a_band_with_the_name_marked()
+    {
+        var m = Asked();
+        m = Send(m, new ReferencesFoundMsg(m.ActiveId, Search(m, ReferencesState.ReferencedBy),
+            [new FoundReference(In(Report, 2, ReferenceUsage.Select), new ReferenceCode(Highlighting.Compute("SELECT *\nFROM Sales.Orders o"), 1), new ReferenceMatch(11, 6))]));
+        m = On(m, "dbo.Report");
+
+        var line = ReferencesView.Shown(m, m.Results.References, new ReferencesGeometry(true, 40, 10)).Lines[1];
+
+        Assert.Equal("▌2  FROM Sales.Orders o".PadRight(40), line.PlainText);
+        Assert.Equal("Orders", string.Concat(line.Spans.Where(s => s.Style == Theming.Theme.SearchMatchStyle).Select(s => s.Text)));
+        Assert.All(line.Spans, s => Assert.NotNull(s.Style.Bg));
+    }
+
+    [Theory]
+    [InlineData("FROM dbo.Orders o", 9, 9, 6)]
+    [InlineData("\t\tFROM [Orders] o", 7, 13, 8)]
+    [InlineData("x", -1, 0, 0)]
+    public void The_name_is_marked_where_it_is_shown(string line, int at, int start, int length) =>
+        Assert.Equal(new ReferenceMatch(start, length), ReferenceSubscription.MatchIn(line, at));
 
     [Fact]
     public void What_could_not_be_searched_is_said()
@@ -445,7 +467,7 @@ public class ReferencesModelTests
         Assert.Contains("2 modules skipped", ReferencesView.Title(m.Results.References));
 
         var limited = End(Asked(), ReferencesState.ReferencedBy, dependencies: false, all: false);
-        Assert.Contains("cannot read the server's record of dependencies", Drawn(limited).Replace("\n  ", " ", StringComparison.Ordinal));
+        Assert.Contains("cannot read the server's record of dependencies", Drawn(limited).Replace("\n   ", " ", StringComparison.Ordinal));
         Assert.Contains("text only", ReferencesView.Title(limited.Results.References));
 
         var failed = Send(Asked(), new ReferencesEndedMsg(1, 1, null, "Timed out."));

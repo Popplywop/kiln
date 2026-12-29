@@ -14,7 +14,11 @@ namespace Kiln.Data.References;
 /// <param name="Line">1-based line it is on.</param>
 /// <param name="Usage">What is done with it.</param>
 /// <param name="Source">Whether it is in code or in a string.</param>
-public sealed record NameUse(string? Server, string? Database, string? Schema, string Name, int Line, ReferenceUsage Usage, ReferenceSource Source);
+public sealed record NameUse(string? Server, string? Database, string? Schema, string Name, int Line, ReferenceUsage Usage, ReferenceSource Source)
+{
+    /// <summary>0-based character of the line it starts at.</summary>
+    public int At { get; init; }
+}
 
 /// <summary>
 /// Finds the names of objects in the text of a module (a procedure, view, function or trigger), with what is done with each:
@@ -39,7 +43,7 @@ public static class ModuleNames
         ArgumentNullException.ThrowIfNull(text);
         var search = new Search(text, lookFor, quotedIdentifiers);
         search.Module();
-        return [.. search.Found.OrderBy(f => f.At).Select(f => f.Use).Distinct()];
+        return [.. search.Found.OrderBy(f => f.At).Select(f => f.Use).DistinctBy(u => u with { At = 0 })];
     }
 
     private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
@@ -85,7 +89,8 @@ public static class ModuleNames
             var open = parts.Any(p => p?.Contains(Unknown, StringComparison.Ordinal) == true);
             if (open && lookFor is null) return;
             var at = piece.At(offset);
-            Found.Add((at, new NameUse(Part(3), Part(2), open ? null : Part(1), name, LineOf(at), usage, open ? ReferenceSource.Possible : source ?? piece.Source)));
+            var line = LineOf(at);
+            Found.Add((at, new NameUse(Part(3), Part(2), open ? null : Part(1), name, line, usage, open ? ReferenceSource.Possible : source ?? piece.Source) { At = at - _lineStarts[line - 1] }));
         }
 
         private TSqlFragment? Parse(string text)

@@ -173,6 +173,9 @@ public sealed record ObjectReference(ReferenceObject Object, ReferenceGroup Grou
     /// <summary>1-based line of the module's text the name is on, or 0 when not known.</summary>
     public int Line { get; init; }
 
+    /// <summary>0-based character of that line the name starts at, or -1 when not known.</summary>
+    public int At { get; init; } = -1;
+
     /// <summary>The foreign key, constraint or column the reference is made by, for one that is not in a module.</summary>
     public string? Through { get; init; }
 

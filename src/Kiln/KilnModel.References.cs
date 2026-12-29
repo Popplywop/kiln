@@ -90,8 +90,8 @@ internal sealed partial record KilnModel
     {
         var state = Results.References;
         var geometry = ReferencesView.Geometry(Width - (ExplorerShown ? ExplorerWidth : 0) - (Boxed ? 2 : 0), Layout.ResultsRows - Layout.Chrome - PaneLayout.TabBarRows);
-        if (geometry.InnerRows == 0) return this;
-        var step = direction * Math.Max(1, geometry.InnerRows / 2);
+        if (geometry.CodeRows == 0) return this;
+        var step = direction * Math.Max(1, geometry.CodeRows / 2);
         var (_, before) = ReferencesView.Shown(this, state, geometry);
         var (_, after) = ReferencesView.Shown(this, state with { CodeScroll = state.CodeScroll + step }, geometry);
         // What was moved, not what was asked for: at an end, the way back starts there.

@@ -320,7 +320,7 @@ public sealed partial class CatalogClient
             var references = ModuleNames.Find(text, target.Name, reader.GetBoolean(5))
                 .Select(use => (Use: use, Source: Meant(use, module, target, schemas)))
                 .Where(m => m.Source is not null)
-                .Select(m => new ObjectReference(module, m.Source == ReferenceSource.Possible ? ReferenceGroup.Possible : module.Group, m.Use.Usage, m.Source!.Value) { Line = m.Use.Line })
+                .Select(m => new ObjectReference(module, m.Source == ReferenceSource.Possible ? ReferenceGroup.Possible : module.Group, m.Use.Usage, m.Source!.Value) { Line = m.Use.Line, At = m.Use.At })
                 .ToList();
             if (references.Count > 0) yield return new ModuleReferences(module, text, references);
         }
@@ -364,6 +364,6 @@ public sealed partial class CatalogClient
         }
         return [.. uses.Where(u => found.ContainsKey((u.Schema, u.Name)))
             .Select(u => (Use: u, Object: found[(u.Schema, u.Name)]))
-            .Select(u => new ObjectReference(u.Object, u.Object.Group, u.Use.Usage, u.Use.Source) { Line = u.Use.Line })];
+            .Select(u => new ObjectReference(u.Object, u.Object.Group, u.Use.Usage, u.Use.Source) { Line = u.Use.Line, At = u.Use.At })];
     }
 }
