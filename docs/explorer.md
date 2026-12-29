@@ -23,7 +23,7 @@ Arrows move, Enter opens. Folders are read when you open them, on a separate con
 | `S` | Writes it and runs it | Tables, views |
 | `m` | Opens it as `CREATE OR ALTER` | Views, procedures, functions, triggers |
 | `c` | Scripts its `CREATE` | The same, and tables |
-| `d` | [Finds references](editing.md#find-references) in its database | Tables, views, procedures, functions, triggers |
+| `d` | [Finds references](editing.md#find-references) | Tables, views, procedures, functions, triggers, columns |
 | `n` | New query here | Anything |
 | `i` | Inserts its name | Objects, columns, parameters |
 | `u` | Switches to its database | Anything in a database |

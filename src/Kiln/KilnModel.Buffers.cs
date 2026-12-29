@@ -219,6 +219,7 @@ internal sealed partial record KilnModel
                 break;
             case ReferenceTargetFailedMsg m: index = IndexOfBuffer(m.BufferId); break;
             case ReferencesFoundMsg m: index = IndexOfBuffer(m.BufferId); break;
+            case ReferencesReachedMsg m: index = IndexOfBuffer(m.BufferId); break;
             case ReferencesEndedMsg m: index = IndexOfBuffer(m.BufferId); break;
             case BufferConnectedMsg m:
                 index = IndexOfBuffer(m.BufferId);

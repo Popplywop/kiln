@@ -37,7 +37,7 @@ Objects on linked servers have no definition to open.
 
 ## Find references
 
-**Shift+F12** or Alt+R looks up the name under the cursor: what refers to it, and what it uses. On a column, it is the column's table. You can also press `d` on an object in the [explorer](explorer.md).
+**Shift+F12** or Alt+R looks up the name under the cursor: what refers to it, and what it uses. It works on tables, views, procedures, functions, triggers, synonyms and [columns](#references-to-a-column), also those of another database. You can also press `d` on an object or a column in the [explorer](explorer.md).
 
 The answer is a **References** tab beside your results. It stays there when you run queries, and each buffer has its own.
 
@@ -51,9 +51,10 @@ The answer is a **References** tab beside your results. It stays there when you 
 └─▾ Possible matches                         1
   └─▸ dbo.Archive                    text · 3
 ▸ Uses                                 1 object
+▸ Other databases                  not searched
 ```
 
-Each row has how the object is used and the line. The code is beside it.
+Each row has how the object is used and the line. The code is beside it, with the name highlighted.
 
 | Key | Does |
 |---|---|
@@ -71,7 +72,25 @@ Each row has how the object is used and the line. The code is beside it.
 
 Enter on something under **Uses** opens that object from its start.
 
-**What it can't find:** names put together at run time, such as `'Orders_' + @year`, and anything outside the database: other databases and SQL Agent jobs.
+### References to a column
+
+On a column you get what refers to that column: the code that reads or changes it, and the indexes, keys, constraints and computed columns it is in. For the whole table, put the cursor on the table's name or alias.
+
+| You see | It means |
+|---|---|
+| All columns (*) | The code takes every column and names none: `SELECT *`, or an `INSERT` with no column list |
+| `SELECT?` under Possible matches | The column has no table in front of it, and may belong to another one in the query |
+
+### Other databases
+
+Open the **Other databases** row to search the rest of the server. Kiln goes through the databases one after another, which can take a while on a large server. **Esc** stops it. Databases that are offline or closed to you are named and skipped.
+
+Code in another database counts when it writes the database's name, as in `Shop.dbo.Orders`, or goes through a synonym. For an object, open the synonym's own row to see what uses it.
+
+### What it can't find
+
+- Names put together at run time, such as `'Orders_' + @year`.
+- SQL Agent jobs, and anything on linked servers.
 
 **Seeing less than you expect?** The complete answer needs `SELECT` and `VIEW DEFINITION` on the database. Without them Kiln searches the text of the modules you can see, and the tab says `text only`. Encrypted modules are counted as skipped.
 

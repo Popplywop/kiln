@@ -95,7 +95,9 @@ Same rules as ConsoleForge, applied to an app:
   `Retargeted`, so a reply for a buffer closed meanwhile still fills the cache instead of leaving it Loading.
   The open list (`Completion`) is only shown while `ActiveCompletion` says it still matches the editor.
 - **References.** `CatalogClient.FindReferencesAsync` streams what the catalog says and then what each module's text says;
-  `ModuleNames` reads the text, strings included. A search is a subscription for as long as `ReferencesState` holds it as
+  `ModuleNames` reads the text, strings included, and `ModuleNames.FindColumn` works out whose column a name is, since the server
+  cannot say so for a module that uses a temp table. `FindReferencesElsewhereAsync` does the same for the other databases, only
+  when asked. An object id means nothing across databases: compare `ReferenceObject.Identity`. A search is a subscription for as long as `ReferencesState` holds it as
   running, so stopping one is a change of the model. The tab is part of `ResultsState` and is carried over by `ForNewRun`.
 - **Keys.** A command that can have a key is an entry in `KeyCommands.All`: its name in `settings.json` (never changed once
   released), its default keys, and when it works. The key map, palette, conflicts, `kiln --keys` and the test of

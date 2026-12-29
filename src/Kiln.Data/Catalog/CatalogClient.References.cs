@@ -18,9 +18,10 @@ public sealed partial class CatalogClient
     /// <param name="database">The database to look in.</param>
     /// <param name="schema">The schema, or null for the default one (<c>dbo</c>, else the first that has the name).</param>
     /// <param name="name">The object's bare name.</param>
+    /// <param name="column">A column of it to ask about, or null for the object as a whole.</param>
     /// <param name="ct">Cancels the read.</param>
-    /// <exception cref="InvalidOperationException">There is no such object, or this sign-in is not shown it.</exception>
-    public async Task<ReferenceObject> FindReferenceTargetAsync(string database, string? schema, string name, CancellationToken ct = default)
+    /// <exception cref="InvalidOperationException">There is no such object or column, or this sign-in is not shown it.</exception>
+    public async Task<ReferenceObject> FindReferenceTargetAsync(string database, string? schema, string name, string? column = null, CancellationToken ct = default)
     {
         var found = await QueryAsync(database,
             $"""
@@ -34,7 +35,11 @@ public sealed partial class CatalogClient
             """,
             r => new ReferenceObject(database, r.GetInt32(0), Text(r, 1), r.GetString(2), r.GetString(3)),
             ct, ("@name", name), ("@schema", (object?)schema ?? DBNull.Value)).ConfigureAwait(false);
-        return found.Count > 0 ? found[0] : throw new InvalidOperationException($"Nothing called {SqlName.Qualified(schema, name)} in {database}.");
+        if (found.Count == 0) throw new InvalidOperationException($"Nothing called {SqlName.Qualified(schema, name)} in {database}.");
+        if (column is null) return found[0];
+        // As it was made, whatever case it was asked for in.
+        var columns = await QueryAsync(database, "SELECT name FROM sys.columns WHERE object_id = @id AND name = @column", r => r.GetString(0), ct, ("@id", found[0].Id!), ("@column", column)).ConfigureAwait(false);
+        return columns.Count > 0 ? found[0] with { Column = columns[0] } : throw new InvalidOperationException($"{found[0].DisplayName} has no column called {column}.");
     }
 
     /// <summary>
@@ -50,27 +55,31 @@ public sealed partial class CatalogClient
         ArgumentNullException.ThrowIfNull(target);
         if (target.Id is not { } id) throw new ArgumentException("The object is not in the database.", nameof(target));
         var inward = direction == ReferenceDirection.ReferencedBy;
-        // Without VIEW DEFINITION the view of dependencies is empty and says nothing about why, so ask before believing it.
-        var (dependencies, everything) = (await QueryAsync(target.Database,
-            """
-            SELECT CAST(ISNULL(HAS_PERMS_BY_NAME('sys.sql_expression_dependencies', 'OBJECT', 'SELECT'), 0) AS bit),
-                   CAST(ISNULL(HAS_PERMS_BY_NAME(QUOTENAME(DB_NAME()), 'DATABASE', 'VIEW DEFINITION'), 0) AS bit)
-            """,
-            r => (Dependencies: r.GetBoolean(0) && r.GetBoolean(1), Everything: r.GetBoolean(1)), ct).ConfigureAwait(false))[0];
+        var (dependencies, everything) = await RightsAsync(target.Database, ct).ConfigureAwait(false);
 
         var known = new List<ObjectReference>();
         known.AddRange(await ForeignKeyReferencesAsync(target, id, inward, ct).ConfigureAwait(false));
+        if (target.Column is { } column)
+        {
+            if (dependencies) known.AddRange(await ColumnExpressionsAsync(target, id, column, inward, ct).ConfigureAwait(false));
+            if (inward) known.AddRange(await IndexesAsync(target, id, column, ct).ConfigureAwait(false));
+            yield return new CatalogReferences([.. known.Distinct()]);
+            if (inward) await foreach (var module in ScanModulesAsync(target, target.Database, ct).ConfigureAwait(false)) yield return module;
+            yield return new ReferencesSearched(inward ? await HiddenAsync(target.Database, ct).ConfigureAwait(false) : 0, dependencies, everything);
+            yield break;
+        }
         known.AddRange(inward ? await AttachedToAsync(target, id, ct).ConfigureAwait(false) : await AttachesToAsync(target, id, ct).ConfigureAwait(false));
         if (dependencies)
             known.AddRange(inward ? await DependentsAsync(target, id, ct).ConfigureAwait(false) : await DependenciesAsync(target, id, ct).ConfigureAwait(false));
+        if (!inward) known = await LookedUpElsewhereAsync(target, known, ct).ConfigureAwait(false);
         // An object that names another in two ways (Orders, dbo.Orders) has a row for each.
         yield return new CatalogReferences([.. known.Distinct()]);
 
         int hidden;
         if (inward)
         {
-            await foreach (var module in ScanModulesAsync(target, ct).ConfigureAwait(false)) yield return module;
-            hidden = (await QueryAsync(target.Database, "SELECT COUNT(*) FROM sys.sql_modules WHERE definition IS NULL", r => r.GetInt32(0), ct).ConfigureAwait(false))[0];
+            await foreach (var module in ScanModulesAsync(target, target.Database, ct).ConfigureAwait(false)) yield return module;
+            hidden = await HiddenAsync(target.Database, ct).ConfigureAwait(false);
         }
         else
         {
@@ -81,6 +90,19 @@ public sealed partial class CatalogClient
         }
         yield return new ReferencesSearched(hidden, dependencies, everything);
     }
+
+    // Without VIEW DEFINITION the view of dependencies is empty and says nothing about why, so ask before believing it.
+    private async Task<(bool Dependencies, bool Everything)> RightsAsync(string database, CancellationToken ct) =>
+        (await QueryAsync(database,
+            """
+            SELECT CAST(ISNULL(HAS_PERMS_BY_NAME('sys.sql_expression_dependencies', 'OBJECT', 'SELECT'), 0) AS bit),
+                   CAST(ISNULL(HAS_PERMS_BY_NAME(QUOTENAME(DB_NAME()), 'DATABASE', 'VIEW DEFINITION'), 0) AS bit)
+            """,
+            r => (r.GetBoolean(0) && r.GetBoolean(1), r.GetBoolean(1)), ct).ConfigureAwait(false))[0];
+
+    // How many modules cannot be read.
+    private async Task<int> HiddenAsync(string database, CancellationToken ct) =>
+        (await QueryAsync(database, "SELECT COUNT(*) FROM sys.sql_modules WHERE definition IS NULL", r => r.GetInt32(0), ct).ConfigureAwait(false))[0];
 
     private static string? Text(SqlDataReader r, int column) => r.IsDBNull(column) ? null : r.GetString(column);
 
@@ -108,7 +130,7 @@ public sealed partial class CatalogClient
                 From: new ReferenceObject(target.Database, r.GetInt32(2), r.GetString(3), r.GetString(4), "U"), FromColumn: r.GetString(5),
                 To: new ReferenceObject(target.Database, r.GetInt32(6), r.GetString(7), r.GetString(8), "U"), ToColumn: r.GetString(9)),
             ct, ("@id", id)).ConfigureAwait(false);
-        return [.. rows.GroupBy(r => r.Key).Select(columns =>
+        return [.. rows.GroupBy(r => r.Key).Where(k => target.Column is not { } column || k.Any(r => (inward ? r.ToColumn : r.FromColumn) == column)).Select(columns =>
         {
             var key = columns.First();
             string List(Func<(int, string, ReferenceObject, string FromColumn, ReferenceObject, string ToColumn), string> column) => string.Join(", ", columns.Select(c => SqlName.Quote(column(c))));
@@ -280,6 +302,166 @@ public sealed partial class CatalogClient
         return new Expression(parent, ReferenceGroup.Constraints, ReferenceUsage.Constraint, from.Name, $"CONSTRAINT {SqlName.Quote(from.Name)}\n{(from.Type == "C" ? "CHECK" : "DEFAULT")} {text}");
     }
 
+    // ── Columns ──────────────────────────────────────────────────────────────
+
+    private const string ColumnIdSql = "(SELECT column_id FROM sys.columns WHERE object_id = @id AND name = @column)";
+
+    // The constraints and computed columns whose expressions name the column; or, the other way, what a computed column is made of.
+    private async Task<List<ObjectReference>> ColumnExpressionsAsync(ReferenceObject target, int id, string column, bool inward, CancellationToken ct)
+    {
+        var table = target with { Column = null };
+        if (!inward)
+        {
+            return await QueryAsync(target.Database,
+                $"""
+                SELECT c.name, cc.definition
+                FROM sys.sql_expression_dependencies d
+                JOIN sys.columns c ON c.object_id = d.referenced_id AND c.column_id = d.referenced_minor_id
+                JOIN sys.computed_columns cc ON cc.object_id = d.referencing_id AND cc.column_id = d.referencing_minor_id
+                WHERE d.referencing_class = 1 AND d.referencing_id = @id AND d.referencing_minor_id = {ColumnIdSql} AND d.referenced_id = @id AND d.referenced_minor_id > 0
+                """,
+                r => new ObjectReference(table, ReferenceGroup.Tables, ReferenceUsage.ComputedColumn, ReferenceSource.Catalog) { Through = r.GetString(0), Code = $"{SqlName.Quote(column)} AS {Text(r, 1)}" },
+                ct, ("@id", id), ("@column", column)).ConfigureAwait(false);
+        }
+        // A default belongs to its column and does not name it.
+        return await QueryAsync(target.Database,
+            $"""
+            SELECT o.object_id, s.name, o.name, RTRIM(o.type), cc.name, {ConstraintText}
+            FROM (SELECT DISTINCT referencing_class, referencing_id, referencing_minor_id FROM sys.sql_expression_dependencies
+                  WHERE referencing_class = 1 AND referenced_class = 1 AND referenced_id = @id AND referenced_minor_id = {ColumnIdSql}
+                  UNION SELECT 1, object_id, 0 FROM sys.default_constraints WHERE parent_object_id = @id AND parent_column_id = {ColumnIdSql}) r
+            JOIN sys.objects o ON o.object_id = r.referencing_id
+            JOIN sys.schemas s ON s.schema_id = o.schema_id
+            {ConstraintJoins}
+            WHERE o.type IN ('C', 'D') OR cc.name IS NOT NULL
+            """,
+            r =>
+            {
+                var made = OfExpression(new ReferenceObject(target.Database, r.GetInt32(0), Text(r, 1), r.GetString(2), r.GetString(3)), table, Text(r, 4), Text(r, 5))!;
+                return new ObjectReference(made.On, made.Group, made.Usage, ReferenceSource.Catalog) { Through = made.Through, Code = made.Code };
+            }, ct, ("@id", id), ("@column", column)).ConfigureAwait(false);
+    }
+
+    private async Task<List<ObjectReference>> IndexesAsync(ReferenceObject target, int id, string column, CancellationToken ct)
+    {
+        var rows = await QueryAsync(target.Database,
+            $"""
+            SELECT i.index_id, i.name, i.is_unique, i.is_primary_key, i.is_unique_constraint, i.type_desc, i.filter_definition, c.name, ic.is_included_column, ic.is_descending_key
+            FROM sys.indexes i
+            JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+            JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+            WHERE i.object_id = @id AND i.name IS NOT NULL
+              AND EXISTS (SELECT 1 FROM sys.index_columns x WHERE x.object_id = i.object_id AND x.index_id = i.index_id AND x.column_id = {ColumnIdSql})
+            ORDER BY i.index_id, ic.is_included_column, ic.key_ordinal, ic.index_column_id
+            """,
+            r => (Id: r.GetInt32(0), Name: r.GetString(1), Unique: r.GetBoolean(2), Key: r.GetBoolean(3) ? "PRIMARY KEY" : r.GetBoolean(4) ? "UNIQUE" : null, Kind: r.GetString(5), Filter: Text(r, 6),
+                Column: r.GetString(7), Included: r.GetBoolean(8), Descending: r.GetBoolean(9)),
+            ct, ("@id", id), ("@column", column)).ConfigureAwait(false);
+        return [.. rows.GroupBy(r => r.Id).Select(columns =>
+        {
+            var index = columns.First();
+            var table = SqlName.Qualified(target.Schema, target.Name);
+            var key = string.Join(", ", columns.Where(c => !c.Included).Select(c => SqlName.Quote(c.Column) + (c.Descending ? " DESC" : "")));
+            var included = string.Join(", ", columns.Where(c => c.Included).Select(c => SqlName.Quote(c.Column)));
+            // A columnstore has no key: its columns are all included.
+            var list = key.Length == 0 ? $"({included})" : $"({key})" + (included.Length > 0 ? $"\nINCLUDE ({included})" : "");
+            return new ObjectReference(target with { Column = null }, ReferenceGroup.Indexes, columns.Any(c => c.Included && c.Column == column) ? ReferenceUsage.Included : ReferenceUsage.Index, ReferenceSource.Catalog)
+            {
+                Through = index.Name,
+                Code = index.Key is { } constraint
+                    ? $"ALTER TABLE {table}\nADD CONSTRAINT {SqlName.Quote(index.Name)}\n{constraint} {index.Kind} {list};"
+                    : $"CREATE {(index.Unique ? "UNIQUE " : "")}{index.Kind} INDEX {SqlName.Quote(index.Name)}\nON {table} {list}{(index.Filter is { } filter ? "\nWHERE " + filter : "")};",
+            };
+        })];
+    }
+
+    // ── Other databases ──────────────────────────────────────────────────────
+
+    /// <summary>
+    /// What refers to <paramref name="target"/> from the other databases of its server, one database at a time: a
+    /// <see cref="SearchingDatabase"/> for each, then its <see cref="CatalogReferences"/> and <see cref="ModuleReferences"/>, and one
+    /// <see cref="ReferencesSearched"/> for all of them at the end. One that cannot be searched is named there and does not stop the rest.
+    /// </summary>
+    /// <param name="target">The object or column, from <see cref="FindReferenceTargetAsync"/>.</param>
+    /// <param name="ct">Stops the search.</param>
+    public async IAsyncEnumerable<ReferenceEvent> FindReferencesElsewhereAsync(ReferenceObject target, [EnumeratorCancellation] CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        // Nothing of a user's refers to anything from the last two.
+        var databases = await QueryAsync(target.Database,
+            """
+            SELECT name, CAST(CASE WHEN state = 0 AND HAS_DBACCESS(name) = 1 THEN 1 ELSE 0 END AS bit)
+            FROM sys.databases WHERE database_id <> DB_ID() AND name NOT IN ('model', 'tempdb') ORDER BY name
+            """,
+            r => (Name: r.GetString(0), Open: r.GetBoolean(1)), ct).ConfigureAwait(false);
+        var open = databases.Where(d => d.Open).Select(d => d.Name).ToList();
+        var unsearched = databases.Where(d => !d.Open).Select(d => d.Name).ToList();
+        var (hidden, dependencies, everything) = (0, true, true);
+        for (var i = 0; i < open.Count; i++)
+        {
+            yield return new SearchingDatabase(open[i], i + 1, open.Count);
+            var events = OneDatabaseAsync(target, open[i], ct).GetAsyncEnumerator(ct);
+            await using var _ = events.ConfigureAwait(false);
+            while (true)
+            {
+                try
+                {
+                    if (!await events.MoveNextAsync().ConfigureAwait(false)) break;
+                }
+                // Gone since it was listed, or a replica that is not read from.
+                catch (SqlException) when (!ct.IsCancellationRequested)
+                {
+                    unsearched.Add(open[i]);
+                    break;
+                }
+                if (events.Current is ReferencesSearched end) (hidden, dependencies, everything) = (hidden + end.Hidden, dependencies && end.DependenciesReadable, everything && end.SeesAllObjects);
+                else yield return events.Current;
+            }
+        }
+        yield return new ReferencesSearched(hidden, dependencies, everything) { Unsearched = [.. unsearched.Order(StringComparer.OrdinalIgnoreCase)] };
+    }
+
+    private async IAsyncEnumerable<ReferenceEvent> OneDatabaseAsync(ReferenceObject target, string database, [EnumeratorCancellation] CancellationToken ct)
+    {
+        var (dependencies, everything) = await RightsAsync(database, ct).ConfigureAwait(false);
+        var known = await SynonymsAsync(target, database, ct).ConfigureAwait(false);
+        // It says which modules name the table, not which name the column: for that there is only the text.
+        if (dependencies && target.Column is null)
+        {
+            known.AddRange(await QueryAsync(database,
+                """
+                SELECT DISTINCT d.referencing_id, s.name, COALESCE(o.name, t.name), RTRIM(COALESCE(o.type, t.type)), CAST(CASE WHEN m.object_id IS NOT NULL AND m.definition IS NULL THEN 1 ELSE 0 END AS bit)
+                FROM sys.sql_expression_dependencies d
+                LEFT JOIN sys.objects o ON d.referencing_class = 1 AND o.object_id = d.referencing_id
+                LEFT JOIN sys.schemas s ON s.schema_id = o.schema_id
+                LEFT JOIN sys.triggers t ON d.referencing_class = 12 AND t.object_id = d.referencing_id
+                LEFT JOIN sys.sql_modules m ON m.object_id = d.referencing_id
+                WHERE d.referencing_class IN (1, 12) AND d.referenced_class = 1 AND d.referenced_server_name IS NULL AND d.referenced_database_name = @database AND d.referenced_entity_name = @name
+                  AND ISNULL(NULLIF(d.referenced_schema_name, ''), 'dbo') = @schema AND COALESCE(o.name, t.name) IS NOT NULL
+                """,
+                r =>
+                {
+                    var from = new ReferenceObject(database, r.GetInt32(0), Text(r, 1), r.GetString(2), r.GetString(3));
+                    return new ObjectReference(from, from.Group, ReferenceUsage.Unknown, ReferenceSource.Catalog) { Hidden = r.GetBoolean(4) };
+                }, ct, ("@database", target.Database), ("@name", target.Name), ("@schema", target.Schema ?? "dbo")).ConfigureAwait(false));
+        }
+        if (known.Count > 0) yield return new CatalogReferences(known);
+        await foreach (var module in ScanModulesAsync(target, database, ct).ConfigureAwait(false)) yield return module;
+        yield return new ReferencesSearched(await HiddenAsync(database, ct).ConfigureAwait(false), dependencies, everything);
+    }
+
+    // The synonyms of `database` that stand for the target.
+    private async Task<List<ObjectReference>> SynonymsAsync(ReferenceObject target, string database, CancellationToken ct) =>
+        await QueryAsync(database,
+            """
+            SELECT sn.object_id, s.name, sn.name, sn.base_object_name
+            FROM sys.synonyms sn JOIN sys.schemas s ON s.schema_id = sn.schema_id
+            WHERE PARSENAME(sn.base_object_name, 4) IS NULL AND ISNULL(PARSENAME(sn.base_object_name, 3), DB_NAME()) = @database
+              AND ISNULL(PARSENAME(sn.base_object_name, 2), 'dbo') = @schema AND PARSENAME(sn.base_object_name, 1) = @name
+            """,
+            r => Attached(new ReferenceObject(database, r.GetInt32(0), r.GetString(1), r.GetString(2), "SN"), r.GetString(3), false),
+            ct, ("@database", target.Database), ("@schema", target.Schema ?? "dbo"), ("@name", target.Name)).ConfigureAwait(false);
+
     // ── What the text says ───────────────────────────────────────────────────
 
     private async Task<(string? Definition, bool QuotedIdentifiers)?> ModuleTextAsync(ReferenceObject target, int id, CancellationToken ct)
@@ -289,14 +471,45 @@ public sealed partial class CatalogClient
         return rows.Count > 0 ? rows[0] : null;
     }
 
-    private async IAsyncEnumerable<ModuleReferences> ScanModulesAsync(ReferenceObject target, [EnumeratorCancellation] CancellationToken ct)
+    // Reads through the modules of `database`, the target's own or another, for what refers to it.
+    private async IAsyncEnumerable<ModuleReferences> ScanModulesAsync(ReferenceObject target, string database, [EnumeratorCancellation] CancellationToken ct)
     {
-        // Two schemas can have the name, and a name without one is the module's own schema's first.
-        var schemas = await QueryAsync(target.Database, $"SELECT s.name FROM sys.objects o JOIN sys.schemas s ON s.schema_id = o.schema_id WHERE o.name = @name AND o.type IN ({ReferableTypes})",
-            r => r.GetString(0), ct, ("@name", target.Name)).ConfigureAwait(false);
+        var home = Same(database, target.Database);
+        Func<ReferenceObject, string, bool, List<ObjectReference>> read;
+        string[] synonyms = [];
+        if (target.Column is { } column)
+        {
+            // A synonym has no columns of its own, so what goes through one is about the table.
+            var stands = (await SynonymsAsync(target, database, ct).ConfigureAwait(false)).Select(r => (r.Object.Schema!, r.Object.Name)).ToList();
+            synonyms = [.. stands.Select(s => s.Name)];
+            var tables = new Dictionary<string, Dictionary<(string, string), bool>>(StringComparer.OrdinalIgnoreCase) { [database] = await TablesAsync(database, column, ct).ConfigureAwait(false) };
+            if (!home) tables[target.Database] = await TablesAsync(target.Database, column, ct).ConfigureAwait(false);
+            read = (module, text, quoted) => ColumnsIn(module, text, quoted, target, column, tables, stands);
+        }
+        else
+        {
+            // Two schemas can have the name, and a name without one is the module's own schema's first.
+            var schemas = await QueryAsync(target.Database, $"SELECT s.name FROM sys.objects o JOIN sys.schemas s ON s.schema_id = o.schema_id WHERE o.name = @name AND o.type IN ({ReferableTypes})",
+                r => r.GetString(0), ct, ("@name", target.Name)).ConfigureAwait(false);
+            read = (module, text, quoted) =>
+            [
+                .. ModuleNames.Find(text, target.Name, quoted)
+                    .Select(use => (Use: use, Source: Meant(use, module, target, schemas)))
+                    .Where(m => m.Source is not null)
+                    .Select(m => new ObjectReference(module, m.Source == ReferenceSource.Possible ? ReferenceGroup.Possible : module.Group, m.Use.Usage, m.Source!.Value) { Line = m.Use.Line, At = m.Use.At }),
+            ];
+        }
 
-        var written = ModuleNames.Written(target.Name);
-        await using var connection = await OpenAsync(target.Database, ct).ConfigureAwait(false);
+        var written = new List<string>();
+        string Has(string name)
+        {
+            var first = written.Count;
+            written.AddRange(ModuleNames.Written(name));
+            return "(" + string.Join(" OR ", Enumerable.Range(first, written.Count - first).Select(i => $"CHARINDEX(@n{i}, m.definition) > 0")) + ")";
+        }
+        // From outside, the name has the database's in front of it.
+        var names = string.Join(" OR ", synonyms.Distinct(StringComparer.OrdinalIgnoreCase).Select(Has).Prepend(home ? Has(target.Name) : $"({Has(target.Name)} AND {Has(target.Database)})"));
+        await using var connection = await OpenAsync(database, ct).ConfigureAwait(false);
         await using var command = new SqlCommand(
             $"""
             SELECT m.object_id, s.name, COALESCE(o.name, t.name), RTRIM(COALESCE(o.type, t.type)), m.definition, m.uses_quoted_identifier
@@ -305,34 +518,66 @@ public sealed partial class CatalogClient
             LEFT JOIN sys.schemas s ON s.schema_id = o.schema_id
             LEFT JOIN sys.triggers t ON t.object_id = m.object_id AND t.parent_class = 0
             WHERE COALESCE(o.name, t.name) IS NOT NULL AND ISNULL(o.is_ms_shipped, t.is_ms_shipped) = 0
-              AND ({string.Join(" OR ", written.Select((_, i) => $"CHARINDEX(@n{i}, m.definition) > 0"))})
+              AND ({names})
             """, connection)
         {
             // Every module of a large database is looked through: it takes what it takes, and the user can stop it.
             CommandTimeout = 0,
         };
-        for (var i = 0; i < written.Length; i++) command.Parameters.AddWithValue("@n" + i, written[i]);
+        for (var i = 0; i < written.Count; i++) command.Parameters.AddWithValue("@n" + i, written[i]);
         await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
         while (await reader.ReadAsync(ct).ConfigureAwait(false))
         {
-            var module = new ReferenceObject(target.Database, reader.GetInt32(0), Text(reader, 1), reader.GetString(2), reader.GetString(3));
+            var module = new ReferenceObject(database, reader.GetInt32(0), Text(reader, 1), reader.GetString(2), reader.GetString(3));
             var text = reader.GetString(4);
-            var references = ModuleNames.Find(text, target.Name, reader.GetBoolean(5))
-                .Select(use => (Use: use, Source: Meant(use, module, target, schemas)))
-                .Where(m => m.Source is not null)
-                .Select(m => new ObjectReference(module, m.Source == ReferenceSource.Possible ? ReferenceGroup.Possible : module.Group, m.Use.Usage, m.Source!.Value) { Line = m.Use.Line })
-                .ToList();
+            var references = read(module, text, reader.GetBoolean(5));
             if (references.Count > 0) yield return new ModuleReferences(module, text, references);
         }
+    }
+
+    // Every table, view and function with columns, and whether it has one called `column`.
+    private async Task<Dictionary<(string, string), bool>> TablesAsync(string database, string column, CancellationToken ct) =>
+        (await QueryAsync(database,
+            """
+            SELECT s.name, o.name, CAST(CASE WHEN c.object_id IS NULL THEN 0 ELSE 1 END AS bit)
+            FROM sys.objects o
+            JOIN sys.schemas s ON s.schema_id = o.schema_id
+            LEFT JOIN sys.columns c ON c.object_id = o.object_id AND c.name = @column
+            WHERE o.type IN ('U', 'V', 'IF', 'TF', 'FT')
+            """,
+            r => (Name: (r.GetString(0).ToUpperInvariant(), r.GetString(1).ToUpperInvariant()), Has: r.GetBoolean(2)), ct, ("@column", column)).ConfigureAwait(false))
+            // Names that differ in case only, in a database that tells them apart.
+            .DistinctBy(t => t.Name).ToDictionary(t => t.Name, t => t.Has);
+
+    private static List<ObjectReference> ColumnsIn(ReferenceObject module, string text, bool quotedIdentifiers, ReferenceObject target, string column,
+        Dictionary<string, Dictionary<(string, string), bool>> tables, List<(string Schema, string Name)> synonyms)
+    {
+        ColumnOwner Owner(string? server, string? database, string? schema, string name)
+        {
+            if (server is not null || !tables.TryGetValue(database ?? module.Database, out var known)) return ColumnOwner.Unknown;
+            var upper = name.ToUpperInvariant();
+            var here = Same(database ?? module.Database, module.Database);
+            bool There(string s) => known.ContainsKey((s.ToUpperInvariant(), upper)) || (here && synonyms.Contains((s, name)));
+            schema ??= here && database is null && module.Schema is { } own && There(own) ? own : "dbo";
+            if (Same(database ?? module.Database, target.Database) && Same(schema, target.Schema) && Same(name, target.Name)) return ColumnOwner.Target;
+            if (here && synonyms.Any(s => Same(s.Schema, schema) && Same(s.Name, name))) return ColumnOwner.Target;
+            return known.TryGetValue((schema.ToUpperInvariant(), upper), out var has) ? has ? ColumnOwner.Has : ColumnOwner.HasNot : ColumnOwner.Unknown;
+        }
+        return
+        [
+            .. ModuleNames.FindColumn(text, column, Owner, quotedIdentifiers).Select(u => new ObjectReference(module,
+                u.Source == ReferenceSource.Possible ? ReferenceGroup.Possible : u.All ? ReferenceGroup.AllColumns : module.Group, u.Usage, u.Source) { Line = u.Line, At = u.At }),
+        ];
     }
 
     /// <summary>How sure it is that <paramref name="use"/> in <paramref name="module"/> is <paramref name="target"/>; null when it is something else.</summary>
     internal static ReferenceSource? Meant(NameUse use, ReferenceObject module, ReferenceObject target, IReadOnlyCollection<string> schemas)
     {
-        static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
-        if (use.Server is not null || (use.Database is not null && !Same(use.Database, target.Database))) return null;
+        if (use.Server is not null || !Same(use.Database ?? module.Database, target.Database)) return null;
         if (use.Schema is not null) return Same(use.Schema, target.Schema) ? use.Source : null;
         if (use.Source == ReferenceSource.Possible) return use.Source;
+        // Shop..Orders, from another database: the module's own schema is not one of Shop's.
+        if (!Same(module.Database, target.Database)) return Same(target.Schema, "dbo") ? use.Source : null;
         var found = schemas.FirstOrDefault(s => Same(s, module.Schema)) ?? schemas.FirstOrDefault(s => Same(s, "dbo"));
         if (found is not null) return Same(found, target.Schema) ? use.Source : null;
         // In neither schema, so it depends on who runs it. The catalog has said so if the code means it; a string nobody can say.
@@ -341,29 +586,65 @@ public sealed partial class CatalogClient
 
     private async Task<List<ObjectReference>> UsedInAsync(ReferenceObject module, string text, bool quotedIdentifiers, CancellationToken ct)
     {
-        var uses = ModuleNames.Find(text, quotedIdentifiers: quotedIdentifiers)
-            .Where(u => u.Server is null && (u.Database is null || string.Equals(u.Database, module.Database, StringComparison.OrdinalIgnoreCase))).ToList();
-        var names = uses.Select(u => (u.Schema, u.Name)).Distinct().ToList();
+        var uses = ModuleNames.Find(text, quotedIdentifiers: quotedIdentifiers).Where(u => u.Server is null).ToList();
+        var found = new List<ObjectReference>();
+        foreach (var database in uses.GroupBy(u => u.Database is { } named && !Same(named, module.Database) ? named : module.Database, StringComparer.OrdinalIgnoreCase))
+        {
+            var home = Same(database.Key, module.Database);
+            var objects = await ResolvedAsync(database.Key, home ? module.Schema ?? "dbo" : "dbo", home, [.. database.Select(u => (u.Schema, u.Name)).Distinct()], ct).ConfigureAwait(false);
+            found.AddRange(database.Where(u => objects.ContainsKey((u.Schema, u.Name))).Select(u =>
+            {
+                var used = objects[(u.Schema, u.Name)];
+                return new ObjectReference(used, home ? used.Group : ReferenceGroup.Elsewhere, u.Usage, u.Source) { Line = u.Line, At = u.At };
+            }));
+        }
+        return found;
+    }
+
+    // The catalog names what is in other databases without saying what it is; those that can be opened do.
+    private async Task<List<ObjectReference>> LookedUpElsewhereAsync(ReferenceObject target, List<ObjectReference> known, CancellationToken ct)
+    {
+        // Through says "on" which linked server.
+        bool Far(ObjectReference r) => r is { Group: ReferenceGroup.Elsewhere, Object.Id: null, Through: null };
+        var objects = new Dictionary<(string, string?, string), ReferenceObject>();
+        foreach (var database in known.Where(Far).GroupBy(r => r.Object.Database, StringComparer.OrdinalIgnoreCase))
+            foreach (var (name, o) in await ResolvedAsync(database.Key, "dbo", home: false, [.. database.Select(r => (NullIfEmpty(r.Object.Schema), r.Object.Name)).Distinct()], ct).ConfigureAwait(false))
+                objects[(database.Key.ToUpperInvariant(), name.Schema, name.Name)] = o;
+        return [.. known.Select(r => Far(r) && objects.TryGetValue((r.Object.Database.ToUpperInvariant(), NullIfEmpty(r.Object.Schema), r.Object.Name), out var o) ? r with { Object = o } : r)];
+    }
+
+    private static string? NullIfEmpty(string? text) => text is { Length: > 0 } ? text : null;
+
+    private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    // The objects some names stand for, where one with no schema is that of `schema` or of dbo. Another database may be closed to this sign-in, and then nothing is found.
+    private async Task<Dictionary<(string? Schema, string Name), ReferenceObject>> ResolvedAsync(string database, string schema, bool home, IReadOnlyList<(string? Schema, string Name)> names, CancellationToken ct)
+    {
         var found = new Dictionary<(string?, string), ReferenceObject>();
         // Two parameters for each name, of the 2,100 a command can have.
         foreach (var some in names.Chunk(1000))
         {
-            var parameters = some.SelectMany((n, i) => new (string, object)[] { ("@s" + i, (object?)n.Schema ?? DBNull.Value), ("@n" + i, n.Name) }).Append(("@home", module.Schema ?? "dbo")).ToArray();
-            var rows = await QueryAsync(module.Database,
-                $"""
-                SELECT v.i, o.object_id, o.sch, o.name, RTRIM(o.type)
-                FROM (VALUES {string.Join(", ", some.Select((_, i) => $"({i}, CAST(@s{i} AS nvarchar(128)), @n{i})"))}) v (i, s, n)
-                CROSS APPLY (SELECT TOP (1) x.object_id, s.name AS sch, x.name, x.type
-                             FROM sys.objects x JOIN sys.schemas s ON s.schema_id = x.schema_id
-                             WHERE x.name = v.n AND x.type IN ({ReferableTypes}) AND (s.name = v.s OR (v.s IS NULL AND s.name IN (@home, 'dbo')))
-                             ORDER BY CASE WHEN s.name = @home THEN 0 ELSE 1 END) o
-                """,
-                r => (Name: some[r.GetInt32(0)], Object: new ReferenceObject(module.Database, r.GetInt32(1), r.GetString(2), r.GetString(3), r.GetString(4))),
-                ct, parameters).ConfigureAwait(false);
-            foreach (var row in rows) found[row.Name] = row.Object;
+            var parameters = some.SelectMany((n, i) => new (string, object)[] { ("@s" + i, (object?)n.Schema ?? DBNull.Value), ("@n" + i, n.Name) }).Append(("@home", schema)).ToArray();
+            try
+            {
+                var rows = await QueryAsync(database,
+                    $"""
+                    SELECT v.i, o.object_id, o.sch, o.name, RTRIM(o.type)
+                    FROM (VALUES {string.Join(", ", some.Select((_, i) => $"({i}, CAST(@s{i} AS nvarchar(128)), @n{i})"))}) v (i, s, n)
+                    CROSS APPLY (SELECT TOP (1) x.object_id, s.name AS sch, x.name, x.type
+                                 FROM sys.objects x JOIN sys.schemas s ON s.schema_id = x.schema_id
+                                 WHERE x.name = v.n AND x.type IN ({ReferableTypes}) AND (s.name = v.s OR (v.s IS NULL AND s.name IN (@home, 'dbo')))
+                                 ORDER BY CASE WHEN s.name = @home THEN 0 ELSE 1 END) o
+                    """,
+                    r => (Name: some[r.GetInt32(0)], Object: new ReferenceObject(database, r.GetInt32(1), r.GetString(2), r.GetString(3), r.GetString(4))),
+                    ct, parameters).ConfigureAwait(false);
+                foreach (var row in rows) found[row.Name] = row.Object;
+            }
+            catch (SqlException) when (!home && !ct.IsCancellationRequested)
+            {
+                break;
+            }
         }
-        return [.. uses.Where(u => found.ContainsKey((u.Schema, u.Name)))
-            .Select(u => (Use: u, Object: found[(u.Schema, u.Name)]))
-            .Select(u => new ObjectReference(u.Object, u.Object.Group, u.Use.Usage, u.Use.Source) { Line = u.Use.Line })];
+        return found;
     }
 }

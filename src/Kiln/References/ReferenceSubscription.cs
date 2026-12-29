@@ -25,7 +25,7 @@ internal static class ReferenceSubscription
 
     /// <summary>The subscription for <paramref name="search"/> of the buffer <paramref name="bufferId"/>.</summary>
     public static ISub Create(CatalogClient catalog, int bufferId, ReferenceSearch search) =>
-        ct => Stream(token => catalog.FindReferencesAsync(search.Target, search.Direction, token), bufferId, search.Id, ct);
+        ct => Stream(token => search.Elsewhere ? catalog.FindReferencesElsewhereAsync(search.Target, token) : catalog.FindReferencesAsync(search.Target, search.Direction, token), bufferId, search.Id, ct);
 
     internal static async IAsyncEnumerable<IMsg> Stream(Func<CancellationToken, IAsyncEnumerable<ReferenceEvent>> find, int bufferId, int searchId, [EnumeratorCancellation] CancellationToken ct)
     {
@@ -46,10 +46,12 @@ internal static class ReferenceSubscription
                     found.Clear();
                     due = Task.Delay(BatchEvery, ct);
                 }
+                SearchingDatabase? reached = null;
                 try
                 {
                     if (!await next.ConfigureAwait(false)) break;
                     if (events.Current is ReferencesSearched over) end = over;
+                    else if (events.Current is SearchingDatabase database) reached = database;
                     else found.AddRange(await Task.Run(() => Coloured(events.Current), ct).ConfigureAwait(false));
                 }
                 catch (Exception e)
@@ -58,6 +60,7 @@ internal static class ReferenceSubscription
                 }
                 // Nobody is listening any more, and the driver reports a cancelled read as an error of its own.
                 if (ct.IsCancellationRequested) yield break;
+                if (reached is not null) yield return new ReferencesReachedMsg(bufferId, searchId, $"{reached.Database} ({reached.Number} of {reached.Count})");
             }
         }
         finally
@@ -73,12 +76,26 @@ internal static class ReferenceSubscription
     private static List<FoundReference> Coloured(ReferenceEvent e)
     {
         if (e is not ModuleReferences module) return [.. ((CatalogReferences)e).References.Select(r => new FoundReference(r, r.Code is null ? null : new ReferenceCode(Highlighting.Compute(r.Code), 1)))];
+        var written = module.Text.ReplaceLineEndings("\n").Split('\n');
         // The whole text, since a comment or string that began far above colours the lines that are kept.
-        var lines = Highlighting.Compute(module.Text.Replace("\t", "    ", StringComparison.Ordinal).ReplaceLineEndings("\n"));
+        var lines = Highlighting.Compute(module.Text.Replace("\t", Tab, StringComparison.Ordinal).ReplaceLineEndings("\n"));
         return [.. module.References.Select(r =>
         {
             var first = Math.Max(1, r.Line - Around);
-            return new FoundReference(r, new ReferenceCode([.. lines.Skip(first - 1).Take(r.Line - first + 1 + Around)], first));
+            return new FoundReference(r, new ReferenceCode([.. lines.Skip(first - 1).Take(r.Line - first + 1 + Around)], first), r.Line <= written.Length ? MatchIn(written[r.Line - 1], r.At) : default);
         })];
+    }
+
+    // What a tab is shown as.
+    private const string Tab = "    ";
+
+    /// <summary>Where the name that starts at character <paramref name="at"/> of <paramref name="line"/> is once its tabs are spaces, brackets included.</summary>
+    internal static ReferenceMatch MatchIn(string line, int at)
+    {
+        if (at < 0 || at >= line.Length) return default;
+        var end = at;
+        if (line[at] is '[' or '"') end = line.IndexOf(line[at] == '[' ? ']' : '"', at + 1) is var close and > 0 ? close + 1 : line.Length;
+        else while (end < line.Length && (char.IsLetterOrDigit(line[end]) || line[end] is '_' or '$' or '#' or '@')) end++;
+        return new ReferenceMatch(at + line.AsSpan(0, at).Count('\t') * (Tab.Length - 1), end - at);
     }
 }

@@ -140,6 +140,8 @@ internal static class SelfCheck
         // The scanner walks every kind of node there is, and goes by the names of some.
         var names = ModuleNames.Find("CREATE PROC dbo.p AS UPDATE dbo.a SET n = 1; EXEC('DROP TABLE dbo.b');");
         Expect(names is [{ Name: "a", Usage: ReferenceUsage.Update }, { Name: "b", Usage: ReferenceUsage.Ddl, Source: ReferenceSource.Dynamic }], "references");
+        var columns = ModuleNames.FindColumn("CREATE PROC dbo.p AS SELECT a.n FROM dbo.a a WHERE EXISTS (SELECT 1 FROM dbo.b WHERE n = 1);", "n", (_, _, _, name) => name == "a" ? ColumnOwner.Target : ColumnOwner.HasNot);
+        Expect(columns.Count == 1 && columns[0].Source == ReferenceSource.Code, "column references");
         var tokens = SqlHighlighter.Tokenize(Sample).Count;
         return $"{tokens} tokens, formatted to {formatted.Text.Split('\n').Length} lines";
     }

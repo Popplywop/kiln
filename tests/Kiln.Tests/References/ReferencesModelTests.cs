@@ -134,6 +134,8 @@ public class ReferencesModelTests
     [Theory]
     [InlineData(":refs dbo.uspLogError", "dbo.uspLogError")]
     [InlineData(":refs ufnGetStock", "dbo.ufnGetStock")]
+    [InlineData(":refs customer.personid", "Sales.Customer.PersonID")]
+    [InlineData(":refs Sales.Customer.PersonID", "Sales.Customer.PersonID")]
     [InlineData(":refs", "Sales.Customer")]
     public void The_refs_command_asks_about_a_name(string line, string what)
     {
@@ -152,14 +154,14 @@ public class ReferencesModelTests
     }
 
     [Theory]
-    [InlineData("SELECT CustomerID| FROM Sales.Customer")]
-    [InlineData("SELECT c.PersonID| FROM Sales.Customer c")]
-    [InlineData("SELECT c|.PersonID FROM Sales.Customer c")]
-    public void On_a_column_or_an_alias_it_is_the_table_that_is_asked_about(string marked)
+    [InlineData("SELECT CustomerID| FROM Sales.Customer", "Sales.Customer.CustomerID")]
+    [InlineData("SELECT c.PersonID| FROM Sales.Customer c", "Sales.Customer.PersonID")]
+    [InlineData("SELECT c|.PersonID FROM Sales.Customer c", "Sales.Customer")]
+    public void On_a_column_it_is_the_column_and_on_an_alias_the_table(string marked, string what)
     {
         var (m, cmd) = Step(Model(marked), new FindReferencesMsg());
 
-        Asks(m, cmd, "Sales.Customer");
+        Asks(m, cmd, what);
     }
 
     [Theory]
@@ -185,12 +187,14 @@ public class ReferencesModelTests
     }
 
     [Fact]
-    public void A_name_in_another_database_is_out_of_scope_and_says_so()
+    public void A_name_in_another_database_is_looked_up_there()
     {
         var m = Model("SELECT * FROM Other.Sales.Customer|");
         m = Send(m, new SchemaLoadedMsg(Opener.Key, "Other", new SchemaSnapshot(TestSchema.Snapshot.Objects, []) { Database = "Other" }, m.ActiveId));
 
-        Assert.Contains("this buffer's database (Shop) only", Send(m, new FindReferencesMsg()).Notice);
+        var (asked, cmd) = Step(m, new FindReferencesMsg());
+
+        Asks(asked, cmd, "Sales.Customer");
     }
 
     [Fact]
@@ -201,7 +205,7 @@ public class ReferencesModelTests
         Assert.Equal(Kiln.Assist.AssistAction.References, m.AssistWaiting?.Action);
         m = Send(m, new SchemaLoadedMsg(Opener.Key, "Other", new SchemaSnapshot(TestSchema.Snapshot.Objects, []) { Database = "Other" }, m.ActiveId));
         Assert.Null(m.AssistWaiting);
-        Assert.Contains("this buffer's database", m.Notice);
+        Assert.Equal("Looking up Sales.Customer…", m.Notice);
     }
 
     [Fact]
@@ -223,7 +227,7 @@ public class ReferencesModelTests
 
         Assert.Equal((ResultsTab.References, Pane.Results), (m.Results.Tab, m.Focus));
         Assert.Contains("References", ResultTabs.Labels(m.Results));
-        Assert.Equal(["Referenced by | searching…", "  (loading)", "Uses | searching…", "  (loading)"], Rows(m));
+        Assert.Equal(["Referenced by | searching…", "  (loading)", "Uses | searching…", "  (loading)", "Other databases | not searched"], Rows(m));
         Assert.Equal(2, m.Subscriptions().Count(s => s.Key.StartsWith("kiln/references/", StringComparison.Ordinal)));
     }
 
@@ -244,6 +248,7 @@ public class ReferencesModelTests
             "  Possible matches | 1",
             "    dbo.Nightly | text · 3",
             "Uses | none",
+            "Other databases | not searched",
         ], Rows(m));
         Assert.DoesNotContain(m.Subscriptions(), s => s.Key.StartsWith("kiln/references/", StringComparison.Ordinal));
     }
@@ -256,7 +261,7 @@ public class ReferencesModelTests
         m = Add(m, ReferencesState.ReferencedBy, In(Nightly, 1, ReferenceUsage.Exec));
 
         Assert.Equal("Procedures", m.Results.References.Nav.SelectedNode(m.Results.References.Roots)!.Label);
-        Assert.Equal(["Referenced by | 2 objects, searching…", "  Procedures | 2", "Uses | searching…", "  (loading)"], Rows(m));
+        Assert.Equal(["Referenced by | 2 objects, searching…", "  Procedures | 2", "Uses | searching…", "  (loading)", "Other databases | not searched"], Rows(m));
     }
 
     [Fact]
@@ -302,7 +307,7 @@ public class ReferencesModelTests
 
         Assert.False(m.Results.References.Searching);
         Assert.DoesNotContain(m.Subscriptions(), s => s.Key.StartsWith("kiln/references/", StringComparison.Ordinal));
-        Assert.Equal(["Referenced by | 1 object, stopped", "  Procedures | 1", "    dbo.Report | UPDATE · 12", "Uses | stopped"], Rows(m));
+        Assert.Equal(["Referenced by | 1 object, stopped", "  Procedures | 1", "    dbo.Report | UPDATE · 12", "Uses | stopped", "Other databases | not searched"], Rows(m));
         // One that was on its way is late.
         var late = Send(m, new ReferencesFoundMsg(m.ActiveId, 1, [Found(In(Nightly, 1, ReferenceUsage.Exec))]));
         Assert.Equal(Rows(m), Rows(late));
@@ -416,12 +421,81 @@ public class ReferencesModelTests
     public void A_tables_script_is_opened_where_the_constraint_or_its_column_is(int line, string? named, string? column, int? expected) =>
         Assert.Equal(expected, new DefinitionPlace(line, named, column).LineIn(["CREATE TABLE [Sales].[Lines]", "(", "    [OrderId] int NULL,", "    [Total] int CONSTRAINT [DF_Total] DEFAULT ((0))", ");"]));
 
+    // ── Columns and other databases ──────────────────────────────────────────
+
+    [Fact]
+    public void D_on_a_column_in_the_explorer_asks_about_the_column()
+    {
+        var m = KilnModelExplorerTests.WithTable();
+        var folder = m.Explorer.Infos.Values.Single(i => i.Kind == Kiln.Explorer.ExplorerKind.Columns);
+        var state = m.Explorer.Open(folder.Id).State;
+        state = state.Loaded(folder.Id, folder.FromColumns([new CatalogColumn("Total", "int", false, false)])).State;
+        var column = state.Infos.Values.Single(i => i.Kind == Kiln.Explorer.ExplorerKind.Column);
+
+        var (asked, cmd) = Step(m with { Explorer = state with { Nav = state.Nav.WithExpanded(state.Infos.Keys).Select(column.Id, state.Shown) } }, new KeyMsg(ConsoleKey.D, 'd'));
+
+        Asks(asked, cmd, "Sales.Order.Total");
+    }
+
+    [Fact]
+    public void Code_that_names_no_column_is_a_group_of_its_own()
+    {
+        var m = Send(Model(), new FindReferencesMsg());
+        m = Send(m, new ReferenceTargetMsg(m.ActiveId, m.Results.References.Asked, Opener.Key, Catalog, Orders with { Column = "Status" }));
+        m = Add(m, ReferencesState.ReferencedBy,
+            In(Report, 12, ReferenceUsage.Update),
+            In(Nightly, 3, ReferenceUsage.Select) with { Group = ReferenceGroup.AllColumns },
+            In(Nightly, 9, ReferenceUsage.Select, ReferenceSource.Possible),
+            new ObjectReference(Orders, ReferenceGroup.Indexes, ReferenceUsage.Index, ReferenceSource.Catalog) { Through = "IX_Status", Code = "CREATE INDEX x" });
+
+        Assert.Equal(
+        [
+            "  Procedures | 1", "    dbo.Report | UPDATE · 12",
+            "  Indexes | 1", "    IX_Status | index",
+            "  All columns (*) | 1", "    dbo.Nightly | SELECT * · 3",
+            "  Possible matches | 1", "    dbo.Nightly | SELECT? · 9",
+        ], Rows(m)[1..9]);
+        Assert.StartsWith(" Sales.Orders.Status in Shop", ReferencesView.Title(m.Results.References));
+    }
+
+    private static readonly ReferenceObject Far = new("Reports", 2, "dbo", "Daily", "P");
+
+    private static KilnModel InOthers(KilnModel m) => Send(On(m, "Other databases"), new KeyMsg(ConsoleKey.RightArrow, null));
+
+    [Fact]
+    public void Other_databases_are_searched_when_their_row_is_opened()
+    {
+        var m = InOthers(Answered());
+
+        var search = Assert.Single(m.Results.References.Running);
+        Assert.Equal((true, Orders), (search.Elsewhere, search.Target));
+        m = Send(m, new ReferencesReachedMsg(m.ActiveId, search.Id, "Reports (1 of 2)"));
+        Assert.Contains("Other databases | searching Reports (1 of 2)…", Rows(m));
+
+        // The same id as dbo.Report has in Shop, which is another object.
+        m = Send(m, new ReferencesFoundMsg(m.ActiveId, search.Id, [Found(In(Far, 5, ReferenceUsage.Select))]));
+        m = Send(m, new ReferencesEndedMsg(m.ActiveId, search.Id, new ReferencesSearched(0, true, true) { Unsearched = ["Payroll"] }, null));
+
+        Assert.Equal(["Other databases | 1 object", "  Reports | 1 object", "    Procedures | 1", "      dbo.Daily | SELECT · 5"], Rows(m)[^4..]);
+        Assert.Contains("closed to this sign-in: Payroll.", Drawn(m).Replace("\n   ", " ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void An_object_of_another_database_is_looked_into_there()
+    {
+        var m = InOthers(Answered());
+        m = Send(m, new ReferencesFoundMsg(m.ActiveId, m.Results.References.Running.Single().Id, [Found(In(Far, 5, ReferenceUsage.Select))]));
+        m = Send(On(m, "dbo.Daily"), new KeyMsg(ConsoleKey.RightArrow, null));
+
+        Assert.Contains(m.Results.References.Running, s => s is { Elsewhere: false, Target.Database: "Reports", Target.Name: "Daily" });
+    }
+
     // ── What is drawn ────────────────────────────────────────────────────────
 
     private static string Drawn(KilnModel m)
     {
         var state = m.Results.References;
-        var (lines, first) = ReferencesView.Shown(m, state, new PlanGeometry(true, 70, 12));
+        var (lines, first) = ReferencesView.Shown(m, state, new ReferencesGeometry(true, 70, 10));
         return string.Join('\n', lines.Skip(first).Take(10).Select(l => l.PlainText));
     }
 
@@ -430,12 +504,50 @@ public class ReferencesModelTests
     {
         var m = On(Answered(), "dbo.Report", nth: 1);
 
-        Assert.Contains("▶ 40 -- row 40", Drawn(m));
+        Assert.Contains("▌40  -- row 40", Drawn(m));
         var down = Send(m, new KeyMsg(ConsoleKey.D, null, false, false, true));
         Assert.True(down.Results.References.CodeScroll > 0);
         Assert.Equal(0, Send(down, new KeyMsg(ConsoleKey.U, null, false, false, true)).Results.References.CodeScroll);
         Assert.Equal(0, Send(down, new KeyMsg(ConsoleKey.UpArrow, null)).Results.References.CodeScroll);
     }
+
+    [Fact]
+    public void The_line_of_the_reference_is_a_band_with_the_name_marked()
+    {
+        var m = Asked();
+        m = Send(m, new ReferencesFoundMsg(m.ActiveId, Search(m, ReferencesState.ReferencedBy),
+            [new FoundReference(In(Report, 2, ReferenceUsage.Select), new ReferenceCode(Highlighting.Compute("SELECT *\nFROM Sales.Orders o"), 1), new ReferenceMatch(11, 6))]));
+        m = On(m, "dbo.Report");
+
+        var line = ReferencesView.Shown(m, m.Results.References, new ReferencesGeometry(true, 40, 10)).Lines[1];
+
+        Assert.Equal("▌2  FROM Sales.Orders o".PadRight(40), line.PlainText);
+        Assert.Equal("Orders", string.Concat(line.Spans.Where(s => s.Style == Theming.Theme.SearchMatchStyle).Select(s => s.Text)));
+        Assert.All(line.Spans, s => Assert.NotNull(s.Style.Bg));
+    }
+
+    [Fact]
+    public void A_name_far_along_a_line_is_brought_into_view()
+    {
+        var m = Asked();
+        var line = "SELECT " + new string('x', 80) + " FROM Sales.Orders o";
+        m = Send(m, new ReferencesFoundMsg(m.ActiveId, Search(m, ReferencesState.ReferencedBy),
+            [new FoundReference(In(Report, 1, ReferenceUsage.Select), new ReferenceCode(Highlighting.Compute(line), 1), new ReferenceMatch(line.IndexOf("Orders", StringComparison.Ordinal), 6))]));
+        m = On(m, "dbo.Report");
+
+        var shown = ReferencesView.Shown(m, m.Results.References, new ReferencesGeometry(true, 40, 10)).Lines[0];
+
+        Assert.StartsWith("▌1  …", shown.PlainText, StringComparison.Ordinal);
+        Assert.InRange(shown.PlainText.IndexOf("Orders", StringComparison.Ordinal), 4, 33);
+        Assert.Equal("Orders", string.Concat(shown.Spans.Where(s => s.Style == Theming.Theme.SearchMatchStyle).Select(s => s.Text)));
+    }
+
+    [Theory]
+    [InlineData("FROM dbo.Orders o", 9, 9, 6)]
+    [InlineData("\t\tFROM [Orders] o", 7, 13, 8)]
+    [InlineData("x", -1, 0, 0)]
+    public void The_name_is_marked_where_it_is_shown(string line, int at, int start, int length) =>
+        Assert.Equal(new ReferenceMatch(start, length), ReferenceSubscription.MatchIn(line, at));
 
     [Fact]
     public void What_could_not_be_searched_is_said()
@@ -445,7 +557,7 @@ public class ReferencesModelTests
         Assert.Contains("2 modules skipped", ReferencesView.Title(m.Results.References));
 
         var limited = End(Asked(), ReferencesState.ReferencedBy, dependencies: false, all: false);
-        Assert.Contains("cannot read the server's record of dependencies", Drawn(limited).Replace("\n  ", " ", StringComparison.Ordinal));
+        Assert.Contains("cannot read the server's record of dependencies", Drawn(limited).Replace("\n   ", " ", StringComparison.Ordinal));
         Assert.Contains("text only", ReferencesView.Title(limited.Results.References));
 
         var failed = Send(Asked(), new ReferencesEndedMsg(1, 1, null, "Timed out."));

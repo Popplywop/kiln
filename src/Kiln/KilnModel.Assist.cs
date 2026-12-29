@@ -214,7 +214,7 @@ internal sealed partial record KilnModel
         if (Catalog is null || Info is null) return Say("Not connected.", error: true);
         var found = SqlInspector.Resolve(typed, typed.Length, CurrentSchema, AssistOptionsNow());
         if (found.Status != RemoteStatus.Ready) return Say(found.Error ?? "That name reaches another database that is still being read; try again in a moment.", found.Error is not null);
-        return found.Target is { } target ? Assisted(action, target) : Say(found.Message ?? $"Nothing called {typed}.");
+        return found.Target is { } target ? Assisted(action, action == AssistAction.References ? AsColumn(target) : target) : Say(found.Message ?? $"Nothing called {typed}.");
     }
 
     // ── The peek box ─────────────────────────────────────────────────────────
