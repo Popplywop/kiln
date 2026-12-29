@@ -19,8 +19,7 @@ internal static class KeyContexts
     /// <summary>Those of <see cref="All"/> there are with Vim's keys on, or with them off.</summary>
     public static IReadOnlyList<KeyContext> With(bool vim) => vim ? WithVim : WithoutVim;
 
-    // Which pane has the focus says whether Vim has any part in it, so the states of the other panes are both.
-    private static readonly IReadOnlyList<KeyContext> WithVim = [.. All.Where(c => c.Vim is not null || c.Focus != Pane.Editor)];
+    private static readonly IReadOnlyList<KeyContext> WithVim = [.. All.Where(c => c.Vim is not null)];
     private static readonly IReadOnlyList<KeyContext> WithoutVim = [.. All.Where(c => c.Vim is null)];
 
     private static IEnumerable<KeyContext> Enumerate()
@@ -41,29 +40,33 @@ internal static class KeyContexts
                 yield return editor with { Finding = true, Replacing = true };
             }
 
-            var results = c with { Focus = Pane.Results };
-            yield return results with { OnGrid = true, GridFiltered = true };
-            yield return results with { OnPlan = true, MissingIndex = true };
-            yield return results with { ErrorSelected = true };
-            yield return results with { OnWatch = true };
-            yield return results with { OnCallStack = true };
-
-            var explorer = c with { Focus = Pane.Explorer };
-            foreach (var kind in Enum.GetValues<ExplorerKind>())
+            // The other panes read Vim's keys alike in all of its modes.
+            foreach (var other in new[] { c, c with { Vim = VimMode.Normal } })
             {
-                yield return explorer with { Node = kind, ExplorerFiltered = true };
-                yield return explorer with { Node = kind, NodeOffDatabase = true };
-            }
-            yield return explorer with { ExplorerFiltering = true, ExplorerFiltered = true };
+                var results = other with { Focus = Pane.Results };
+                yield return results with { OnGrid = true, GridFiltered = true };
+                yield return results with { OnPlan = true, MissingIndex = true };
+                yield return results with { ErrorSelected = true };
+                yield return results with { OnWatch = true };
+                yield return results with { OnCallStack = true };
 
-            // A dialog opens over any pane, and over an editor in any of Vim's modes, none of which is anything to its keys.
+                var explorer = other with { Focus = Pane.Explorer };
+                foreach (var kind in Enum.GetValues<ExplorerKind>())
+                {
+                    yield return explorer with { Node = kind, ExplorerFiltered = true };
+                    yield return explorer with { Node = kind, NodeOffDatabase = true };
+                }
+                yield return explorer with { ExplorerFiltering = true, ExplorerFiltered = true };
+
+                // A dialog opens over any pane, and over an editor in any of Vim's modes, none of which is anything to its keys.
+                foreach (var surface in Enum.GetValues<KeySurface>().Where(s => s != KeySurface.Window))
+                {
+                    yield return results with { Surface = surface, OnWatch = surface == KeySurface.WatchRows };
+                    yield return other with { Surface = surface };
+                }
+            }
             foreach (var surface in Enum.GetValues<KeySurface>().Where(s => s != KeySurface.Window))
-            {
-                yield return results with { Surface = surface, OnWatch = surface == KeySurface.WatchRows };
-                yield return c with { Surface = surface };
-                yield return c with { Surface = surface, Vim = VimMode.Normal };
                 yield return c with { Surface = surface, Vim = VimMode.Insert, VimBusy = true };
-            }
         }
     }
 }

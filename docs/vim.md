@@ -31,6 +31,20 @@ Counts work with `j`, `k`, `gg` and `G` (`5j`, `20G`), and with `h` and `l` in t
 
 Every other key does what it does [without Vim](keys.md): `/` filters, and `n` in the explorer opens a new query.
 
+## Moving between panes
+
+Press Ctrl+W, then:
+
+| Key | Does |
+|---|---|
+| `h` `j` `k` `l`, or an arrow | Go to the explorer, the results, the editor, or back from the explorer |
+| `w` | Next pane |
+| `o` | Maximize the pane, or restore |
+| `=` | Reset the sizes |
+| `q` | Close the buffer |
+
+This works in the editor, the results and the explorer. In Insert mode, and wherever you type a filter or a search, Ctrl+W deletes the word before the cursor.
+
 ## Where Vim and Kiln share a key
 
 In the editor's Normal and Visual mode, Vim wins:
@@ -43,7 +57,7 @@ In the editor's Normal and Visual mode, Vim wins:
 | Ctrl+R | Redo | Ctrl+H to replace |
 | Ctrl+U | Half a page up | `:use`, or the palette, to switch database |
 
-Ctrl+U is also Vim's in the results and the explorer; the rest of these stay Kiln's there.
+Ctrl+U is also Vim's in the results and the explorer; the rest of these stay Kiln's there. Ctrl+W is Vim's [in every pane](#moving-between-panes) and every mode: `:q` closes the buffer too.
 
 Keys you [set yourself](keys.md#change-a-key) follow the same rule: Vim's come first in the modes that read them.
 

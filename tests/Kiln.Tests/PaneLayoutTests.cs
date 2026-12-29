@@ -22,7 +22,7 @@ public class PaneLayoutTests
     private static KilnModel Send(KilnModel m, IMsg msg) => (KilnModel)m.Update(msg).Model;
 
     private static KeyMsg CtrlArrow(ConsoleKey key) => new(key, null, false, false, true);
-    private static KeyMsg AltArrow(ConsoleKey key) => new(key, null, false, true, false);
+    private static KeyMsg AltShiftArrow(ConsoleKey key) => new(key, null, true, true, false);
 
     [Fact]
     public void The_default_split_is_unchanged()
@@ -70,11 +70,11 @@ public class PaneLayoutTests
     }
 
     [Fact]
-    public void Alt_Up_and_Alt_Down_do_the_same()
+    public void Alt_Shift_Up_and_Down_do_the_same()
     {
         var m = InMain();
-        Assert.Equal(m.Layout.EditorRows + 2, Send(m, AltArrow(ConsoleKey.DownArrow)).Layout.EditorRows);
-        Assert.Equal(m.Layout.EditorRows - 2, Send(m, AltArrow(ConsoleKey.UpArrow)).Layout.EditorRows);
+        Assert.Equal(m.Layout.EditorRows + 2, Send(m, AltShiftArrow(ConsoleKey.DownArrow)).Layout.EditorRows);
+        Assert.Equal(m.Layout.EditorRows - 2, Send(m, AltShiftArrow(ConsoleKey.UpArrow)).Layout.EditorRows);
     }
 
     [Fact]

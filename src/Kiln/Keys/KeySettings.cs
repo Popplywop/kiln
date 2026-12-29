@@ -204,7 +204,9 @@ internal static class KeySettings
         {
             if (!KeyContexts.All.Any(c => c.VimReads(key.Chord) && command.HasKeysIn(c))) continue;
             var never = KeyContexts.All.Where(c => c.VimEditing).All(c => !command.Hears(key.Chord, c));
-            yield return Warning(command, $"{KeyText.Title(key.Chord)} is one of Vim's keys, which come first in the editor{(never ? "" : " (it works in Insert mode)")}.");
+            var others = KeyContexts.All.Where(c => c is { Vim: not null, Surface: KeySurface.Window, Focus: not Pane.Editor } && command.HasKeysIn(c)).ToList();
+            var where = !others.Any(c => c.VimReads(key.Chord)) ? "in the editor" : others.All(c => c.VimReads(key.Chord)) ? "in every pane" : "in the editor and most of the other panes";
+            yield return Warning(command, $"{KeyText.Title(key.Chord)} is one of Vim's keys, which come first {where}{(never ? "" : " (it works in Insert mode)")}.");
         }
     }
 

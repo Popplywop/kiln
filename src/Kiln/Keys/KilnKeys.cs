@@ -72,10 +72,12 @@ internal readonly record struct KeyContext(
     /// <summary>
     /// Whether Vim has a use for <paramref name="chord"/> now, which comes before any command's: its paging and scrolling keys,
     /// its redo (typing <c>Ctrl+R</c> in Insert mode is nothing to it), Ctrl+U everywhere, and Esc while it is in the middle of
-    /// something, so that a query is only cancelled by Esc once Vim is idle in Normal mode.
+    /// something, so that a query is only cancelled by Esc once Vim is idle in Normal mode. Ctrl+W is Vim's in every pane: the
+    /// window prefix, or the word before the cursor where text is typed.
     /// </summary>
     public bool VimReads(KeyChord chord)
     {
+        if (Vim is not null && Surface == KeySurface.Window && chord == new KeyChord(default, 'w', Ctrl: true)) return true;
         if (Vim is not null && Focus != Pane.Editor && Surface == KeySurface.Window && !OnPlan)
             return chord is { Character: 'd' or 'u', Ctrl: true, Shift: false, Alt: false };
         if (!VimEditing) return false;
@@ -160,8 +162,8 @@ internal static partial class KilnKeys
     public static readonly KeyBinding NewBuffer = new("ctrl+n/ctrl+t", "new buffer", KeyPattern.WithCtrl(ConsoleKey.N), KeyPattern.WithCtrl(ConsoleKey.T));
 
     /// <summary>
-    /// Close the buffer. Ctrl+W is a browser's key for it; Vim's own Ctrl+W (the window prefix) has nothing to do
-    /// here, since Kiln has no splits.
+    /// Close the buffer. Ctrl+W is a browser's key for it; with Vim keys on it is the window prefix instead
+    /// (see <see cref="KeyContext.VimReads"/>), and Ctrl+W q closes.
     /// </summary>
     public static readonly KeyBinding CloseBuffer = new("ctrl+w", "close buffer", KeyPattern.WithCtrl(ConsoleKey.W));
 
@@ -239,6 +241,22 @@ internal static partial class KilnKeys
     /// <summary>Move focus between editor and results.</summary>
     public static readonly KeyBinding SwitchFocus = new("F6", "switch pane", KeyPattern.Of(ConsoleKey.F6));
 
+    // KeyPattern.WithAlt leaves the other modifiers open, and here Shift is what tells moving from resizing.
+    private static KeyPattern Alt(ConsoleKey key) => new(key, Shift: false, Alt: true, Ctrl: false);
+    private static KeyPattern AltShift(ConsoleKey key) => new(key, Shift: true, Alt: true, Ctrl: false);
+
+    /// <summary>To the explorer, which is shown when it was hidden.</summary>
+    public static readonly KeyBinding FocusLeft = new("alt+←", "focus explorer", Alt(ConsoleKey.LeftArrow));
+
+    /// <summary>From the explorer back to the editor or the results, whichever had the focus last.</summary>
+    public static readonly KeyBinding FocusRight = new("alt+→", "focus pane right of the explorer", Alt(ConsoleKey.RightArrow));
+
+    /// <summary>From the results to the editor above them.</summary>
+    public static readonly KeyBinding FocusUp = new("alt+↑", "focus pane above", Alt(ConsoleKey.UpArrow));
+
+    /// <summary>From the editor to the results below it.</summary>
+    public static readonly KeyBinding FocusDown = new("alt+↓", "focus pane below", Alt(ConsoleKey.DownArrow));
+
     /// <summary>
     /// Maximize the focused pane. F9 itself is the debugger's breakpoint and never this, so a key does not change meaning with the
     /// focus; Alt+Z ("zoom") is for terminals that keep Ctrl+F9.
@@ -249,13 +267,13 @@ internal static partial class KilnKeys
     public const int ResizeStep = 2;
 
     /// <summary>
-    /// Give the editor more rows. Alt+Down is the same: Ctrl+Arrow is taken by the window manager in some
-    /// desktop terminals (macOS Mission Control) and Alt+Arrow by some terminal multiplexers, so either may fail.
+    /// Give the editor more rows. Alt+Shift+Down is the same: Ctrl+Arrow is taken by the window manager in some
+    /// desktop terminals (macOS Mission Control). Alt+Arrow alone moves the focus, so both are exact.
     /// </summary>
-    public static readonly KeyBinding GrowEditor = new("ctrl+↓", "taller editor", KeyPattern.WithCtrl(ConsoleKey.DownArrow), KeyPattern.WithAlt(ConsoleKey.DownArrow));
+    public static readonly KeyBinding GrowEditor = new("ctrl+↓", "taller editor", KeyPattern.WithCtrl(ConsoleKey.DownArrow), AltShift(ConsoleKey.DownArrow));
 
-    /// <summary>Give the results more rows; Alt+Up is the same.</summary>
-    public static readonly KeyBinding ShrinkEditor = new("ctrl+↑", "taller results", KeyPattern.WithCtrl(ConsoleKey.UpArrow), KeyPattern.WithAlt(ConsoleKey.UpArrow));
+    /// <summary>Give the results more rows; Alt+Shift+Up is the same.</summary>
+    public static readonly KeyBinding ShrinkEditor = new("ctrl+↑", "taller results", KeyPattern.WithCtrl(ConsoleKey.UpArrow), AltShift(ConsoleKey.UpArrow));
 
     /// <summary>Back to the default proportion; reachable from the palette only.</summary>
     public static readonly KeyBinding ResetSplit = new("", "reset pane sizes");
@@ -272,11 +290,11 @@ internal static partial class KilnKeys
     /// <summary>Columns the explorer's edge moves per press.</summary>
     public const int ExplorerResizeStep = 2;
 
-    /// <summary>Narrow the explorer, with it focused. Alt+Arrow is the same, for terminals that swallow Ctrl+Arrow.</summary>
-    public static readonly KeyBinding NarrowExplorer = new("ctrl+←", "explorer: narrower", KeyPattern.WithCtrl(ConsoleKey.LeftArrow), KeyPattern.WithAlt(ConsoleKey.LeftArrow));
+    /// <summary>Narrow the explorer, with it focused. Alt+Shift+Arrow is the same, for terminals that swallow Ctrl+Arrow.</summary>
+    public static readonly KeyBinding NarrowExplorer = new("ctrl+←", "explorer: narrower", KeyPattern.WithCtrl(ConsoleKey.LeftArrow), AltShift(ConsoleKey.LeftArrow));
 
     /// <summary>Widen the explorer, with it focused.</summary>
-    public static readonly KeyBinding WidenExplorer = new("ctrl+→", "explorer: wider", KeyPattern.WithCtrl(ConsoleKey.RightArrow), KeyPattern.WithAlt(ConsoleKey.RightArrow));
+    public static readonly KeyBinding WidenExplorer = new("ctrl+→", "explorer: wider", KeyPattern.WithCtrl(ConsoleKey.RightArrow), AltShift(ConsoleKey.RightArrow));
 
     // The explorer's one-letter keys: no chord, so each is only the letter while it is focused. They are
     // also in the palette (under "explorer:") for when it is not.
@@ -318,8 +336,8 @@ internal static partial class KilnKeys
     public static readonly KeyBinding Copy = new("ctrl+c", "copy selection", KeyPattern.WithCtrl(ConsoleKey.C));
 
     /// <summary>The previous result set. The bracket is a letter key, so only while the results have the keys.</summary>
-    public static readonly KeyBinding PreviousSet = new("[", "previous result set", KeyPattern.OfChar('['), KeyPattern.WithAlt(ConsoleKey.LeftArrow));
+    public static readonly KeyBinding PreviousSet = new("[", "previous result set", KeyPattern.OfChar('['));
 
     /// <summary>The next result set.</summary>
-    public static readonly KeyBinding NextSet = new("]", "next result set", KeyPattern.OfChar(']'), KeyPattern.WithAlt(ConsoleKey.RightArrow));
+    public static readonly KeyBinding NextSet = new("]", "next result set", KeyPattern.OfChar(']'));
 }

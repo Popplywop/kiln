@@ -1,6 +1,6 @@
 # Object explorer
 
-**F2** or Ctrl+B shows and hides it. Wide windows show it from the start.
+**F2** or Ctrl+B shows and hides it. Alt+Left goes to it, Alt+Right goes back. Wide windows show it from the start.
 
 ```
 ▾ ▣ myserver
@@ -55,4 +55,4 @@ Not supported: definitions of objects on a linked server, and sources without da
 
 ## Size
 
-Ctrl+Left and Ctrl+Right, or Alt+Left and Alt+Right, change the width while it has focus. Kiln remembers it. The window has to be 60 columns wide for the explorer to fit.
+Ctrl+Left and Ctrl+Right, or Alt+Shift+Left and Alt+Shift+Right, change the width while it has focus. Kiln remembers it. The window has to be 60 columns wide for the explorer to fit.

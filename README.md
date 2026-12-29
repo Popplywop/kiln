@@ -49,7 +49,7 @@ Passwords are never saved. [More on connecting](https://github.com/Popplywop/kil
 | **F5** | Run the script or selection |
 | **F8** | Run the statement under the cursor |
 | **F2** | Object explorer |
-| **F6** | Next pane |
+| **F6**, **Alt+Arrow** | Next pane, or the one on that side |
 | **F12** | Go to definition |
 | **Alt+F5** | Debug |
 
