@@ -69,6 +69,11 @@ internal static class KeyCommands
         new("buffer.previous", KilnKeys.PreviousBuffer, new MoveBufferMsg(-1)),
         new("buffer.list", KilnKeys.Buffers, new BuffersMsg()) { About = "list the buffers" },
         new("pane.next", KilnKeys.SwitchFocus, new SwitchFocusMsg()),
+        // With a key also where there is nothing on that side: Alt+Up is Up to the editor, which would move the cursor.
+        new("pane.focusLeft", KilnKeys.FocusLeft, new MoveFocusMsg(Direction.Left)),
+        new("pane.focusRight", KilnKeys.FocusRight, new MoveFocusMsg(Direction.Right)),
+        new("pane.focusUp", KilnKeys.FocusUp, new MoveFocusMsg(Direction.Up)),
+        new("pane.focusDown", KilnKeys.FocusDown, new MoveFocusMsg(Direction.Down)),
         new("explorer.toggle", KilnKeys.ToggleExplorer, new ToggleExplorerMsg()) { Hinted = new KeyChord(ConsoleKey.F2) },
         new("explorer.narrow", KilnKeys.NarrowExplorer, new ResizeExplorerMsg(-KilnKeys.ExplorerResizeStep)) { Offered = c => c.Focus == Pane.Explorer },
         new("explorer.widen", KilnKeys.WidenExplorer, new ResizeExplorerMsg(KilnKeys.ExplorerResizeStep)) { Offered = c => c.Focus == Pane.Explorer },
@@ -86,7 +91,6 @@ internal static class KeyCommands
         new("pane.growResults", KilnKeys.ShrinkEditor, new ResizeSplitMsg(-KilnKeys.ResizeStep)),
         new("pane.resetSizes", KilnKeys.ResetSplit, new ResetSplitMsg()),
         new("results.nextTab", KilnKeys.ToggleTab, new ToggleResultsTabMsg()) { About = "next results tab" },
-        // Alt+Left and Right size the explorer while it has the keys.
         new("results.previousSet", KilnKeys.PreviousSet, new MoveResultSetMsg(-1)) { Offered = c => c.Focus != Pane.Explorer, LettersIn = InResults },
         new("results.nextSet", KilnKeys.NextSet, new MoveResultSetMsg(1)) { Offered = c => c.Focus != Pane.Explorer, LettersIn = InResults },
         new("edit.copy", KilnKeys.Copy, new CopyMsg())

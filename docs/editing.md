@@ -74,7 +74,7 @@ A buffer is like a query tab in SSMS: its own file, undo, results and [connectio
 | Ctrl+N | New |
 | Ctrl+O | Open a file, with path completion |
 | Ctrl+S | Save |
-| Ctrl+W | Close |
+| Ctrl+W | Close ([with Vim keys](vim.md#moving-between-panes), Ctrl+W then `q`) |
 | Ctrl+PageDown, Ctrl+PageUp | Next, previous |
 | Alt+1 to Alt+9, Alt+B | Go to one, or list them |
 

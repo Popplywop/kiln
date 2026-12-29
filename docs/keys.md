@@ -126,7 +126,7 @@ One without a key is in the palette.
 | Ctrl+S | Save | `file.save` |
 | Ctrl+Q | Quit | `app.quit` |
 | Ctrl+N, Ctrl+T | New | `buffer.new` |
-| Ctrl+W | Close | `buffer.close` |
+| Ctrl+W | Close; with Vim keys, Ctrl+W then `q` | `buffer.close` |
 | Ctrl+PageDown, Ctrl+Tab | Next | `buffer.next` |
 | Ctrl+PageUp, Ctrl+Shift+Tab | Previous | `buffer.previous` |
 | Alt+B | List buffers | `buffer.list` |
@@ -152,10 +152,14 @@ One without a key is in the palette.
 | Keys | Does | Name |
 |---|---|---|
 | F6 | Next pane | `pane.next` |
+| Alt+Left | To the explorer, showing it if it is hidden | `pane.focusLeft` |
+| Alt+Right | From the explorer back to where you were | `pane.focusRight` |
+| Alt+Up | To the editor | `pane.focusUp` |
+| Alt+Down | To the results | `pane.focusDown` |
 | Tab, Shift+Tab | Back to the editor, from another pane | `pane.focusEditor` |
 | Ctrl+F9, Alt+Z | Maximize the pane, or restore | `pane.toggleMaximize` |
-| Ctrl+Down, Alt+Down | Taller editor | `pane.growEditor` |
-| Ctrl+Up, Alt+Up | Taller results | `pane.growResults` |
+| Ctrl+Down, Alt+Shift+Down | Taller editor | `pane.growEditor` |
+| Ctrl+Up, Alt+Shift+Up | Taller results | `pane.growResults` |
 | | Reset the sizes | `pane.resetSizes` |
 
 ### Results
@@ -163,8 +167,8 @@ One without a key is in the palette.
 | Keys | Does | Name |
 |---|---|---|
 | F7 | Next results tab | `results.nextTab` |
-| `[`, Alt+Left | Previous result set | `results.previousSet` |
-| `]`, Alt+Right | Next result set | `results.nextSet` |
+| `[` | Previous result set | `results.previousSet` |
+| `]` | Next result set | `results.nextSet` |
 | Alt+E | Export | `results.export` |
 | Enter, `v` | View the whole cell | `grid.viewCell` |
 | `s` | Sort by this column: up, down, off | `grid.sort` |
@@ -193,8 +197,8 @@ One without a key is in the palette.
 | Keys | Does | Name |
 |---|---|---|
 | Ctrl+B, F2 | Show or hide it | `explorer.toggle` |
-| Ctrl+Left, Alt+Left | Narrower | `explorer.narrow` |
-| Ctrl+Right, Alt+Right | Wider | `explorer.widen` |
+| Ctrl+Left, Alt+Shift+Left | Narrower | `explorer.narrow` |
+| Ctrl+Right, Alt+Shift+Right | Wider | `explorer.widen` |
 | `s` | Write `SELECT TOP 1000` | `explorer.selectTop` |
 | `S` | Write it and run it | `explorer.selectTopAndRun` |
 | `c` | Script its `CREATE` | `explorer.scriptCreate` |

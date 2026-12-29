@@ -22,7 +22,7 @@ internal sealed partial record KilnModel
             model = model with { Hover = null };
             if (hoverKey is { Key: ConsoleKey.Escape, Shift: false, Alt: false, Ctrl: false } && ActiveHover is not null) return (model, null);
         }
-        return SessionScheduled(model.WithExplorerRoots(model.WithSchemaLoad(model.WithAssist(model.SnippetTracked(model.Route(msg))), model.SchemaTouchedBy(msg))));
+        return SessionScheduled(model.WithExplorerRoots(model.WithSchemaLoad(model.WithAssist(model.SnippetTracked(model.WithPrefixSettled(msg, model.WithLastPane().Route(msg)))), model.SchemaTouchedBy(msg))));
     }
 
     private Step Route(IMsg msg)
@@ -71,6 +71,9 @@ internal sealed partial record KilnModel
     {
         if (Overlay is not null && msg is KeyMsg or PasteMsg) return UpdateAssistOverlay(msg) ?? UpdateExtraOverlay(msg) ?? UpdateDebugOverlay(msg) ?? UpdateOverlay(msg);
 
+        // The key after Ctrl+W is the prefix's, whatever else it means.
+        if (WindowPrefix && msg is KeyMsg windowKey) return WindowKey(windowKey);
+
         if (UpdateDebug(msg) is { } debug) return debug;
         if (UpdateExtras(msg) is { } extra) return extra;
         if (UpdateAssist(msg) is { } assist) return assist;
@@ -99,6 +102,7 @@ internal sealed partial record KilnModel
         switch (msg)
         {
             case KeyMsg key:
+                if (IsWindowPrefix(key)) return BeginWindowPrefix();
                 if (CommandFor(key) is { } action) return (this with { PanePending = default }).Route(action);
                 if (IsTakenAway(key)) return this;
                 return Focus switch { Pane.Editor => EditorKey(key), _ => PaneKey(key) };
@@ -193,6 +197,8 @@ internal sealed partial record KilnModel
                 return (this with { Focus = Pane.Results }).Relayout();
             case SwitchFocusMsg:
                 return CycleFocus();
+            case MoveFocusMsg move:
+                return MoveFocus(move.Direction);
             case ListKeysMsg:
                 return ListKeys();
             case FocusPaneMsg to:

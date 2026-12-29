@@ -247,17 +247,17 @@ public class KilnModelExplorerTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void CtrlAndAltArrowsSizeTheExplorerAndItIsRemembered(bool alt)
+    public void CtrlAndAltShiftArrowsSizeTheExplorerAndItIsRemembered(bool alt)
     {
         var m = Model(140) with { Focus = Pane.Explorer };
         var width = m.ExplorerWidth;
 
-        var (wider, cmd) = Step(m, Press(ConsoleKey.RightArrow, ctrl: !alt, alt: alt));
+        var (wider, cmd) = Step(m, new KeyMsg(ConsoleKey.RightArrow, null, Shift: alt, Alt: alt, Ctrl: !alt));
         Assert.Equal(width + 2, wider.ExplorerWidth);
         Assert.Equal(width + 2, wider.StoredSettings.Explorer.Width);
         Assert.NotNull(cmd);
 
-        Assert.Equal(width - 2, Send(m, Press(ConsoleKey.LeftArrow, ctrl: !alt, alt: alt)).ExplorerWidth);
+        Assert.Equal(width - 2, Send(m, new KeyMsg(ConsoleKey.LeftArrow, null, Shift: alt, Alt: alt, Ctrl: !alt)).ExplorerWidth);
     }
 
     [Fact]
@@ -271,16 +271,6 @@ public class KilnModelExplorerTests
         Assert.Null(cmd); // nothing to remember when nothing moved
         for (var i = 0; i < 100; i++) stuck = Send(stuck, Press(ConsoleKey.RightArrow, ctrl: true));
         Assert.Equal(140 - KilnModel.MinMainWidth, stuck.ExplorerWidth);
-    }
-
-    [Fact]
-    public void AltArrowsStillSwitchResultSetsOutsideTheExplorer()
-    {
-        // The explorer takes them for sizing only while it has the keys; with the editor focused they are the result-set keys.
-        var m = Model(140) with { Focus = Pane.Editor };
-        var width = m.ExplorerWidth;
-
-        Assert.Equal(width, Send(m, Press(ConsoleKey.RightArrow, alt: true)).ExplorerWidth);
     }
 
     [Fact]

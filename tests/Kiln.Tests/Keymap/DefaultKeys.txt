@@ -46,10 +46,12 @@ ToggleBreakpointMsg { Line =  }: F9
 AddWatchMsg { Expression =  }: shift+F9
 MoveBufferMsg { Delta = 1 }: ctrl+tab ctrl+pageDown ctrl+alt+pageDown ctrl+shift+pageDown ctrl+alt+shift+pageDown
 MoveBufferMsg { Delta = -1 }: ctrl+shift+tab ctrl+pageUp ctrl+alt+pageUp ctrl+shift+pageUp ctrl+alt+shift+pageUp
-ResizeSplitMsg { Rows = -2 }: ctrl+up alt+up ctrl+alt+up ctrl+shift+up alt+shift+up ctrl+alt+shift+up
-ResizeSplitMsg { Rows = 2 }: ctrl+down alt+down ctrl+alt+down ctrl+shift+down alt+shift+down ctrl+alt+shift+down
-MoveResultSetMsg { Delta = -1 }: alt+left ctrl+alt+left alt+shift+left ctrl+alt+shift+left
-MoveResultSetMsg { Delta = 1 }: alt+right ctrl+alt+right alt+shift+right ctrl+alt+shift+right
+ResizeSplitMsg { Rows = -2 }: ctrl+up ctrl+alt+up ctrl+shift+up alt+shift+up ctrl+alt+shift+up
+MoveFocusMsg { Direction = Up }: alt+up
+ResizeSplitMsg { Rows = 2 }: ctrl+down ctrl+alt+down ctrl+shift+down alt+shift+down ctrl+alt+shift+down
+MoveFocusMsg { Direction = Down }: alt+down
+MoveFocusMsg { Direction = Left }: alt+left
+MoveFocusMsg { Direction = Right }: alt+right
 palette: F5 | debug: continue | DebugGoMsg { Mode = Continue }
 palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
 palette:  | debug with rollback (dry run) | StartDebugMsg { Rollback = True }
@@ -74,14 +76,18 @@ palette: ctrl+pgdn | next buffer | MoveBufferMsg { Delta = 1 }
 palette: ctrl+pgup | previous buffer | MoveBufferMsg { Delta = -1 }
 palette: alt+b | buffers… | BuffersMsg { }
 palette: F6 | switch pane | SwitchFocusMsg { }
+palette: alt+← | focus explorer | MoveFocusMsg { Direction = Left }
+palette: alt+→ | focus pane right of the explorer | MoveFocusMsg { Direction = Right }
+palette: alt+↑ | focus pane above | MoveFocusMsg { Direction = Up }
+palette: alt+↓ | focus pane below | MoveFocusMsg { Direction = Down }
 palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
 palette: ctrl+F9/alt+z | maximize pane | ToggleMaximizeMsg { }
 palette: ctrl+↓ | taller editor | ResizeSplitMsg { Rows = 2 }
 palette: ctrl+↑ | taller results | ResizeSplitMsg { Rows = -2 }
 palette:  | reset pane sizes | ResetSplitMsg { }
 palette: F7 | results / messages | ToggleResultsTabMsg { }
-palette: alt+← | previous result set | MoveResultSetMsg { Delta = -1 }
-palette: alt+→ | next result set | MoveResultSetMsg { Delta = 1 }
+palette:  | previous result set | MoveResultSetMsg { Delta = -1 }
+palette:  | next result set | MoveResultSetMsg { Delta = 1 }
 palette: ctrl+a | select all | SelectAllMsg { }
 palette: ctrl+f | find | FindMsg { }
 palette: ctrl+h | replace | ReplaceMsg { }
@@ -219,7 +225,9 @@ help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize �
 - FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
 - ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
 - DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
 - CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
+- palette: ctrl+w | close buffer | CloseBufferMsg { }
 - palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
 - palette: ctrl+a | select all | SelectAllMsg { }
 - palette: ctrl+f | find | FindMsg { }
@@ -229,6 +237,7 @@ help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize �
 + ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
 + ToggleExplorerMsg { }: F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
 + RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
++ palette:  | close buffer | CloseBufferMsg { }
 + palette: F2 | toggle object explorer | ToggleExplorerMsg { }
 + palette:  | find | FindMsg { }
 + palette:  | switch database… | DatabasesMsg { }
@@ -242,9 +251,11 @@ help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize �
 - ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
 - EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
 - DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
 - CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
 - palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
 - palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- palette: ctrl+w | close buffer | CloseBufferMsg { }
 - palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
 - palette: ctrl+a | select all | SelectAllMsg { }
 - palette: ctrl+f | find | FindMsg { }
@@ -257,6 +268,7 @@ help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize �
 + ToggleExplorerMsg { }: F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
 + RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
 + palette: esc | cancel query | CancelRunMsg { }
++ palette:  | close buffer | CloseBufferMsg { }
 + palette: F2 | toggle object explorer | ToggleExplorerMsg { }
 + palette:  | find | FindMsg { }
 + palette:  | switch database… | DatabasesMsg { }
@@ -264,9 +276,12 @@ help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize �
 ## Editor, vim Insert
 - SelectAllMsg { }: ctrl+a ctrl+alt+a ctrl+shift+a ctrl+alt+shift+a
 - DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
+- palette: ctrl+w | close buffer | CloseBufferMsg { }
 - palette: ctrl+a | select all | SelectAllMsg { }
 - palette: ctrl+u | switch database… | DatabasesMsg { }
 - help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
++ palette:  | close buffer | CloseBufferMsg { }
 + palette:  | switch database… | DatabasesMsg { }
 + help: esc normal · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
 ## Editor, vim Insert, running
@@ -274,14 +289,17 @@ help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize �
 - ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
 - EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
 - DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
 - palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
 - palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- palette: ctrl+w | close buffer | CloseBufferMsg { }
 - palette: ctrl+a | select all | SelectAllMsg { }
 - palette: ctrl+u | switch database… | DatabasesMsg { }
 - help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
 + CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
 + ConnectionsMsg { }: alt+c alt+shift+c
 + palette: ctrl+c | cancel query | CancelRunMsg { }
++ palette:  | close buffer | CloseBufferMsg { }
 + palette:  | switch database… | DatabasesMsg { }
 + help: ctrl+c cancel · esc normal · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
 ## Editor, vim Visual
@@ -291,7 +309,9 @@ help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize �
 - FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
 - ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
 - DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
 - CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
+- palette: ctrl+w | close buffer | CloseBufferMsg { }
 - palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
 - palette: ctrl+a | select all | SelectAllMsg { }
 - palette: ctrl+f | find | FindMsg { }
@@ -301,6 +321,7 @@ help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize �
 + ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
 + ToggleExplorerMsg { }: F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
 + RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
++ palette:  | close buffer | CloseBufferMsg { }
 + palette: F2 | toggle object explorer | ToggleExplorerMsg { }
 + palette:  | find | FindMsg { }
 + palette:  | switch database… | DatabasesMsg { }
@@ -314,9 +335,11 @@ help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize �
 - ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
 - EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
 - DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
 - CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
 - palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
 - palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- palette: ctrl+w | close buffer | CloseBufferMsg { }
 - palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
 - palette: ctrl+a | select all | SelectAllMsg { }
 - palette: ctrl+f | find | FindMsg { }
@@ -329,6 +352,7 @@ help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize �
 + ToggleExplorerMsg { }: F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
 + RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
 + palette: ctrl+c | cancel query | CancelRunMsg { }
++ palette:  | close buffer | CloseBufferMsg { }
 + palette: F2 | toggle object explorer | ToggleExplorerMsg { }
 + palette:  | find | FindMsg { }
 + palette:  | switch database… | DatabasesMsg { }
@@ -340,7 +364,9 @@ help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize �
 - FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
 - ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
 - DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
 - CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
+- palette: ctrl+w | close buffer | CloseBufferMsg { }
 - palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
 - palette: ctrl+a | select all | SelectAllMsg { }
 - palette: ctrl+f | find | FindMsg { }
@@ -350,6 +376,7 @@ help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize �
 + ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
 + ToggleExplorerMsg { }: F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
 + RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
++ palette:  | close buffer | CloseBufferMsg { }
 + palette: F2 | toggle object explorer | ToggleExplorerMsg { }
 + palette:  | find | FindMsg { }
 + palette:  | switch database… | DatabasesMsg { }
@@ -363,9 +390,11 @@ help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize �
 - ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
 - EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
 - DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
 - CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
 - palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
 - palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- palette: ctrl+w | close buffer | CloseBufferMsg { }
 - palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
 - palette: ctrl+a | select all | SelectAllMsg { }
 - palette: ctrl+f | find | FindMsg { }
@@ -378,6 +407,7 @@ help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize �
 + ToggleExplorerMsg { }: F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
 + RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
 + palette: ctrl+c | cancel query | CancelRunMsg { }
++ palette:  | close buffer | CloseBufferMsg { }
 + palette: F2 | toggle object explorer | ToggleExplorerMsg { }
 + palette:  | find | FindMsg { }
 + palette:  | switch database… | DatabasesMsg { }
@@ -386,12 +416,15 @@ help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize �
 - SelectAllMsg { }: ctrl+a ctrl+alt+a ctrl+shift+a ctrl+alt+shift+a
 - ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
 - DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
 - CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
+- palette: ctrl+w | close buffer | CloseBufferMsg { }
 - palette: ctrl+a | select all | SelectAllMsg { }
 - palette: ctrl+space/alt+/ | complete | CompleteMsg { }
 - palette: ctrl+u | switch database… | DatabasesMsg { }
 - help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
 + ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
++ palette:  | close buffer | CloseBufferMsg { }
 + palette:  | switch database… | DatabasesMsg { }
 + help: esc normal · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
 ## Editor, vim CommandLine, running
@@ -400,9 +433,11 @@ help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize �
 - ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
 - EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
 - DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
 - CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
 - palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
 - palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- palette: ctrl+w | close buffer | CloseBufferMsg { }
 - palette: ctrl+a | select all | SelectAllMsg { }
 - palette: ctrl+space/alt+/ | complete | CompleteMsg { }
 - palette: ctrl+u | switch database… | DatabasesMsg { }
@@ -411,18 +446,22 @@ help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize �
 + ConnectionsMsg { }: alt+c alt+shift+c
 + ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
 + palette: ctrl+c | cancel query | CancelRunMsg { }
++ palette:  | close buffer | CloseBufferMsg { }
 + palette:  | switch database… | DatabasesMsg { }
 + help: ctrl+c cancel · esc normal · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
 ## Editor, vim Search
 - SelectAllMsg { }: ctrl+a ctrl+alt+a ctrl+shift+a ctrl+alt+shift+a
 - ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
 - DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
 - CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
+- palette: ctrl+w | close buffer | CloseBufferMsg { }
 - palette: ctrl+a | select all | SelectAllMsg { }
 - palette: ctrl+space/alt+/ | complete | CompleteMsg { }
 - palette: ctrl+u | switch database… | DatabasesMsg { }
 - help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize · ctrl+p commands · ctrl+q quit
 + ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
++ palette:  | close buffer | CloseBufferMsg { }
 + palette:  | switch database… | DatabasesMsg { }
 + help: esc normal · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
 ## Editor, vim Search, running
@@ -431,9 +470,11 @@ help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize �
 - ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
 - EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
 - DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
 - CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
 - palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
 - palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- palette: ctrl+w | close buffer | CloseBufferMsg { }
 - palette: ctrl+a | select all | SelectAllMsg { }
 - palette: ctrl+space/alt+/ | complete | CompleteMsg { }
 - palette: ctrl+u | switch database… | DatabasesMsg { }
@@ -442,6 +483,7 @@ help: F5 run · F8 run statement · ctrl+s save · F6 pane · ctrl+F9 maximize �
 + ConnectionsMsg { }: alt+c alt+shift+c
 + ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
 + palette: ctrl+c | cancel query | CancelRunMsg { }
++ palette:  | close buffer | CloseBufferMsg { }
 + palette:  | switch database… | DatabasesMsg { }
 + help: ctrl+c cancel · esc normal · F5 run · ctrl+s save · F6 pane · ctrl+p commands · ctrl+q quit
 ## Editor, explorer shown
@@ -562,7 +604,6 @@ QuitRequestedMsg { }: ctrl+q ctrl+alt+q ctrl+shift+q ctrl+alt+shift+q
 SaveMsg { }: ctrl+s ctrl+alt+s ctrl+shift+s ctrl+alt+shift+s
 ToggleStatisticsMsg { }: alt+s alt+shift+s
 ActivityMsg { }: alt+t alt+shift+t
-CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
 ExpandStarMsg { }: alt+x ctrl+alt+x alt+shift+x ctrl+alt+shift+x
 ToggleMaximizeMsg { }: alt+z ctrl+alt+z alt+shift+z ctrl+alt+shift+z ctrl+F9 ctrl+alt+F9 ctrl+shift+F9 ctrl+alt+shift+F9
 SwitchBufferMsg { Index = 0 }: alt+1
@@ -585,10 +626,12 @@ ToggleBreakpointMsg { Line =  }: F9
 AddWatchMsg { Expression =  }: shift+F9
 MoveBufferMsg { Delta = 1 }: ctrl+tab ctrl+pageDown ctrl+alt+pageDown ctrl+shift+pageDown ctrl+alt+shift+pageDown
 MoveBufferMsg { Delta = -1 }: ctrl+shift+tab ctrl+pageUp ctrl+alt+pageUp ctrl+shift+pageUp ctrl+alt+shift+pageUp
-ResizeSplitMsg { Rows = -2 }: ctrl+up alt+up ctrl+alt+up ctrl+shift+up alt+shift+up ctrl+alt+shift+up
-ResizeSplitMsg { Rows = 2 }: ctrl+down alt+down ctrl+alt+down ctrl+shift+down alt+shift+down ctrl+alt+shift+down
-MoveResultSetMsg { Delta = -1 }: alt+left ctrl+alt+left alt+shift+left ctrl+alt+shift+left
-MoveResultSetMsg { Delta = 1 }: alt+right ctrl+alt+right alt+shift+right ctrl+alt+shift+right
+ResizeSplitMsg { Rows = -2 }: ctrl+up ctrl+alt+up ctrl+shift+up alt+shift+up ctrl+alt+shift+up
+MoveFocusMsg { Direction = Up }: alt+up
+ResizeSplitMsg { Rows = 2 }: ctrl+down ctrl+alt+down ctrl+shift+down alt+shift+down ctrl+alt+shift+down
+MoveFocusMsg { Direction = Down }: alt+down
+MoveFocusMsg { Direction = Left }: alt+left
+MoveFocusMsg { Direction = Right }: alt+right
 palette: F5 | debug: continue | DebugGoMsg { Mode = Continue }
 palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
 palette:  | debug with rollback (dry run) | StartDebugMsg { Rollback = True }
@@ -608,19 +651,23 @@ palette: ctrl+s | save | SaveMsg { }
 palette:  | save connection as profile | SaveConnectionMsg { }
 palette: ctrl+o | open file | OpenFileMsg { }
 palette: ctrl+n/ctrl+t | new buffer | NewBufferMsg { }
-palette: ctrl+w | close buffer | CloseBufferMsg { }
+palette:  | close buffer | CloseBufferMsg { }
 palette: ctrl+pgdn | next buffer | MoveBufferMsg { Delta = 1 }
 palette: ctrl+pgup | previous buffer | MoveBufferMsg { Delta = -1 }
 palette: alt+b | buffers… | BuffersMsg { }
 palette: F6 | switch pane | SwitchFocusMsg { }
+palette: alt+← | focus explorer | MoveFocusMsg { Direction = Left }
+palette: alt+→ | focus pane right of the explorer | MoveFocusMsg { Direction = Right }
+palette: alt+↑ | focus pane above | MoveFocusMsg { Direction = Up }
+palette: alt+↓ | focus pane below | MoveFocusMsg { Direction = Down }
 palette: F2 | toggle object explorer | ToggleExplorerMsg { }
 palette: ctrl+F9/alt+z | maximize pane | ToggleMaximizeMsg { }
 palette: ctrl+↓ | taller editor | ResizeSplitMsg { Rows = 2 }
 palette: ctrl+↑ | taller results | ResizeSplitMsg { Rows = -2 }
 palette:  | reset pane sizes | ResetSplitMsg { }
 palette: F7 | results / messages | ToggleResultsTabMsg { }
-palette: alt+← | previous result set | MoveResultSetMsg { Delta = -1 }
-palette: alt+→ | next result set | MoveResultSetMsg { Delta = 1 }
+palette:  | previous result set | MoveResultSetMsg { Delta = -1 }
+palette:  | next result set | MoveResultSetMsg { Delta = 1 }
 palette:  | find | FindMsg { }
 palette: ctrl+h | replace | ReplaceMsg { }
 palette: F3 | find next | FindNextMsg { }
@@ -713,7 +760,7 @@ help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6
 + FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
 + ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
 + DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
-+ ToggleWholeWordMsg { }: alt+w alt+shift+w
++ ToggleWholeWordMsg { }: alt+w ctrl+alt+w alt+shift+w ctrl+alt+shift+w
 + palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
 + palette: ctrl+f | find | FindMsg { }
 + palette: alt+c | match case | ToggleMatchCaseMsg { }
@@ -750,7 +797,7 @@ help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6
 + FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
 + ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
 + DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
-+ ToggleWholeWordMsg { }: alt+w alt+shift+w
++ ToggleWholeWordMsg { }: alt+w ctrl+alt+w alt+shift+w ctrl+alt+shift+w
 + palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
 + palette: ctrl+f | find | FindMsg { }
 + palette: alt+c | match case | ToggleMatchCaseMsg { }
@@ -902,6 +949,7 @@ help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6
 - ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h
 - ToggleExplorerMsg { }: F2 ctrl+F2 alt+F2 ctrl+alt+F2 shift+F2 ctrl+shift+F2 alt+shift+F2 ctrl+alt+shift+F2
 - RunScriptMsg { }: F5 ctrl+F5 shift+F5 ctrl+shift+F5
+- palette:  | close buffer | CloseBufferMsg { }
 - palette: F2 | toggle object explorer | ToggleExplorerMsg { }
 - palette:  | find | FindMsg { }
 - palette:  | switch database… | DatabasesMsg { }
@@ -912,7 +960,9 @@ help: i insert · : command · / search · u undo · F5 run · ctrl+s save · F6
 + FindMsg { }: ctrl+f ctrl+alt+f ctrl+shift+f ctrl+alt+shift+f
 + ReplaceMsg { }: ctrl+h ctrl+alt+h ctrl+shift+h ctrl+alt+shift+h ctrl+r ctrl+alt+r ctrl+shift+r ctrl+alt+shift+r
 + DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
++ CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
 + CompleteMsg { }: ctrl+2 ctrl+alt+2 ctrl+shift+2 ctrl+alt+shift+2 ctrl+space ctrl+alt+space ctrl+shift+space ctrl+alt+shift+space alt+/ ctrl+alt+/ alt+shift+/ ctrl+alt+shift+/
++ palette: ctrl+w | close buffer | CloseBufferMsg { }
 + palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
 + palette: ctrl+a | select all | SelectAllMsg { }
 + palette: ctrl+f | find | FindMsg { }
@@ -1061,11 +1111,15 @@ AddWatchMsg { Expression =  }: shift+F9
 FocusPaneMsg { Pane = Editor }: tab shift+tab alt+shift+tab ctrl+alt+shift+tab
 MoveBufferMsg { Delta = 1 }: ctrl+tab ctrl+pageDown ctrl+alt+pageDown ctrl+shift+pageDown ctrl+alt+shift+pageDown
 MoveBufferMsg { Delta = -1 }: ctrl+shift+tab ctrl+pageUp ctrl+alt+pageUp ctrl+shift+pageUp ctrl+alt+shift+pageUp
-ResizeSplitMsg { Rows = -2 }: ctrl+up alt+up ctrl+alt+up ctrl+shift+up alt+shift+up ctrl+alt+shift+up
-ResizeSplitMsg { Rows = 2 }: ctrl+down alt+down ctrl+alt+down ctrl+shift+down alt+shift+down ctrl+alt+shift+down
-MoveResultSetMsg { Delta = -1 }: alt+left ctrl+alt+left alt+shift+left ctrl+alt+shift+left [ shift+[
-MoveResultSetMsg { Delta = 1 }: alt+right ctrl+alt+right alt+shift+right ctrl+alt+shift+right ] shift+]
+ResizeSplitMsg { Rows = -2 }: ctrl+up ctrl+alt+up ctrl+shift+up alt+shift+up ctrl+alt+shift+up
+MoveFocusMsg { Direction = Up }: alt+up
+ResizeSplitMsg { Rows = 2 }: ctrl+down ctrl+alt+down ctrl+shift+down alt+shift+down ctrl+alt+shift+down
+MoveFocusMsg { Direction = Down }: alt+down
+MoveFocusMsg { Direction = Left }: alt+left
+MoveFocusMsg { Direction = Right }: alt+right
 FilterGridMsg { Text =  }: /
+MoveResultSetMsg { Delta = -1 }: [ shift+[
+MoveResultSetMsg { Delta = 1 }: ] shift+]
 palette: F5 | debug: continue | DebugGoMsg { Mode = Continue }
 palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
 palette:  | debug with rollback (dry run) | StartDebugMsg { Rollback = True }
@@ -1089,6 +1143,10 @@ palette: ctrl+pgdn | next buffer | MoveBufferMsg { Delta = 1 }
 palette: ctrl+pgup | previous buffer | MoveBufferMsg { Delta = -1 }
 palette: alt+b | buffers… | BuffersMsg { }
 palette: F6 | switch pane | SwitchFocusMsg { }
+palette: alt+← | focus explorer | MoveFocusMsg { Direction = Left }
+palette: alt+→ | focus pane right of the explorer | MoveFocusMsg { Direction = Right }
+palette: alt+↑ | focus pane above | MoveFocusMsg { Direction = Up }
+palette: alt+↓ | focus pane below | MoveFocusMsg { Direction = Down }
 palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
 palette: ctrl+F9/alt+z | maximize pane | ToggleMaximizeMsg { }
 palette: ctrl+↓ | taller editor | ResizeSplitMsg { Rows = 2 }
@@ -1191,18 +1249,24 @@ help: enter view cell · s sort · / filter · F5 run · F8 run statement · ctr
 + palette:  | change connection… | ConnectionsMsg { }
 ## Grid, vim Insert
 - DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
+- palette: ctrl+w | close buffer | CloseBufferMsg { }
 - palette: ctrl+u | switch database… | DatabasesMsg { }
++ palette:  | close buffer | CloseBufferMsg { }
 + palette:  | switch database… | DatabasesMsg { }
 ## Grid, vim Insert, running
 - CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
 - EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
 - DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
 - palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
 - palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- palette: ctrl+w | close buffer | CloseBufferMsg { }
 - palette: ctrl+u | switch database… | DatabasesMsg { }
 - help: enter view cell · s sort · / filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
 + CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
 + palette: esc | cancel query | CancelRunMsg { }
++ palette:  | close buffer | CloseBufferMsg { }
 + palette:  | switch database… | DatabasesMsg { }
 + help: esc cancel · enter view cell · s sort · / filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
 ## Grid, explorer shown
@@ -1342,10 +1406,14 @@ AddWatchMsg { Expression =  }: shift+F9
 FocusPaneMsg { Pane = Editor }: tab shift+tab alt+shift+tab ctrl+alt+shift+tab
 MoveBufferMsg { Delta = 1 }: ctrl+tab ctrl+pageDown ctrl+alt+pageDown ctrl+shift+pageDown ctrl+alt+shift+pageDown
 MoveBufferMsg { Delta = -1 }: ctrl+shift+tab ctrl+pageUp ctrl+alt+pageUp ctrl+shift+pageUp ctrl+alt+shift+pageUp
-ResizeSplitMsg { Rows = -2 }: ctrl+up alt+up ctrl+alt+up ctrl+shift+up alt+shift+up ctrl+alt+shift+up
-ResizeSplitMsg { Rows = 2 }: ctrl+down alt+down ctrl+alt+down ctrl+shift+down alt+shift+down ctrl+alt+shift+down
-MoveResultSetMsg { Delta = -1 }: alt+left ctrl+alt+left alt+shift+left ctrl+alt+shift+left [ shift+[
-MoveResultSetMsg { Delta = 1 }: alt+right ctrl+alt+right alt+shift+right ctrl+alt+shift+right ] shift+]
+ResizeSplitMsg { Rows = -2 }: ctrl+up ctrl+alt+up ctrl+shift+up alt+shift+up ctrl+alt+shift+up
+MoveFocusMsg { Direction = Up }: alt+up
+ResizeSplitMsg { Rows = 2 }: ctrl+down ctrl+alt+down ctrl+shift+down alt+shift+down ctrl+alt+shift+down
+MoveFocusMsg { Direction = Down }: alt+down
+MoveFocusMsg { Direction = Left }: alt+left
+MoveFocusMsg { Direction = Right }: alt+right
+MoveResultSetMsg { Delta = -1 }: [ shift+[
+MoveResultSetMsg { Delta = 1 }: ] shift+]
 palette: F5 | debug: continue | DebugGoMsg { Mode = Continue }
 palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
 palette:  | debug with rollback (dry run) | StartDebugMsg { Rollback = True }
@@ -1375,6 +1443,10 @@ palette: ctrl+pgdn | next buffer | MoveBufferMsg { Delta = 1 }
 palette: ctrl+pgup | previous buffer | MoveBufferMsg { Delta = -1 }
 palette: alt+b | buffers… | BuffersMsg { }
 palette: F6 | switch pane | SwitchFocusMsg { }
+palette: alt+← | focus explorer | MoveFocusMsg { Direction = Left }
+palette: alt+→ | focus pane right of the explorer | MoveFocusMsg { Direction = Right }
+palette: alt+↑ | focus pane above | MoveFocusMsg { Direction = Up }
+palette: alt+↓ | focus pane below | MoveFocusMsg { Direction = Down }
 palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
 palette: ctrl+F9/alt+z | maximize pane | ToggleMaximizeMsg { }
 palette: ctrl+↓ | taller editor | ResizeSplitMsg { Rows = 2 }
@@ -1445,14 +1517,21 @@ help: F5 run · F8 run statement · ctrl+s save · F6 pane · m index script · 
 + palette: enter | replace match | ReplaceOneMsg { }
 + palette: esc | close find bar | CloseFindMsg { }
 + palette:  | change connection… | ConnectionsMsg { }
+## Plan, vim Insert
+- CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
+- palette: ctrl+w | close buffer | CloseBufferMsg { }
++ palette:  | close buffer | CloseBufferMsg { }
 ## Plan, vim Insert, running
 - CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
 - EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
+- CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
 - palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
 - palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- palette: ctrl+w | close buffer | CloseBufferMsg { }
 - help: F5 run · F8 run statement · ctrl+s save · F6 pane · m index script · F7 tab · [ ] set · ctrl+p commands · ctrl+q quit
 + CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
 + palette: esc | cancel query | CancelRunMsg { }
++ palette:  | close buffer | CloseBufferMsg { }
 + help: esc cancel · F5 run · F8 run statement · ctrl+s save · F6 pane · m index script · F7 tab · [ ] set · ctrl+p commands · ctrl+q quit
 ## Plan, explorer shown
 + palette:  | explorer: filter | ExplorerFilterMsg { }
@@ -1595,10 +1674,14 @@ AddWatchMsg { Expression =  }: shift+F9
 FocusPaneMsg { Pane = Editor }: tab shift+tab alt+shift+tab ctrl+alt+shift+tab
 MoveBufferMsg { Delta = 1 }: ctrl+tab ctrl+pageDown ctrl+alt+pageDown ctrl+shift+pageDown ctrl+alt+shift+pageDown
 MoveBufferMsg { Delta = -1 }: ctrl+shift+tab ctrl+pageUp ctrl+alt+pageUp ctrl+shift+pageUp ctrl+alt+shift+pageUp
-ResizeSplitMsg { Rows = -2 }: ctrl+up alt+up ctrl+alt+up ctrl+shift+up alt+shift+up ctrl+alt+shift+up
-ResizeSplitMsg { Rows = 2 }: ctrl+down alt+down ctrl+alt+down ctrl+shift+down alt+shift+down ctrl+alt+shift+down
-MoveResultSetMsg { Delta = -1 }: alt+left ctrl+alt+left alt+shift+left ctrl+alt+shift+left [ shift+[
-MoveResultSetMsg { Delta = 1 }: alt+right ctrl+alt+right alt+shift+right ctrl+alt+shift+right ] shift+]
+ResizeSplitMsg { Rows = -2 }: ctrl+up ctrl+alt+up ctrl+shift+up alt+shift+up ctrl+alt+shift+up
+MoveFocusMsg { Direction = Up }: alt+up
+ResizeSplitMsg { Rows = 2 }: ctrl+down ctrl+alt+down ctrl+shift+down alt+shift+down ctrl+alt+shift+down
+MoveFocusMsg { Direction = Down }: alt+down
+MoveFocusMsg { Direction = Left }: alt+left
+MoveFocusMsg { Direction = Right }: alt+right
+MoveResultSetMsg { Delta = -1 }: [ shift+[
+MoveResultSetMsg { Delta = 1 }: ] shift+]
 palette: F5 | debug: continue | DebugGoMsg { Mode = Continue }
 palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
 palette:  | debug with rollback (dry run) | StartDebugMsg { Rollback = True }
@@ -1622,6 +1705,10 @@ palette: ctrl+pgdn | next buffer | MoveBufferMsg { Delta = 1 }
 palette: ctrl+pgup | previous buffer | MoveBufferMsg { Delta = -1 }
 palette: alt+b | buffers… | BuffersMsg { }
 palette: F6 | switch pane | SwitchFocusMsg { }
+palette: alt+← | focus explorer | MoveFocusMsg { Direction = Left }
+palette: alt+→ | focus pane right of the explorer | MoveFocusMsg { Direction = Right }
+palette: alt+↑ | focus pane above | MoveFocusMsg { Direction = Up }
+palette: alt+↓ | focus pane below | MoveFocusMsg { Direction = Down }
 palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
 palette: ctrl+F9/alt+z | maximize pane | ToggleMaximizeMsg { }
 palette: ctrl+↓ | taller editor | ResizeSplitMsg { Rows = 2 }
@@ -1717,18 +1804,24 @@ help:  view cell ·  sort ·  filter · F5 run · F8 run statement · ctrl+s sav
 + palette:  | change connection… | ConnectionsMsg { }
 ## Another results tab, vim Insert
 - DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
+- palette: ctrl+w | close buffer | CloseBufferMsg { }
 - palette: ctrl+u | switch database… | DatabasesMsg { }
++ palette:  | close buffer | CloseBufferMsg { }
 + palette:  | switch database… | DatabasesMsg { }
 ## Another results tab, vim Insert, running
 - CopyMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c
 - EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
 - DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
 - palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
 - palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- palette: ctrl+w | close buffer | CloseBufferMsg { }
 - palette: ctrl+u | switch database… | DatabasesMsg { }
 - help:  view cell ·  sort ·  filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
 + CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
 + palette: esc | cancel query | CancelRunMsg { }
++ palette:  | close buffer | CloseBufferMsg { }
 + palette:  | switch database… | DatabasesMsg { }
 + help: esc cancel ·  view cell ·  sort ·  filter · F5 run · F8 run statement · ctrl+s save · F6 pane · F7 messages · [ ] set · ctrl+p commands · ctrl+q quit
 ## Another results tab, explorer shown
@@ -1871,10 +1964,14 @@ AddWatchMsg { Expression =  }: shift+F9
 FocusPaneMsg { Pane = Editor }: tab shift+tab alt+shift+tab ctrl+alt+shift+tab
 MoveBufferMsg { Delta = 1 }: ctrl+tab ctrl+pageDown ctrl+alt+pageDown ctrl+shift+pageDown ctrl+alt+shift+pageDown
 MoveBufferMsg { Delta = -1 }: ctrl+shift+tab ctrl+pageUp ctrl+alt+pageUp ctrl+shift+pageUp ctrl+alt+shift+pageUp
-ResizeSplitMsg { Rows = -2 }: ctrl+up alt+up ctrl+alt+up ctrl+shift+up alt+shift+up ctrl+alt+shift+up
-ResizeSplitMsg { Rows = 2 }: ctrl+down alt+down ctrl+alt+down ctrl+shift+down alt+shift+down ctrl+alt+shift+down
-ResizeExplorerMsg { Columns = -2 }: ctrl+left alt+left ctrl+alt+left ctrl+shift+left alt+shift+left ctrl+alt+shift+left
-ResizeExplorerMsg { Columns = 2 }: ctrl+right alt+right ctrl+alt+right ctrl+shift+right alt+shift+right ctrl+alt+shift+right
+ResizeSplitMsg { Rows = -2 }: ctrl+up ctrl+alt+up ctrl+shift+up alt+shift+up ctrl+alt+shift+up
+MoveFocusMsg { Direction = Up }: alt+up
+ResizeSplitMsg { Rows = 2 }: ctrl+down ctrl+alt+down ctrl+shift+down alt+shift+down ctrl+alt+shift+down
+MoveFocusMsg { Direction = Down }: alt+down
+ResizeExplorerMsg { Columns = -2 }: ctrl+left ctrl+alt+left ctrl+shift+left alt+shift+left ctrl+alt+shift+left
+MoveFocusMsg { Direction = Left }: alt+left
+ResizeExplorerMsg { Columns = 2 }: ctrl+right ctrl+alt+right ctrl+shift+right alt+shift+right ctrl+alt+shift+right
+MoveFocusMsg { Direction = Right }: alt+right
 ExplorerFilterMsg { }: /
 palette: F5 | debug: continue | DebugGoMsg { Mode = Continue }
 palette: alt+F5/alt+d | debug script or selection | StartDebugMsg { Rollback =  }
@@ -1899,6 +1996,10 @@ palette: ctrl+pgdn | next buffer | MoveBufferMsg { Delta = 1 }
 palette: ctrl+pgup | previous buffer | MoveBufferMsg { Delta = -1 }
 palette: alt+b | buffers… | BuffersMsg { }
 palette: F6 | switch pane | SwitchFocusMsg { }
+palette: alt+← | focus explorer | MoveFocusMsg { Direction = Left }
+palette: alt+→ | focus pane right of the explorer | MoveFocusMsg { Direction = Right }
+palette: alt+↑ | focus pane above | MoveFocusMsg { Direction = Up }
+palette: alt+↓ | focus pane below | MoveFocusMsg { Direction = Down }
 palette: ctrl+b/F2 | toggle object explorer | ToggleExplorerMsg { }
 palette: ctrl+← | explorer: narrower | ResizeExplorerMsg { Columns = -2 }
 palette: ctrl+→ | explorer: wider | ResizeExplorerMsg { Columns = 2 }
@@ -1989,19 +2090,25 @@ help: s select · S select + run · c script · n new query · i insert name · 
 + help: enter next · shift+enter previous · alt+c case · alt+w word · alt+a all · esc close
 ## Explorer, vim Insert
 - DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
+- palette: ctrl+w | close buffer | CloseBufferMsg { }
 - palette: ctrl+u | switch database… | DatabasesMsg { }
++ palette:  | close buffer | CloseBufferMsg { }
 + palette:  | switch database… | DatabasesMsg { }
 ## Explorer, vim Insert, running
 - ConnectionsMsg { }: alt+c ctrl+alt+c alt+shift+c ctrl+alt+shift+c
 - EstimatedPlanMsg { }: ctrl+l ctrl+alt+l ctrl+shift+l ctrl+alt+shift+l
 - DatabasesMsg { }: ctrl+u ctrl+alt+u ctrl+shift+u ctrl+alt+shift+u
+- CloseBufferMsg { }: ctrl+w ctrl+alt+w ctrl+shift+w ctrl+alt+shift+w
 - palette: ctrl+l | estimated plan | EstimatedPlanMsg { }
 - palette:  | estimated plan for statement | EstimatedStatementPlanMsg { }
+- palette: ctrl+w | close buffer | CloseBufferMsg { }
 - palette: ctrl+u | switch database… | DatabasesMsg { }
 - help: s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
 + CancelRunMsg { }: ctrl+c ctrl+alt+c ctrl+shift+c ctrl+alt+shift+c esc ctrl+esc alt+esc ctrl+alt+esc shift+esc ctrl+shift+esc alt+shift+esc ctrl+alt+shift+esc
 + ConnectionsMsg { }: alt+c alt+shift+c
 + palette: esc | cancel query | CancelRunMsg { }
++ palette:  | close buffer | CloseBufferMsg { }
 + palette:  | switch database… | DatabasesMsg { }
 + help: esc cancel · s select · S select + run · c script · n new query · i insert name · u use · r refresh · / filter · F6 pane · ctrl+q quit
 ## Explorer, on a Server
@@ -2413,4 +2520,4 @@ help: s select · S select + run · c script · n new query · i insert name · 
 + help: F5 continue · F10 step · F11 into · shift+F11 out · shift+F5 stop · shift+F9 watch · esc cancel step · F6 pane · F7 tab
 
 # 4480 combinations
-7444690721158EF1E985504ECC68C356369411998C3DBE3659FB0429B1471219
+D8B7BBE371F9AB3E17D55F381A9E80285852B5047256A79538D6430F886787D3

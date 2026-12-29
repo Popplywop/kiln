@@ -119,6 +119,26 @@ internal sealed partial record KilnModel
         return ReferenceEquals(next, model) ? step : (next, Cmd.Batch(cmd, loads));
     }
 
+    /// <summary>The editor or the results, whichever had the focus last: where the way right from the explorer leads.</summary>
+    internal Pane LastPane { get; init; } = Pane.Editor;
+
+    // Noted before every message rather than by whatever moves the focus, which is done in many places.
+    private KilnModel WithLastPane() => Focus == Pane.Explorer || Focus == LastPane ? this : this with { LastPane = Focus };
+
+    // The explorer is over the whole height at the left, the editor above the results at its right.
+    private Step MoveFocus(Direction direction) => (direction, Focus) switch
+    {
+        (Direction.Left, Pane.Editor or Pane.Results) => ExplorerShown ? Focused(Pane.Explorer) : ToggleExplorer(),
+        (Direction.Right, Pane.Explorer) => Focused(LastPane),
+        (Direction.Up, Pane.Results) => Focused(Pane.Editor),
+        (Direction.Down, Pane.Editor) => Focused(Pane.Results),
+        _ => this,
+    };
+
+    // A pane that maximizing the other hides has to be on screen first. The explorer is beside a maximized pane, not under it.
+    private KilnModel Focused(Pane pane) =>
+        (this with { Focus = pane, Maximized = pane == Pane.Explorer || Maximized == pane ? Maximized : null }).Relayout();
+
     private Step CycleFocus()
     {
         var panes = ExplorerShown ? new[] { Pane.Explorer, Pane.Editor, Pane.Results } : [Pane.Editor, Pane.Results];
@@ -138,7 +158,7 @@ internal sealed partial record KilnModel
     private Step? ExplorerFilterInput(IMsg msg)
     {
         if (msg is PasteMsg paste) return this with { Explorer = Explorer.FilterPaste(paste.Text) };
-        if (msg is KeyMsg key && !IsGiven(key) && Explorer.FilterKey(key) is { } step) return Stepped(step);
+        if (msg is KeyMsg key && !IsGiven(key) && Explorer.FilterKey(key, words: Editor.Vim is not null) is { } step) return Stepped(step);
         return null;
     }
 

@@ -226,6 +226,25 @@ internal sealed record ToggleVimClipboardMsg : IMsg;
 /// <summary>Move focus between the editor and the results.</summary>
 internal sealed record SwitchFocusMsg : IMsg;
 
+/// <summary>Which way the focus moves.</summary>
+internal enum Direction
+{
+    /// <summary>To the explorer.</summary>
+    Left,
+
+    /// <summary>From the explorer to the editor or the results.</summary>
+    Right,
+
+    /// <summary>To the editor.</summary>
+    Up,
+
+    /// <summary>To the results.</summary>
+    Down,
+}
+
+/// <summary>Move the focus to the pane on that side, if there is one, restoring the split if it was hidden by maximizing.</summary>
+internal sealed record MoveFocusMsg(Direction Direction) : IMsg;
+
 /// <summary>Focus <paramref name="Pane"/>, restoring the split if it was hidden by maximizing.</summary>
 internal sealed record FocusPaneMsg(Keys.Pane Pane) : IMsg;
 

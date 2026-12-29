@@ -50,7 +50,7 @@ internal static class StatusBar
         // First, as in Vim: what the editor is doing matters more than where it is connected.
         if (m.Editor.Vim is { } vim)
         {
-            parts.Add(($" {vim.Label}{(vim.PendingKeys.Length > 0 ? " " + vim.PendingKeys : "")} ", Theming.ModeChip(vim.Mode)));
+            parts.Add(($" {vim.Label}{(m.WindowPrefix ? " ^W" : vim.PendingKeys.Length > 0 ? " " + vim.PendingKeys : "")} ", Theming.ModeChip(vim.Mode)));
             if (vim.Message.Length > 0) parts.Add((vim.Message, Style.Default));
         }
         // A buffer opens its own session on its first run, so until then there is no SPID to show.

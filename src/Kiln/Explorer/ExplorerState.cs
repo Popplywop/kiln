@@ -309,8 +309,11 @@ internal sealed record ExplorerState
     /// it, Up and Down still move the cursor so a match can be chosen without leaving the line, and anything
     /// else edits the text. Null for a key it does not take (Ctrl and Alt chords, function keys).
     /// </summary>
-    public ExplorerStep? FilterKey(KeyMsg key)
+    /// <param name="key">The key.</param>
+    /// <param name="words">Ctrl+W deletes a word here, since no command has it.</param>
+    public ExplorerStep? FilterKey(KeyMsg key, bool words = false)
     {
+        if (words && key is { Ctrl: true, Alt: false, Key: ConsoleKey.W }) return ExplorerStep.Of(Reshown(this with { Filter = Filter.HandleKey(key) }, Roots));
         if (key.Ctrl || key.Alt || key.Key is >= ConsoleKey.F1 and <= ConsoleKey.F24) return null;
         switch (key.Key)
         {
