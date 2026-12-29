@@ -15,6 +15,12 @@ internal static partial class KilnKeys
     /// <summary>Show the definition of the name under the cursor in a read-only box. Alt+P where a terminal does not pass Alt+F12.</summary>
     public static readonly KeyBinding PeekDefinition = new("alt+F12/alt+p", "peek definition", KeyPattern.WithAlt(ConsoleKey.F12), KeyPattern.WithAlt(ConsoleKey.P));
 
+    /// <summary>What refers to the name under the cursor, and what it uses. Shift+F12 is Visual Studio's and VS Code's; Alt+R for a terminal that keeps it.</summary>
+    public static readonly KeyBinding FindReferences = new("shift+F12/alt+r", "find references", new KeyPattern(ConsoleKey.F12, Shift: true, Alt: false, Ctrl: false), KeyPattern.WithAlt(ConsoleKey.R));
+
+    /// <summary>Open the object the References tab's cursor is on.</summary>
+    public static readonly KeyBinding OpenReference = new("enter", "references: open the object", KeyPattern.Plain(ConsoleKey.Enter));
+
     /// <summary>
     /// Replace the <c>*</c> under the cursor with the columns it stands for. Alt+8 (the <c>*</c> key) is the buffer switch's
     /// Alt+1 to Alt+9, so Alt+X ("expand").

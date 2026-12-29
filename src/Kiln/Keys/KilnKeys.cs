@@ -48,6 +48,9 @@ internal enum Pane
 /// <param name="ExplorerFiltered">The explorer shows a filtered tree, which Esc undoes.</param>
 /// <param name="OnWatch">The debugger's Watch tab is in front of the results pane.</param>
 /// <param name="OnCallStack">The debugger's Call stack tab is in front of the results pane.</param>
+/// <param name="OnReferences">The References tab is in front of the results pane.</param>
+/// <param name="ReferenceSelected">Its cursor is on an object, which Enter opens, and not on a heading.</param>
+/// <param name="Searching">The buffer is still looking for references, which Esc stops from the tab.</param>
 /// <param name="Surface">What reads the keys: the window's panes, or a dialog or screen with commands of its own.</param>
 /// <param name="Json">The buffer holds JSON, not a script, so running it is not suggested.</param>
 internal readonly record struct KeyContext(
@@ -57,7 +60,7 @@ internal readonly record struct KeyContext(
     bool HasPlan = false, bool OnPlan = false, bool MissingIndex = false, bool ActualPlan = false, bool Completing = false,
     bool ExplorerAvailable = false, bool Errors = false, bool ErrorSelected = false, bool GridFiltered = false, bool OnGrid = false,
     bool Statistics = false, bool HasStats = false, bool Debugging = false, bool NodeOffDatabase = false,
-    bool ExplorerFiltered = false, bool OnWatch = false, bool OnCallStack = false, KeySurface Surface = KeySurface.Window, bool Json = false)
+    bool ExplorerFiltered = false, bool OnWatch = false, bool OnCallStack = false, bool OnReferences = false, bool ReferenceSelected = false, bool Searching = false, KeySurface Surface = KeySurface.Window, bool Json = false)
 {
     /// <summary>The editor has the keyboard and Vim reads its keys. A dialog in front of it has the keyboard instead.</summary>
     public bool VimEditing => Vim is not null && Focus == Pane.Editor && !Finding && Surface == KeySurface.Window;
@@ -78,7 +81,7 @@ internal readonly record struct KeyContext(
     public bool VimReads(KeyChord chord)
     {
         if (Vim is not null && Surface == KeySurface.Window && chord == new KeyChord(default, 'w', Ctrl: true)) return true;
-        if (Vim is not null && Focus != Pane.Editor && Surface == KeySurface.Window && !OnPlan)
+        if (Vim is not null && Focus != Pane.Editor && Surface == KeySurface.Window && !OnPlan && !OnReferences)
             return chord is { Character: 'd' or 'u', Ctrl: true, Shift: false, Alt: false };
         if (!VimEditing) return false;
         if (chord == new KeyChord(ConsoleKey.Escape)) return VimBusy;
@@ -138,10 +141,10 @@ internal static partial class KilnKeys
     public static readonly KeyBinding MissingIndexScript = new("m", "plan: missing index in new buffer", KeyPattern.OfChar('m'));
 
     /// <summary>Scroll the Plan tab's details down, when a node has more to say than fits. Ctrl+D and Ctrl+U are Vim's half pages.</summary>
-    public static readonly KeyBinding PlanDetailsDown = new("ctrl+d", "plan: scroll details down", KeyPattern.WithCtrl(ConsoleKey.D));
+    public static readonly KeyBinding PlanDetailsDown = new("ctrl+d", "plan and references: scroll the details down", KeyPattern.WithCtrl(ConsoleKey.D));
 
     /// <summary>Scroll the Plan tab's details up.</summary>
-    public static readonly KeyBinding PlanDetailsUp = new("ctrl+u", "plan: scroll details up", KeyPattern.WithCtrl(ConsoleKey.U));
+    public static readonly KeyBinding PlanDetailsUp = new("ctrl+u", "plan and references: scroll the details up", KeyPattern.WithCtrl(ConsoleKey.U));
 
     /// <summary>Cancel a running query.</summary>
     public static readonly KeyBinding Cancel = new("esc", "cancel query", KeyPattern.Of(ConsoleKey.Escape), KeyPattern.WithCtrl(ConsoleKey.C));
@@ -302,6 +305,7 @@ internal static partial class KilnKeys
     public static readonly KeyBinding ExplorerSelectRun = new("S", "explorer: SELECT TOP 1000 and run", KeyPattern.OfChar('S'));
     public static readonly KeyBinding ExplorerScript = new("c", "explorer: script CREATE", KeyPattern.OfChar('c'));
     public static readonly KeyBinding ExplorerModify = new("m", "explorer: open as CREATE OR ALTER", KeyPattern.OfChar('m'));
+    public static readonly KeyBinding ExplorerReferences = new("d", "explorer: find references", KeyPattern.OfChar('d'));
     public static readonly KeyBinding ExplorerNewQuery = new("n", "explorer: new query here", KeyPattern.OfChar('n'));
     public static readonly KeyBinding ExplorerInsert = new("i", "explorer: insert name", KeyPattern.OfChar('i'));
     public static readonly KeyBinding ExplorerUse = new("u", "explorer: USE database", KeyPattern.OfChar('u'));

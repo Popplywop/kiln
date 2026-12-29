@@ -189,6 +189,7 @@ internal static class KilnView
         var hasPlan = r.Plan.HasPlan;
         var onPlan = r.Tab == ResultsTab.Plan && hasPlan;
         var onStats = r.Tab == ResultsTab.Stats && r.Stats.HasData;
+        var onReferences = r.Tab == ResultsTab.References && r.References.HasTarget;
         var paneWidth = m.Width - (m.ExplorerShown ? m.ExplorerWidth : 0) - (m.Layout.Boxed ? 2 : 0);
         // Tabs lays out its body below the bar (ISingleBodyWidget), so the grid's Table is given a region
         // and reports it as a RegionChangedMsg, the grid's viewport.
@@ -199,6 +200,7 @@ internal static class KilnView
             ActiveIndex = ResultTabs.ActiveIndex(r),
             Body = onPlan ? PlanView.Body(m, r.Plan, focused, paneWidth, m.Layout.ResultsRows - m.Layout.Chrome - PaneLayout.TabBarRows)
                 : onStats ? StatsView.Body(m, r.Stats)
+                : onReferences ? ReferencesView.Body(m, r.References, focused, paneWidth, m.Layout.ResultsRows - m.Layout.Chrome - PaneLayout.TabBarRows)
                 : r.Tab == ResultsTab.Messages ? MessagesBody(r, focused)
                 : r.Tab == ResultsTab.Locals ? DebugView.Locals(m, focused)
                 : r.Tab == ResultsTab.Watch ? DebugView.Watch(m, focused)
@@ -208,7 +210,7 @@ internal static class KilnView
         };
         // The set strip moves into the box's top edge, which gives the grid back a row.
         return boxed
-            ? new BorderBox(onPlan ? PlanView.Title(r.Plan) : onStats ? StatsView.Title(r.Stats) : r.Tab == ResultsTab.Results && r.CurrentSet is { } set ? Strip(r, set, boxed: true) : r.Tab is ResultsTab.Locals or ResultsTab.Watch or ResultsTab.CallStack && m.Debugger.Session is not null ? " " + DebugView.ShownFrame(m)?.Program.Name + " " : "", tabs, Theming.Border(focused)) { Height = SizeConstraint.Fixed(rows) }
+            ? new BorderBox(onPlan ? PlanView.Title(r.Plan) : onStats ? StatsView.Title(r.Stats) : onReferences ? ReferencesView.Title(r.References) : r.Tab == ResultsTab.Results && r.CurrentSet is { } set ? Strip(r, set, boxed: true) : r.Tab is ResultsTab.Locals or ResultsTab.Watch or ResultsTab.CallStack && m.Debugger.Session is not null ? " " + DebugView.ShownFrame(m)?.Program.Name + " " : "", tabs, Theming.Border(focused)) { Height = SizeConstraint.Fixed(rows) }
             : tabs;
     }
 

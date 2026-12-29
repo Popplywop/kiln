@@ -46,6 +46,8 @@ internal static class KeyContexts
                 var results = other with { Focus = Pane.Results };
                 yield return results with { OnGrid = true, GridFiltered = true };
                 yield return results with { OnPlan = true, MissingIndex = true };
+                yield return results with { OnReferences = true, Searching = true };
+                yield return results with { OnReferences = true, ReferenceSelected = true, Searching = true };
                 yield return results with { ErrorSelected = true };
                 yield return results with { OnWatch = true };
                 yield return results with { OnCallStack = true };

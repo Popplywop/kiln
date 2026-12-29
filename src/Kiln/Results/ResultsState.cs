@@ -6,6 +6,7 @@ using ConsoleForge.Core;
 using Kiln.Data.Execution;
 using Kiln.Data.Plans;
 using Kiln.Plans;
+using Kiln.References;
 using Kiln.Stats;
 
 namespace Kiln.Results;
@@ -24,6 +25,9 @@ internal enum ResultsTab
 
     /// <summary>STATISTICS IO and TIME of the last run, when it asked for them.</summary>
     Stats,
+
+    /// <summary>What refers to an object and what it uses, once the buffer has asked.</summary>
+    References,
 
     /// <summary>The debugged script's variables, while debugging.</summary>
     Locals,
@@ -78,6 +82,9 @@ internal sealed record ResultsState
 
     /// <summary>The Stats tab: what <c>SET STATISTICS IO, TIME</c> reported for the last run.</summary>
     public StatsState Stats { get; init; } = new();
+
+    /// <summary>The References tab. It is not of a run, so running leaves it.</summary>
+    public ReferencesState References { get; init; } = new();
 
     /// <summary>
     /// Result sets of the run that are plans (one column named like SQL Server names it): they feed
@@ -167,6 +174,7 @@ internal sealed record ResultsState
         Tab = Tab is ResultsTab.Plan or ResultsTab.Stats or ResultsTab.Locals or ResultsTab.Watch or ResultsTab.CallStack ? ResultsTab.Results : Tab,
         Plan = new PlanState { Viewport = Plan.Viewport },
         Stats = new StatsState { Viewport = Stats.Viewport },
+        References = References,
         Viewport = Viewport,
         ViewportWidth = ViewportWidth,
         LogScroll = new ListState(0, viewportHeight: LogScroll.ViewportHeight),

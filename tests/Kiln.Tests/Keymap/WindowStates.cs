@@ -19,6 +19,7 @@ using Kiln.Tests.Debugging;
 using Kiln.Tests.Explorer;
 using Kiln.Tests.Extras;
 using Kiln.Tests.Plans;
+using Kiln.Tests.References;
 using Kiln.Tests.Views;
 
 using static Kiln.Tests.Buffers.BufferTests;
@@ -88,6 +89,7 @@ internal static class WindowStates
             ["vim find char"] = Ch(vim, "f"), ["vim running"] = Send(vim, k(ConsoleKey.F5)), ["vim insert running"] = Send(Ch(vim, "i"), k(ConsoleKey.F5)), ["vim find bar"] = Ch(Send(Ch(vim, "i"), Ctrl(ConsoleKey.F)), "sel"),
             ["grid"] = grid, ["grid filtered"] = Ch(filteringGrid, "a") is var g ? Send(g, enter) : g, ["grid filtering"] = Ch(filteringGrid, "bo"), ["cell"] = Send(Send(grid, k(ConsoleKey.RightArrow)), enter), ["editor beside grid"] = grid with { Focus = Pane.Editor },
             ["messages error"] = error, ["editor with errors"] = error with { Focus = Pane.Editor }, ["plan"] = plan, ["editor beside plan"] = plan with { Focus = Pane.Editor },
+            ["references"] = ReferencesModelTests.Answered() with { Focus = Pane.Results }, ["references searching"] = ReferencesModelTests.Asked(),
             ["debugging"] = debugging, ["debug locals"] = debugging with { Focus = Pane.Results, Results = debugging.Results.WithTab(ResultsTab.Locals) }, ["debug step running"] = Send(debugging, k(ConsoleKey.F10)),
             ["watch"] = watching, ["watch empty"] = debugging with { Focus = Pane.Results, Results = debugging.Results.WithTab(ResultsTab.Watch) }, ["call stack"] = Send(debugging, new ShowCallStackMsg()) with { Focus = Pane.Results },
             ["watch rows"] = popup, ["watch rows filter"] = Ch(popup, "/a"), ["watch rows cell"] = Send(Send(popup, k(ConsoleKey.RightArrow)), enter), ["watch, not debugging"] = plain with { Focus = Pane.Results, Results = plain.Results.WithTab(ResultsTab.Watch), Debugger = watching.Debugger with { Session = null } },
@@ -102,7 +104,7 @@ internal static class WindowStates
         };
         var running = Send(plain, k(ConsoleKey.F5)).Run;
         foreach (var name in new[] { "explorer", "explorer filtered", "grid filtered", "messages error", "watch", "call stack", "plan" }) states[name + ", running"] = states[name] with { Run = running };
-        foreach (var name in new[] { "grid", "watch", "watch rows", "activity", "history", "connect list", "connect edit", "explorer", "cell", "buffers" }) states[name + ", vim"] = states[name] with { Editor = states[name].Editor.WithVim(true) };
+        foreach (var name in new[] { "grid", "references", "watch", "watch rows", "activity", "history", "connect list", "connect edit", "explorer", "cell", "buffers" }) states[name + ", vim"] = states[name] with { Editor = states[name].Editor.WithVim(true) };
         // The directory the tests run in is another for each build.
         foreach (var name in states.Keys.ToList()) states[name] = states[name] with { WorkingDirectory = "/work", HomeDirectory = "/home/u" };
         return states;

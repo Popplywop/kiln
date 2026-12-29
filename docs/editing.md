@@ -27,12 +27,53 @@ Letters can match the start of a word inside a name: `order` finds `SalesOrderHe
 |---|---|
 | **F12**, Alt+G | Open the definition in a new buffer, ready to change and run |
 | **Alt+F12**, Alt+P | Peek at it without leaving |
+| **Shift+F12**, Alt+R | [Find references](#find-references) |
 | **Alt+K** | Type, nullability, row count or parameters of the name under the cursor |
 | **Alt+X** | Replace `*` with the columns it stands for |
 
 While you type a call to one of your procedures or functions, its parameters show above the line.
 
 Objects on linked servers have no definition to open.
+
+## Find references
+
+**Shift+F12** or Alt+R looks up the name under the cursor: what refers to it, and what it uses. On a column, it is the column's table. You can also press `d` on an object in the [explorer](explorer.md).
+
+The answer is a **References** tab beside your results. It stays there when you run queries, and each buffer has its own.
+
+```
+▾ Referenced by                      3 objects
+├─▾ Procedures                               2
+│ ├─▸ dbo.CloseMonth              UPDATE · 12
+│ └─▸ dbo.MonthlyReport          dynamic · 40
+├─▾ Foreign keys                             1
+│ └─▸ Sales.OrderLine    FK_Line · foreign key
+└─▾ Possible matches                         1
+  └─▸ dbo.Archive                    text · 3
+▸ Uses                                 1 object
+```
+
+Each row has how the object is used and the line. The code is beside it.
+
+| Key | Does |
+|---|---|
+| **Enter** | Opens the object at that line, in its buffer if it is already open |
+| Right, Space | Shows that object's own references |
+| Ctrl+D, Ctrl+U | Scroll the code |
+| **Esc** | Stops the search and keeps what it found |
+
+| You see | It means |
+|---|---|
+| `dynamic` | The name is in a string that reads as SQL |
+| Possible matches | The name is in some other string, such as a message or a parameter |
+| `↻` | The object is already above this one, so it isn't followed again |
+| `encrypted or hidden` | Its text can't be read, so there is no line |
+
+Enter on something under **Uses** opens that object from its start.
+
+**What it can't find:** names put together at run time, such as `'Orders_' + @year`, and anything outside the database: other databases and SQL Agent jobs.
+
+**Seeing less than you expect?** The complete answer needs `SELECT` and `VIEW DEFINITION` on the database. Without them Kiln searches the text of the modules you can see, and the tab says `text only`. Encrypted modules are counted as skipped.
 
 ## Snippets
 

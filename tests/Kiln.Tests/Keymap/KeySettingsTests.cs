@@ -464,7 +464,7 @@ public sealed class KeySettingsTests : IDisposable
     [InlineData("explorer.refresh", "enter", "Enter no longer opens and closes what the cursor is on in the explorer;")]
     [InlineData("explorer.selectTop", "shift+space", "Shift+Space no longer opens and closes what the cursor is on in the explorer;")]
     [InlineData("plan.scriptMissingIndex", "space", "Space no longer opens and closes what the cursor is on in the plan;")]
-    [InlineData("pane.focusEditor", "enter", "Enter no longer opens and closes what the cursor is on in the explorer and the plan;")]
+    [InlineData("pane.focusEditor", "enter", "Enter no longer opens and closes what the cursor is on in the explorer, the plan and the references;")]
     [InlineData("grid.sort", "space", null)]
     [InlineData("explorer.refresh", "alt+enter", null)]
     public void Taking_the_trees_enter_or_space_is_used_with_a_warning(string command, string key, string? message)

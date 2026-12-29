@@ -80,8 +80,15 @@ internal sealed partial record KilnModel
             return model.Waiting(action, found.Needs, retry ? null : "Reading what that name refers to…");
         if (found.Status == RemoteStatus.Failed) return model.Say(found.Error ?? "Could not read what that name refers to.", error: true);
         if (found.Target is not { } target) return model.Say(found.Message ?? "No name to look up here.");
-        return action == AssistAction.Hover ? model.ShowHover(target) : model.Definition(target, action == AssistAction.Peek ? DefinitionMode.Peek : DefinitionMode.Open);
+        return model.Assisted(action, target);
     }
+
+    private Step Assisted(AssistAction action, NameTarget target) => action switch
+    {
+        AssistAction.Hover => ShowHover(target),
+        AssistAction.References => References(target),
+        _ => Definition(target, action == AssistAction.Peek ? DefinitionMode.Peek : DefinitionMode.Open),
+    };
 
     // Remembers what is wanted and where; the answer arriving (any cache changing) tries again, and the cursor moving or an edit forgets it.
     private Step Waiting(AssistAction action, IReadOnlyList<RemoteKey> needs, string? notice)
@@ -126,7 +133,7 @@ internal sealed partial record KilnModel
         return RequestDefinition(ct => catalog.FindDefinitionAsync(database, schema, name, ct), serverKey, bufferId, mode, title);
     }
 
-    private Step RequestDefinition(Func<CancellationToken, Task<ObjectDefinition>> read, string? serverKey, int bufferId, DefinitionMode mode, string title)
+    private Step RequestDefinition(Func<CancellationToken, Task<ObjectDefinition>> read, string? serverKey, int bufferId, DefinitionMode mode, string title, DefinitionPlace? place = null)
     {
         var id = AssistRequestId + 1;
         var model = this with { AssistRequestId = id };
@@ -137,7 +144,7 @@ internal sealed partial record KilnModel
                 var definition = await read(ct).ConfigureAwait(false);
                 // Coloured here, off the loop: a procedure can be thousands of lines.
                 var lines = mode == DefinitionMode.Peek ? Highlighting.Compute(definition.Text.Replace("\t", "    ").ReplaceLineEndings("\n")) : null;
-                return (IMsg)new DefinitionReadMsg(id, mode, serverKey, bufferId, definition, lines);
+                return (IMsg)new DefinitionReadMsg(id, mode, serverKey, bufferId, definition, lines) { Place = place };
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
@@ -152,7 +159,7 @@ internal sealed partial record KilnModel
     private Step OnDefinitionRead(DefinitionReadMsg read)
     {
         if (read.RequestId != AssistRequestId) return this;
-        if (read.Mode == DefinitionMode.Open) return OpenDefinition(read.Definition, read.ServerKey, read.BufferId);
+        if (read.Mode == DefinitionMode.Open) return OpenDefinition(read.Definition, read.ServerKey, read.BufferId, read.Place);
         if (Overlay is not PeekOverlay peek || peek.RequestId != read.RequestId) return this;
         var lines = read.Lines ?? [];
         return this with { Overlay = peek with { Definition = read.Definition, Lines = lines, Scroll = new ListState(lines.Count, 0, 0, PeekOverlay.Rows) } };
@@ -168,13 +175,13 @@ internal sealed partial record KilnModel
 
     // A new buffer on the server of the one that asked and in the object's own database, titled with the object's name. Never the
     // buffer in front: a definition is something to read and change, not to append to the query being written.
-    private Step OpenDefinition(ObjectDefinition definition, string? serverKey, int bufferId)
+    private Step OpenDefinition(ObjectDefinition definition, string? serverKey, int bufferId, DefinitionPlace? place = null)
     {
         var source = AllBuffers.FirstOrDefault(b => b.Id == bufferId) is { Opener: not null } asked ? asked : BufferOn(serverKey);
         if (source is not { Opener: { } opener }) return Say("Not connected to that server.", error: true);
         var title = definition.Schema.Length > 0 ? $"{definition.Schema}.{definition.Name}" : definition.Name;
         var (created, cmd) = NewBuffer(text: definition.Text, notice: $"Opened {definition.Description} {title} (CREATE OR ALTER)", title: title);
-        var model = (KilnModel)created;
+        var model = place is null ? (KilnModel)created : ((KilnModel)created).AtPlace(place);
         return (model with
         {
             Opener = opener,
@@ -199,15 +206,15 @@ internal sealed partial record KilnModel
         return RequestDefinition(node.Database, node.Schema, node.Name, node.ServerKey, source?.Id ?? 0, DefinitionMode.Open, node.Label);
     }
 
-    /// <summary>The definition of the object called <paramref name="name"/> as the user typed it (Vim's <c>:def</c> and <c>:peek</c>), found as completion would find it.</summary>
-    private Step DefineNamed(string name, DefinitionMode mode)
+    /// <summary><paramref name="action"/> for the object called <paramref name="name"/> as the user typed it (Vim's <c>:def</c>, <c>:peek</c> and <c>:refs</c>), found as completion would find it.</summary>
+    private Step AssistNamed(string name, AssistAction action)
     {
         var typed = name.Trim();
-        if (typed.Length == 0) return RunAssist(mode == DefinitionMode.Peek ? AssistAction.Peek : AssistAction.Define);
+        if (typed.Length == 0) return RunAssist(action);
         if (Catalog is null || Info is null) return Say("Not connected.", error: true);
         var found = SqlInspector.Resolve(typed, typed.Length, CurrentSchema, AssistOptionsNow());
         if (found.Status != RemoteStatus.Ready) return Say(found.Error ?? "That name reaches another database that is still being read; try again in a moment.", found.Error is not null);
-        return found.Target is { } target ? Definition(target, mode) : Say(found.Message ?? $"Nothing called {typed}.");
+        return found.Target is { } target ? Assisted(action, target) : Say(found.Message ?? $"Nothing called {typed}.");
     }
 
     // ── The peek box ─────────────────────────────────────────────────────────

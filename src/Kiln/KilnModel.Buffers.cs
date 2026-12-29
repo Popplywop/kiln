@@ -212,6 +212,14 @@ internal sealed partial record KilnModel
             case PlanSaveFailedMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
             case DatabaseChangedMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
             case UseFailedMsg { BufferId: > 0 } m: index = IndexOfBuffer(m.BufferId); break;
+            // The tab comes up in the buffer that asked, and the keyboard stays where it is.
+            case ReferenceTargetMsg m:
+                index = IndexOfBuffer(m.BufferId);
+                if (index >= 0 && index != ActiveIndex) return InBuffer(index, inner => inner.OnReferenceTarget(m, inFront: false));
+                break;
+            case ReferenceTargetFailedMsg m: index = IndexOfBuffer(m.BufferId); break;
+            case ReferencesFoundMsg m: index = IndexOfBuffer(m.BufferId); break;
+            case ReferencesEndedMsg m: index = IndexOfBuffer(m.BufferId); break;
             case BufferConnectedMsg m:
                 index = IndexOfBuffer(m.BufferId);
                 // Closed while it connected: nobody wants the session.

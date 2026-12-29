@@ -180,6 +180,12 @@ internal sealed partial record KilnModel
                     for (var i = 0; i < WheelLines; i++) plan = plan.HandleKey(new KeyMsg(direction < 0 ? ConsoleKey.UpArrow : ConsoleKey.DownArrow, null));
                     return this with { Results = Results with { Plan = plan } };
                 }
+            case ResultsTab.References:
+                {
+                    var references = Results.References;
+                    for (var i = 0; i < WheelLines; i++) references = references.HandleKey(new KeyMsg(direction < 0 ? ConsoleKey.UpArrow : ConsoleKey.DownArrow, null));
+                    return WithReferences(references);
+                }
             case ResultsTab.Stats:
                 return this with { Results = Results with { Stats = Results.Stats.Scrolled(direction * WheelLines) } };
             case ResultsTab.Messages:

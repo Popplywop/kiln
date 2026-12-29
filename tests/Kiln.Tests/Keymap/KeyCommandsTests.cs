@@ -73,7 +73,7 @@ public partial class KeyCommandsTests
     {
         bool Maybe() => random.Next(2) == 0;
         var focus = (Pane)random.Next(3);
-        var tab = random.Next(6);
+        var tab = random.Next(7);
         VimMode? vim = random.Next(3) == 0 ? null : (VimMode)random.Next(6);
         var finding = focus == Pane.Editor && Maybe();
         var errors = Maybe();
@@ -81,7 +81,7 @@ public partial class KeyCommandsTests
         return new KeyContext(focus, Maybe(), Maybe(), Maybe(), Maybe(), Maybe(), finding, Maybe(), vim, vim is not null && (vim != VimMode.Normal || Maybe()),
             focus == Pane.Explorer || Maybe(), Maybe() ? null : (ExplorerKind)random.Next(Enum.GetValues<ExplorerKind>().Length), focus == Pane.Explorer && Maybe(),
             tab == 1 || Maybe(), tab == 1, Maybe(), Maybe(), !finding && focus == Pane.Editor && Maybe(), Maybe(), errors, errors && focus == Pane.Results && tab == 2, tab == 0 && Maybe(), tab == 0,
-            Maybe(), Maybe(), Maybe(), Maybe(), Maybe(), tab == 4, tab == 5, surface);
+            Maybe(), Maybe(), Maybe(), Maybe(), Maybe(), tab == 4, tab == 5, tab == 6, tab == 6 && Maybe(), Maybe(), surface);
     }
 
     // ── The documentation ────────────────────────────────────────────────────

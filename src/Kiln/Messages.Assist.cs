@@ -36,7 +36,11 @@ internal enum DefinitionMode
 /// The definition asked for as request <paramref name="RequestId"/> arrived. <paramref name="BufferId"/> is the buffer it was asked from, whose
 /// connection and database the new buffer takes (when it is still open).
 /// </summary>
-internal sealed record DefinitionReadMsg(int RequestId, DefinitionMode Mode, string? ServerKey, int BufferId, ObjectDefinition Definition, IReadOnlyList<ConsoleForge.Styling.StyledText>? Lines = null) : IMsg;
+internal sealed record DefinitionReadMsg(int RequestId, DefinitionMode Mode, string? ServerKey, int BufferId, ObjectDefinition Definition, IReadOnlyList<ConsoleForge.Styling.StyledText>? Lines = null) : IMsg
+{
+    /// <summary>Where the cursor goes in the new buffer; null for its start.</summary>
+    public DefinitionPlace? Place { get; init; }
+}
 
 /// <summary>The definition asked for as request <paramref name="RequestId"/> could not be read.</summary>
 internal sealed record DefinitionFailedMsg(int RequestId, DefinitionMode Mode, string Error) : IMsg;

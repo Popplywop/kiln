@@ -94,6 +94,9 @@ Same rules as ConsoleForge, applied to an app:
   `SchemaLoadedMsg` carries a `BufferId` only to say who gets the notice and is deliberately *not* routed through
   `Retargeted`, so a reply for a buffer closed meanwhile still fills the cache instead of leaving it Loading.
   The open list (`Completion`) is only shown while `ActiveCompletion` says it still matches the editor.
+- **References.** `CatalogClient.FindReferencesAsync` streams what the catalog says and then what each module's text says;
+  `ModuleNames` reads the text, strings included. A search is a subscription for as long as `ReferencesState` holds it as
+  running, so stopping one is a change of the model. The tab is part of `ResultsState` and is carried over by `ForNewRun`.
 - **Keys.** A command that can have a key is an entry in `KeyCommands.All`: its name in `settings.json` (never changed once
   released), its default keys, and when it works. The key map, palette, conflicts, `kiln --keys` and the test of
   `docs/keys.md` come from that list. Keys are the user's to change, so no text names one: use `Press` or `KeyLine`, and in

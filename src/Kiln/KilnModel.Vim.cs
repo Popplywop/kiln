@@ -20,13 +20,13 @@ internal sealed partial record KilnModel
     {
         if (key is { Ctrl: false, Alt: false } && Editor.Vim is { Mode: VimMode.Normal } vim)
         {
-            // Vim's own go to definition and hover, which its key reader has no place for: K is unused by it, and `g` waits for a second key.
+            // Vim's own go to definition and hover, and `gr` for references, which its key reader has no place for: K is unused by it, and `g` waits for a second key.
             if (key.Character == 'K' && vim.PendingKeys.Length == 0) return RunAssist(AssistAction.Hover);
-            if (key.Character == 'd' && vim.PendingKeys == "g")
+            if (key.Character is 'd' or 'r' && vim.PendingKeys == "g")
             {
                 // The pair goes to Vim first (which drops it as unknown), so the pending `g` is cleared.
                 var (cleared, cmd) = Vimmed(Editor.HandleVimKey(key));
-                var (defined, defineCmd) = ((KilnModel)cleared).RunAssist(AssistAction.Define);
+                var (defined, defineCmd) = ((KilnModel)cleared).RunAssist(key.Character == 'd' ? AssistAction.Define : AssistAction.References);
                 return (defined, Cmd.Batch(cmd, defineCmd));
             }
         }
@@ -139,11 +139,13 @@ internal sealed partial record KilnModel
             case "stats" or "statistics":
                 return Route(new ToggleStatisticsMsg());
             case "def" or "definition":
-                return DefineNamed(ex.Args, DefinitionMode.Open);
+                return AssistNamed(ex.Args, AssistAction.Define);
             case "keys":
                 return ListKeys();
             case "peek":
-                return DefineNamed(ex.Args, DefinitionMode.Peek);
+                return AssistNamed(ex.Args, AssistAction.Peek);
+            case "refs" or "references":
+                return AssistNamed(ex.Args, AssistAction.References);
         }
         if (DebugEx(ex) is { } debug) return debug;
         return Say($"Not an editor command: {ex.Name}", error: true);

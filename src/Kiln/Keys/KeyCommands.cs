@@ -35,7 +35,7 @@ internal static class KeyCommands
         new("debug.clearWatches", KilnKeys.ClearWatches, new RemoveWatchMsg(null)),
 
         // Cancel is not offered when idle, so Ctrl+C then reaches copy.
-        new("run.cancel", KilnKeys.Cancel, new CancelRunMsg()) { Offered = c => c.Running },
+        new("run.cancel", KilnKeys.Cancel, new CancelRunMsg()) { Offered = c => c.Running || (c.Searching && OnReferences(c)) },
         new("run.script", KilnKeys.Run, new RunScriptMsg()),
         new("run.statement", KilnKeys.RunStatement, new RunStatementMsg()),
         new("plan.estimate", KilnKeys.EstimatedPlan, new EstimatedPlanMsg()) { Offered = c => !c.Running },
@@ -48,8 +48,8 @@ internal static class KeyCommands
         new("plan.show", KilnKeys.ShowPlan, new ShowPlanMsg()) { Offered = c => c.HasPlan },
         new("plan.copyXml", KilnKeys.CopyPlanXml, new CopyPlanXmlMsg()) { Offered = c => c.HasPlan },
         new("plan.save", KilnKeys.SavePlan, new SavePlanMsg()) { Offered = c => c.HasPlan },
-        new("plan.scrollDown", KilnKeys.PlanDetailsDown, new ScrollPlanDetailsMsg(1)) { Offered = OnPlan },
-        new("plan.scrollUp", KilnKeys.PlanDetailsUp, new ScrollPlanDetailsMsg(-1)) { Offered = OnPlan },
+        new("plan.scrollDown", KilnKeys.PlanDetailsDown, new ScrollPlanDetailsMsg(1)) { Offered = OnDetails },
+        new("plan.scrollUp", KilnKeys.PlanDetailsUp, new ScrollPlanDetailsMsg(-1)) { Offered = OnDetails },
         new("plan.scriptMissingIndex", KilnKeys.MissingIndexScript, new MissingIndexMsg()) { Offered = c => c.MissingIndex, KeysIn = OnPlan },
         // Ahead of find: that one is Ctrl+F with Alt a wildcard, which F4 and Shift+Alt+F are not, but with the formatter
         // first no later pattern can shadow it.
@@ -81,6 +81,7 @@ internal static class KeyCommands
         InExplorer("explorer.selectTopAndRun", KilnKeys.ExplorerSelectRun, new ExplorerSelectMsg(true), c => CanSelect(c.Node)),
         InExplorer("explorer.scriptCreate", KilnKeys.ExplorerScript, new ExplorerScriptMsg(), c => CanScript(c.Node)),
         InExplorer("explorer.modify", KilnKeys.ExplorerModify, new ExplorerModifyMsg(), c => CanModify(c.Node)),
+        InExplorer("explorer.findReferences", KilnKeys.ExplorerReferences, new ExplorerReferencesMsg(), c => CanScript(c.Node) && !c.NodeOffDatabase),
         InExplorer("explorer.newQuery", KilnKeys.ExplorerNewQuery, new ExplorerNewQueryMsg(), c => c.Node is not null),
         InExplorer("explorer.insertName", KilnKeys.ExplorerInsert, new ExplorerInsertNameMsg(), c => CanName(c.Node)),
         InExplorer("explorer.useDatabase", KilnKeys.ExplorerUse, new ExplorerUseMsg(), CanUse),
@@ -95,9 +96,9 @@ internal static class KeyCommands
         new("results.nextSet", KilnKeys.NextSet, new MoveResultSetMsg(1)) { Offered = c => c.Focus != Pane.Explorer, LettersIn = InResults },
         new("edit.copy", KilnKeys.Copy, new CopyMsg())
         {
-            About = "copy the selection, the grid's row or the plan's details",
+            About = "copy the selection, the grid's row, the plan's details or a reference's name",
             Offered = c => c.Focus switch { Pane.Editor => c.HasSelection && !c.Finding, Pane.Results => c.HasRows, _ => false },
-            Words = c => c.Focus != Pane.Results ? "copy selection" : c.OnPlan ? "copy details" : "copy row",
+            Words = c => c.Focus != Pane.Results ? "copy selection" : c.OnPlan ? "copy details" : c.OnReferences ? "copy name" : "copy row",
             Elsewhere = InWatchRows(),
         },
         new("edit.cut", KilnKeys.Cut, new CutMsg()) { Offered = c => Editing(c) && c.HasSelection },
@@ -147,7 +148,7 @@ internal static class KeyCommands
         new("history.open", KilnKeys.History, new HistoryMsg()),
         // The find bar reads Alt+C as "match case" while it is open; the palette still offers the command.
         new("connection.change", KilnKeys.ChangeConnection, new ConnectionsMsg()) { DefaultsIn = c => !c.Finding },
-        new("connection.switchDatabase", KilnKeys.SwitchDatabase, new DatabasesMsg()) { DefaultsIn = c => !OnPlan(c) },
+        new("connection.switchDatabase", KilnKeys.SwitchDatabase, new DatabasesMsg()) { DefaultsIn = c => !OnDetails(c) },
         new("results.export", KilnKeys.Export, new ExportMsg()) { Offered = HasGrid },
         new("transaction.commit", KilnKeys.Commit, new CommitMsg()),
         new("transaction.rollback", KilnKeys.Rollback, new RollbackMsg()),
@@ -172,6 +173,7 @@ internal static class KeyCommands
         new("stats.show", KilnKeys.ShowStats, new ShowStatsMsg()) { Offered = c => c.HasStats },
         new("edit.goToDefinition", KilnKeys.GoToDefinition, new GoToDefinitionMsg()) { Offered = Editing },
         new("edit.peekDefinition", KilnKeys.PeekDefinition, new PeekDefinitionMsg()) { Offered = Editing },
+        new("edit.findReferences", KilnKeys.FindReferences, new FindReferencesMsg()) { Offered = Editing },
         new("edit.expandStar", KilnKeys.ExpandStar, new ExpandStarMsg()) { Offered = Editing },
         new("edit.showHover", KilnKeys.Hover, new HoverMsg()) { About = "what is the name under the cursor?", Offered = Editing },
         new("settings.toggleCursorLine", KilnKeys.ToggleCursorLine, new ToggleCursorLineMsg()),
@@ -182,6 +184,7 @@ internal static class KeyCommands
         // Tab is the way back to the editor; in the editor it indents.
         new("pane.focusEditor", KilnKeys.FocusEditor, new FocusPaneMsg(Pane.Editor)) { InPalette = false, Offered = c => c.Focus is Pane.Results or Pane.Explorer },
         new("explorer.clearFilter", KilnKeys.ExplorerClearFilter, new ClearExplorerFilterMsg()) { InPalette = false, Offered = c => c.Focus == Pane.Explorer && c.ExplorerFiltered },
+        new("references.open", KilnKeys.OpenReference, new OpenReferenceMsg()) { InPalette = false, Offered = c => OnReferences(c) && c.ReferenceSelected },
         new("debug.removeWatch", KilnKeys.RemoveWatch, new RemoveSelectedWatchMsg()) { InPalette = false, Offered = OnWatches },
         new("debug.showWatchRows", KilnKeys.ShowWatchRows, new ShowWatchRowsMsg()) { InPalette = false, Offered = OnWatches },
         new("debug.showFrame", KilnKeys.ShowFrame, new ShowSelectedFrameMsg()) { InPalette = false, Offered = c => c.Focus == Pane.Results && c.OnCallStack },
@@ -214,7 +217,7 @@ internal static class KeyCommands
         RemoveWatch = Get("debug.removeWatch"), ShowWatchRows = Get("debug.showWatchRows"), ShowFrame = Get("debug.showFrame");
     public static readonly KeyCommand Copy = Get("edit.copy"), Cut = Get("edit.cut"), Undo = Get("edit.undo"), Save = Get("file.save"), NextPane = Get("pane.next"), Maximize = Get("pane.toggleMaximize"),
         NextTab = Get("results.nextTab"), PreviousSet = Get("results.previousSet"), NextSet = Get("results.nextSet"), ToggleExplorer = Get("explorer.toggle"),
-        MissingIndex = Get("plan.scriptMissingIndex"), GoToError = Get("error.goTo"), NextError = Get("error.next"), GoToDefinition = Get("edit.goToDefinition"), ExplorerNewQuery = Get("explorer.newQuery");
+        OpenReference = Get("references.open"), MissingIndex = Get("plan.scriptMissingIndex"), GoToError = Get("error.goTo"), NextError = Get("error.next"), GoToDefinition = Get("edit.goToDefinition"), ExplorerNewQuery = Get("explorer.newQuery");
     public static readonly KeyCommand MatchCase = Get("find.toggleMatchCase"), WholeWord = Get("find.toggleWholeWord"), ReplaceAll = Get("find.replaceAll"), CloseFind = Get("find.close");
     public static readonly KeyCommand ViewCell = Get("grid.viewCell"), Sort = Get("grid.sort"), FilterRows = Get("grid.filter"), CopyCell = Get("grid.copyCell"),
         CopyRowWithHeaders = Get("grid.copyRowWithHeaders"), CopyColumn = Get("grid.copyColumn"), CopyColumnWithHeader = Get("grid.copyColumnWithHeader");
@@ -231,9 +234,14 @@ internal static class KeyCommands
 
     private static bool OnPlan(KeyContext c) => c is { Focus: Pane.Results, OnPlan: true };
 
+    private static bool OnReferences(KeyContext c) => c is { Focus: Pane.Results, OnReferences: true };
+
+    // The tabs with a tree and something to read beside it.
+    private static bool OnDetails(KeyContext c) => OnPlan(c) || OnReferences(c);
+
     private static bool OnWatches(KeyContext c) => c is { Focus: Pane.Results, OnWatch: true };
 
-    private static bool HasGrid(KeyContext c) => c.HasRows && !c.OnPlan;
+    private static bool HasGrid(KeyContext c) => c.HasRows && !c.OnPlan && !c.OnReferences;
 
     private static Func<KeyContext, bool> InWatchRows(bool debugging = false) =>
         c => c.Surface == KeySurface.WatchRows && (!debugging || c.Debugging);
