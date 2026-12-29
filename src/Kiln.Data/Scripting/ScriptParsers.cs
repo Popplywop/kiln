@@ -10,5 +10,6 @@ namespace Kiln.Data.Scripting;
 internal static class ScriptParsers
 {
     // Quoted identifiers ON: the default for every SqlClient connection and for SSMS.
-    public static TSql180Parser Create() => new(initialQuotedIdentifiers: true);
+    // A module can have been created with it OFF, which the server remembers.
+    public static TSql180Parser Create(bool quotedIdentifiers = true) => new(initialQuotedIdentifiers: quotedIdentifiers);
 }
