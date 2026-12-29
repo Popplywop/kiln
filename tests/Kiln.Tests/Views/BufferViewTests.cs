@@ -23,18 +23,20 @@ public class BufferViewTests
     // ── The strip ────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Tabs_show_their_number_and_name_and_a_line_between_plain_neighbours()
+    public void Tabs_show_their_names_with_a_gap_between_them()
     {
-        Assert.Equal(" 1 q1.sql  2 q2.sql │ 3 q3.sql ", BufferStrip.Plain(Tabs(3, active: 0), 80));
+        Assert.Equal(" q1.sql   q2.sql   q3.sql ", BufferStrip.Plain(Tabs(3, active: 0), 80));
+        // No tab moves when another comes to the front.
+        Assert.Equal(BufferStrip.Plain(Tabs(3, active: 0), 80), BufferStrip.Plain(Tabs(3, active: 1), 80));
     }
 
     [Fact]
-    public void A_dirty_tab_has_a_dot_and_a_running_one_a_triangle()
+    public void A_dirty_tab_has_a_star_and_a_running_one_a_triangle()
     {
         var plain = BufferStrip.Plain(Tabs(3, active: 0, dirty: i => i == 1, running: i => i is 1 or 2), 80);
-        Assert.Contains(" 2 q2.sql ● ▶ ", plain);
-        Assert.Contains(" 3 q3.sql ▶ ", plain);
-        Assert.DoesNotContain("q1.sql ●", plain);
+        Assert.Contains(" q2.sql* ▶ ", plain);
+        Assert.Contains(" q3.sql ▶ ", plain);
+        Assert.DoesNotContain("q1.sql*", plain);
     }
 
     [Fact]
@@ -48,17 +50,19 @@ public class BufferViewTests
         Assert.NotNull(active.Style.Fg);
         Assert.NotEqual(Theming.Accent.Fg, active.Style.Fg);
         Assert.False(active.Style.IsReverse);
-        Assert.Null(idle.Style.Bg);
-        Assert.Equal(Theming.Warning, strip.Spans.First(s => s.Text == " ●").Style);
+        Assert.Equal(Theming.IdleTab, idle.Style);
+        var star = strip.Spans.First(s => s.Text == "*").Style;
+        Assert.Equal(Theming.Warning.Fg, star.Fg);
+        Assert.Equal(Theming.IdleTab.Bg, star.Bg);
     }
 
     [Fact]
     public void Long_names_end_in_an_ellipsis()
     {
         var plain = BufferStrip.Plain(Tabs(1, 0, name: _ => "a_very_long_script_name_indeed.sql"), 80);
-        Assert.Equal(" 1 a_very_long_scrip… ", plain);
+        Assert.Equal(" a_very_long_scrip… ", plain);
         Assert.Contains("…", plain);
-        Assert.True(plain.Length <= 2 + 2 + BufferStrip.MaxName + 1);
+        Assert.True(plain.Length <= 1 + BufferStrip.MaxName + 1);
     }
 
     [Fact]
@@ -67,13 +71,13 @@ public class BufferViewTests
         var tabs = Tabs(12, active: 6);
         var plain = BufferStrip.Plain(tabs, 44);
         Assert.True(plain.Length <= 44, plain);
-        Assert.Contains("7 q7.sql", plain);
+        Assert.Contains(" q7.sql ", plain);
         Assert.StartsWith("‹", plain);
         Assert.EndsWith("›", plain);
         // The counts add up to what is not shown.
         var left = int.Parse(plain[1..plain.IndexOf(' ')]);
         var right = int.Parse(plain[(plain.LastIndexOf(' ') + 1)..^1]);
-        var shown = Enumerable.Range(1, 12).Count(n => plain.Contains($" {n} q{n}.sql"));
+        var shown = Enumerable.Range(1, 12).Count(n => plain.Contains($" q{n}.sql "));
         Assert.Equal(12, left + right + shown);
     }
 
@@ -86,7 +90,7 @@ public class BufferViewTests
         var last = BufferStrip.Plain(Tabs(12, active: 11), 44);
         Assert.StartsWith("‹", last);
         Assert.DoesNotContain("›", last);
-        Assert.Contains("12 q12.sql", last);
+        Assert.Contains(" q12.sql ", last);
     }
 
     [Fact]
@@ -94,7 +98,7 @@ public class BufferViewTests
     {
         var plain = BufferStrip.Plain(Tabs(3, active: 1, name: _ => "customers_report.sql"), 14);
         Assert.True(plain.Length <= 14, plain);
-        Assert.Contains("2 ", plain);
+        Assert.Contains("cust", plain);
     }
 
     [Fact]
@@ -105,7 +109,7 @@ public class BufferViewTests
         {
             var plain = BufferStrip.Plain(Tabs(12, active), width);
             Assert.True(plain.Length <= width, $"{width}: {plain}");
-            Assert.Contains($" {active + 1} ", plain);
+            Assert.Contains(active, Enumerable.Range(0, plain.Length).Select(x => BufferStrip.TabAt(Tabs(12, active), width, x)));
         }
     }
 
@@ -116,7 +120,7 @@ public class BufferViewTests
     {
         var top = Draw(Window(1))[0];
         Assert.Contains(" a.sql ", top);
-        Assert.DoesNotContain(" 1 a.sql", top);
+        Assert.Equal("a.sql", Assert.Single(top.Split(' '), s => s.Contains("a.sql")));
     }
 
     [Fact]
@@ -124,9 +128,9 @@ public class BufferViewTests
     {
         var m = Window(3) with { Info = new SessionInfo("srv", "Sales", 55) };
         var top = Draw(m)[0];
-        Assert.Contains(" 1 a.sql ", top);
-        Assert.Contains(" 2 Query 1 ", top);
-        Assert.Contains(" 3 Query 2 ", top);
+        Assert.Contains(" a.sql ", top);
+        Assert.Contains(" Query 1 ", top);
+        Assert.Contains(" Query 2 ", top);
         Assert.EndsWith("─ srv · Sales ─╮", top.TrimEnd());
     }
 
@@ -138,8 +142,8 @@ public class BufferViewTests
         m = Type(m, "x");
         m = WithRun(Send(m, new Kiln.SwitchBufferMsg(0)));
         var top = Draw(m)[0];
-        Assert.Contains("1 a.sql ▶", top);
-        Assert.Contains("2 Query 1 ●", top);
+        Assert.Contains(" a.sql ▶", top);
+        Assert.Contains(" Query 1*", top);
     }
 
     [Fact]

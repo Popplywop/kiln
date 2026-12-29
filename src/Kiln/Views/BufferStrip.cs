@@ -6,8 +6,9 @@ using Kiln.Data.Connections;
 namespace Kiln.Views;
 
 /// <summary>
-/// The row of buffer tabs drawn in the editor box's top edge: number, name, a dot for unsaved changes
-/// and a triangle for a running query, with the buffer in front as a chip. When the tabs do not
+/// The row of buffer tabs drawn in the editor box's top edge, like SSMS's: each a block with its name, a star for
+/// unsaved changes and a triangle for a running query, the one in front in the accent colour. The position Alt+digit goes by is
+/// not shown: beside "Query 1" it reads as part of the name. When the tabs do not
 /// fit, a window of them around the active one is shown with the count of the hidden ones at each end.
 /// </summary>
 internal static class BufferStrip
@@ -15,7 +16,8 @@ internal static class BufferStrip
     /// <summary>Longest name shown whole; longer ones end in an ellipsis.</summary>
     public const int MaxName = 18;
 
-    private const string Separator = "│";
+    // The blocks are told apart by their background; the gap is the same everywhere, so no tab moves when another comes to the front.
+    private const string Gap = " ";
 
     private readonly record struct Piece(string Text, Style Style, int Width, int Tab = -1);
 
@@ -64,7 +66,7 @@ internal static class BufferStrip
 
     /// <summary>
     /// The index (0-based, in <paramref name="tabs"/>) of the tab drawn at column <paramref name="x"/> of the strip built
-    /// for <paramref name="width"/>, or -1 when that column is a separator, a count of hidden tabs or past the end.
+    /// for <paramref name="width"/>, or -1 when that column is a gap, a count of hidden tabs or past the end.
     /// </summary>
     public static int TabAt(IReadOnlyList<BufferTab> tabs, int width, int x)
     {
@@ -117,18 +119,17 @@ internal static class BufferStrip
         for (var i = lo; i <= hi; i++)
         {
             var tab = tabs[i];
-            // Two plain tabs side by side need a line between them; the chip is its own edge.
-            if (i > lo && !tab.Active && !tabs[i - 1].Active) yield return Of(Separator, Theming.Muted);
+            if (i > lo) yield return Of(Gap, Style.Default);
 
-            var chip = tab.Active ? Theming.Chip(Theming.Accent) : Theming.Muted;
-            yield return Of($" {tab.Number} {Shorten(tab.Name, squeeze)}", chip, i);
+            var chip = tab.Active ? Theming.Chip(Theming.Accent) : Theming.IdleTab;
+            yield return Of(" " + Shorten(tab.Name, squeeze), chip, i);
+            if (tab.Dirty) yield return Of("*", tab.Active ? chip : Theming.OnIdleTab(Theming.Warning), i);
             // A buffer on another server than the one in front says which, so a query is never run against the wrong one by a glance.
             if (tab.OtherServer is { } server) yield return Of(" @" + ShortServer(server), chip, i);
             // The tag and an open transaction ride on the tab itself: a buffer behind must not be a surprise.
-            if (tab.Env != ConnectionEnvironment.None) yield return Of(" " + tab.Env.Label(), tab.Active ? Theming.EnvChip(tab.Env) : Theming.Env(tab.Env).Bold(), i);
-            if (tab.Transactions > 0) yield return Of($" TRAN {tab.Transactions}", tab.Active ? Theming.Chip(Theming.Warning.Bold()) : Theming.Warning.Bold(), i);
-            if (tab.Dirty) yield return Of(" ●", tab.Active ? chip : Theming.Warning, i);
-            if (tab.Running) yield return Of(" ▶", tab.Active ? chip : Theming.Success, i);
+            if (tab.Env != ConnectionEnvironment.None) yield return Of(" " + tab.Env.Label(), tab.Active ? Theming.EnvChip(tab.Env) : Theming.OnIdleTab(Theming.Env(tab.Env).Bold()), i);
+            if (tab.Transactions > 0) yield return Of($" TRAN {tab.Transactions}", tab.Active ? Theming.Chip(Theming.Warning.Bold()) : Theming.OnIdleTab(Theming.Warning.Bold()), i);
+            if (tab.Running) yield return Of(" ▶", tab.Active ? chip : Theming.OnIdleTab(Theming.Success), i);
             yield return Of(" ", chip, i);
         }
         if (counts && hi < tabs.Count - 1) yield return Of($" {tabs.Count - 1 - hi}›", Theming.Muted);

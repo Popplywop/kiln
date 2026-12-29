@@ -73,6 +73,14 @@ internal static class Theming
     /// <summary>The tag's label as a chip, so it reads at a glance.</summary>
     public static Style EnvChip(Data.Connections.ConnectionEnvironment environment) => Chip(Env(environment).Bold());
 
+    private static readonly IColor IdleTabBack = Pair("#E4E4E4", "#303030");
+
+    /// <summary>A buffer's tab that is not in front: a quiet block beside the chip of the one that is.</summary>
+    public static readonly Style IdleTab = Style.Default.Foreground(Pair("#444444", "#B8B8B8")).Background(IdleTabBack);
+
+    /// <summary>A marker in its own colour on <see cref="IdleTab"/>'s block.</summary>
+    public static Style OnIdleTab(Style style) => style.Background(IdleTabBack);
+
     /// <summary>The Vim mode in the status bar: a chip, green for typing, amber for Visual, accent for the rest.</summary>
     public static Style ModeChip(ConsoleForge.Core.VimMode mode) => mode switch
     {

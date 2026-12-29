@@ -109,7 +109,7 @@ internal static class KilnView
         // The box is the pane's chrome: the border colour says where the keys go, and the top edge says
         // what is in it. One buffer shows its file name and dirty marker; several show a strip of tabs
         // with the database of the one in front at the right-hand end.
-        var title = $" {e.DisplayName}{(e.IsDirty ? " ●" : "")} ";
+        var title = $" {e.DisplayName}{(e.IsDirty ? "*" : "")} ";
         var box = new BorderBox(title, body, Theming.EnvBorder(m.Env, focused)) { Height = SizeConstraint.Fixed(rows) };
         if (m.Buffers.Count < 2)
         {
