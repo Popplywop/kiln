@@ -125,8 +125,8 @@ public class BufferViewTests
         var m = Window(3) with { Info = new SessionInfo("srv", "Sales", 55) };
         var top = Draw(m)[0];
         Assert.Contains(" 1 a.sql ", top);
-        Assert.Contains(" 2 [No Name] ", top);
-        Assert.Contains(" 3 [No Name] ", top);
+        Assert.Contains(" 2 Query 1 ", top);
+        Assert.Contains(" 3 Query 2 ", top);
         Assert.EndsWith("─ srv · Sales ─╮", top.TrimEnd());
     }
 
@@ -139,7 +139,7 @@ public class BufferViewTests
         m = WithRun(Send(m, new Kiln.SwitchBufferMsg(0)));
         var top = Draw(m)[0];
         Assert.Contains("1 a.sql ▶", top);
-        Assert.Contains("2 [No Name] ●", top);
+        Assert.Contains("2 Query 1 ●", top);
     }
 
     [Fact]

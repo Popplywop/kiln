@@ -78,6 +78,8 @@ A buffer is like a query tab in SSMS: its own file, undo, results and [connectio
 | Ctrl+PageDown, Ctrl+PageUp | Next, previous |
 | Alt+1 to Alt+9, Alt+B | Go to one, or list them |
 
+A new buffer is called `Query 1`, `Query 2` and so on until you save it. It keeps its number, also when Kiln brings it back.
+
 In the tabs, `●` means unsaved and `▶` means running.
 
 ## JSON files

@@ -102,8 +102,8 @@ public class TransactionTests
     {
         var two = NewBuffer(Open(1));
         Assert.Equal([1, 0], two.Tabs.Select(t => t.Transactions));
-        Assert.Contains(" 1 [No Name] TRAN 1 ", BufferStrip.Plain(two.Tabs, 80));
-        Assert.DoesNotContain("2 [No Name] TRAN", BufferStrip.Plain(two.Tabs, 80));
+        Assert.Contains(" 1 Query 1 TRAN 1 ", BufferStrip.Plain(two.Tabs, 80));
+        Assert.DoesNotContain("2 Query 2 TRAN", BufferStrip.Plain(two.Tabs, 80));
         var list = string.Join('\n', Draw(Send(two, new BuffersMsg())));
         Assert.Contains("TRAN 1", list);
     }

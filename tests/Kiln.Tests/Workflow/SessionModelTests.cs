@@ -165,6 +165,18 @@ public sealed class SessionModelTests : IDisposable
     }
 
     [Fact]
+    public void Query_numbers_survive_a_restart_and_new_buffers_go_on_from_them()
+    {
+        var m = Send(Send(InMain("select 1"), new NewBufferMsg()), new NewBufferMsg());
+        m = Send(Send(m, new SwitchBufferMsg(1)), new CloseBufferMsg());
+        Store().Save(m.SessionNow());
+
+        var back = InMain().WithRestored(SessionRestorer.Restore(Store(), out _)!);
+        Assert.Equal(["Query 1", "Query 3"], back.Tabs.Select(t => t.Name));
+        Assert.Equal("Query 4", Send(back, new NewBufferMsg()).Editor.DisplayName);
+    }
+
+    [Fact]
     public void The_session_holds_each_buffers_connection_database_cursor_and_the_active_one()
     {
         var m = Send(InMain("select 1\nselect 2", "/work/a.sql"), Key(ConsoleKey.DownArrow));

@@ -35,7 +35,7 @@ internal sealed partial record KilnModel
     internal KilnModel WithRestored(RestoredSession restored)
     {
         var buffers = restored.Buffers.ToImmutableList();
-        var model = this with { Buffers = buffers, NextBufferId = restored.NextBufferId, AlternateId = null };
+        var model = this with { Buffers = buffers, NextBufferId = restored.NextBufferId, NextQueryNumber = QueryNumberAfter(buffers.Select(b => b.Editor)), AlternateId = null };
         return model.Loaded(buffers[restored.ActiveIndex], restored.ActiveIndex).Relayout();
     }
 
@@ -61,6 +61,7 @@ internal sealed partial record KilnModel
                 Id = b.Id,
                 // Relative to where Kiln was started, which is not where the next launch will be.
                 Path = e.Path is null ? null : System.IO.Path.GetFullPath(e.Path, WorkingDirectory),
+                QueryNumber = e.IsNumbered ? e.QueryNumber : 0,
                 CursorRow = e.Text.CursorRow,
                 CursorCol = e.Text.CursorCol,
                 ScrollRow = e.ScrollRow,

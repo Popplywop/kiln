@@ -64,12 +64,12 @@ public class ConnectionViewTests
     {
         var m = Elsewhere(Window());
         var top = Draw(m)[0];
-        Assert.Contains(" 1 [No Name] @localhost ", top);
-        Assert.DoesNotContain("2 [No Name] @", top, StringComparison.Ordinal);
+        Assert.Contains(" 1 Query 1 @localhost ", top);
+        Assert.DoesNotContain("2 Query 2 @", top, StringComparison.Ordinal);
 
         var back = Draw(Send(m, new Kiln.SwitchBufferMsg(0)))[0];
-        Assert.Contains(" 2 [No Name] @127.0.0.1 ", back);
-        Assert.DoesNotContain("1 [No Name] @", back, StringComparison.Ordinal);
+        Assert.Contains(" 2 Query 2 @127.0.0.1 ", back);
+        Assert.DoesNotContain("1 Query 1 @", back, StringComparison.Ordinal);
     }
 
     [Fact]

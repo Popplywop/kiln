@@ -281,7 +281,7 @@ public class OpenFileTests
         Assert.Equal("", clean.Editor.FullText);
         Assert.Null(clean.Editor.Path);
         Assert.False(clean.Editor.IsDirty);
-        Assert.Equal("[No Name]", clean.Editor.DisplayName);
+        Assert.Equal("Query 1", clean.Editor.DisplayName);
         Assert.Equal(2, clean.Buffers.Count);
         Assert.Equal("select 1", clean.Buffers[0].Editor.FullText);
 

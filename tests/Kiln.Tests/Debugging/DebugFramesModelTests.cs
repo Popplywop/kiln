@@ -111,7 +111,7 @@ public class DebugFramesModelTests
         var m = Press(InProc(), ShiftF11);
         Assert.Single(m.Debugger.Session!.State.Frames);
         Assert.Equal(Script, m.Editor.FullText);
-        Assert.Equal("[No Name]", m.Editor.DisplayName);
+        Assert.Equal("Query 1", m.Editor.DisplayName);
         Assert.Equal(3, PausedLine(m));
         Assert.Equal(6L, m.Debugger.Session.State.Frame.Find("@x")!.Value);
     }
@@ -182,7 +182,7 @@ public class DebugFramesModelTests
         Assert.NotNull(cmd);
         m = Send((KilnModel)ending, new DebugEndedMsg(m.ActiveId, false, 0, null));
         Assert.Equal(Script, m.Editor.FullText);
-        Assert.Equal("[No Name]", m.Editor.DisplayName);
+        Assert.Equal("Query 1", m.Editor.DisplayName);
     }
 
     [Fact]

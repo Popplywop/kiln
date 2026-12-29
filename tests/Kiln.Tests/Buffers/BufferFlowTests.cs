@@ -18,6 +18,40 @@ public class BufferFlowTests
 
     private static string[] Names(KilnModel m) => [.. m.Tabs.Select(t => t.Name)];
 
+    // ── Names ────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void Buffers_without_a_file_are_numbered_and_keep_their_number()
+    {
+        var m = NewBuffer(NewBuffer(InMain()));
+        Assert.Equal(["Query 1", "Query 2", "Query 3"], Names(m));
+
+        // Drawing, typing and switching read the names over and over.
+        m.View();
+        m = Type(m, "x").SwitchTo(0);
+        m.View();
+        Assert.Equal(["Query 1", "Query 2", "Query 3"], Names(m));
+    }
+
+    [Fact]
+    public void A_buffer_with_a_file_takes_no_number()
+    {
+        var m = NewBuffer(Clean("a", "/work/a.sql"));
+        Assert.Equal(["a.sql", "Query 1"], Names(m));
+    }
+
+    [Fact]
+    public void A_closed_buffers_number_is_not_given_out_again()
+    {
+        var m = NewBuffer(NewBuffer(InMain()));
+        m = Send(m.SwitchTo(1), new CloseBufferMsg());
+        Assert.Equal(["Query 1", "Query 3"], Names(m));
+        Assert.Equal(["Query 1", "Query 3", "Query 4"], Names(NewBuffer(m)));
+
+        // The last one closed leaves a new one.
+        Assert.Equal(["Query 2"], Names(Send(InMain(), new CloseBufferMsg())));
+    }
+
     // ── Closing ──────────────────────────────────────────────────────────────
 
     [Fact]
@@ -185,7 +219,7 @@ public class BufferFlowTests
         var shown = string.Join("\n", Views.TextScreen.Draw(asking.View(), asking.Width, asking.Height));
         Assert.Contains("2 buffers have unsaved changes", shown);
         Assert.Contains("a.sql", shown);
-        Assert.Contains("[No Name]", shown);
+        Assert.Contains("Query 1", shown);
         Assert.Contains("[s] save all and quit", shown);
     }
 

@@ -77,6 +77,7 @@ public class KilnModelAssistTests
         Assert.Equal(1, opened.ActiveIndex);
         Assert.Equal("CREATE OR ALTER PROCEDURE dbo.uspGetBillOfMaterials\nAS\nSELECT 1;", opened.Editor.FullText);
         Assert.Equal("dbo.uspGetBillOfMaterials", opened.Editor.DisplayName);
+        Assert.Equal(asked.NextQueryNumber, opened.NextQueryNumber);
         Assert.False(opened.Editor.IsDirty);
         Assert.Null(opened.Editor.Path);
         Assert.Equal(Adventure, opened.Info!.Database);

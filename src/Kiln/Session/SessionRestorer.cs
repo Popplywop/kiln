@@ -75,11 +75,27 @@ internal static class SessionRestorer
             return null;
         }
 
+        WithQueryNumbers(buffers);
         if (activeAt < 0) activeAt = Math.Min(Math.Max(0, file.Active), buffers.Count - 1);
         var notice = $"Restored {buffers.Count} buffer{(buffers.Count == 1 ? "" : "s")}"
             + (unsaved > 0 ? $", {unsaved} with unsaved changes" : "")
             + (missing > 0 ? $"; {missing} file{(missing == 1 ? "" : "s")} no longer exist" : "");
         return new RestoredSession(buffers, activeAt, Math.Max(nextId, buffers.Max(b => b.Id) + 1), buffers.Count == 1 && unsaved == 0 && missing == 0 ? null : notice);
+    }
+
+    // Each buffer without a file keeps its number. One that has none (an older Kiln's session, a definition whose title is not kept)
+    // or that another has too (a hand edit) gets the next above them all, in tab order.
+    private static void WithQueryNumbers(List<ScriptBuffer> buffers)
+    {
+        var next = buffers.Where(b => b.Editor.IsNumbered).Select(b => b.Editor.QueryNumber).DefaultIfEmpty(0).Max();
+        next = Math.Max(0, next) + 1;
+        var taken = new HashSet<int>();
+        for (var i = 0; i < buffers.Count; i++)
+        {
+            var editor = buffers[i].Editor;
+            if (!editor.IsNumbered || (editor.QueryNumber > 0 && taken.Add(editor.QueryNumber))) continue;
+            buffers[i] = buffers[i] with { Editor = editor with { QueryNumber = next++ } };
+        }
     }
 
     private static ScriptBuffer? Build(SessionStore store, SessionBuffer entry, int id)
@@ -98,7 +114,7 @@ internal static class SessionRestorer
             CursorCol = 0,
         };
         text = text with { CursorCol = Math.Clamp(entry.CursorCol, 0, text.Lines[text.CursorRow].Length) };
-        editor = (editor with { Text = text, ScrollRow = Math.Max(0, entry.ScrollRow) }).Reveal();
+        editor = (editor with { Text = text, ScrollRow = Math.Max(0, entry.ScrollRow), QueryNumber = entry.QueryNumber }).Reveal();
 
         return new ScriptBuffer { Id = id, Editor = editor, Deferred = TargetOf(entry) };
     }

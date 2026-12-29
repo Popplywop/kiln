@@ -173,7 +173,7 @@ internal sealed partial record KilnModel
         var source = AllBuffers.FirstOrDefault(b => b.Id == bufferId) is { Opener: not null } asked ? asked : BufferOn(serverKey);
         if (source is not { Opener: { } opener }) return Say("Not connected to that server.", error: true);
         var title = definition.Schema.Length > 0 ? $"{definition.Schema}.{definition.Name}" : definition.Name;
-        var (created, cmd) = NewBuffer(text: definition.Text, notice: $"Opened {definition.Description} {title} (CREATE OR ALTER)");
+        var (created, cmd) = NewBuffer(text: definition.Text, notice: $"Opened {definition.Description} {title} (CREATE OR ALTER)", title: title);
         var model = (KilnModel)created;
         return (model with
         {
@@ -181,7 +181,6 @@ internal sealed partial record KilnModel
             Catalog = source.Catalog,
             Session = null,
             Info = new SessionInfo(source.Info?.Server ?? opener.Server, definition.Database, 0),
-            Editor = model.Editor with { Title = title },
         }, cmd);
     }
 

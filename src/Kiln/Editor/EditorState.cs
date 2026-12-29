@@ -135,8 +135,17 @@ internal sealed record EditorState
     /// <summary>A name for a buffer that has no file: the object whose definition it holds. Null for any other.</summary>
     public string? Title { get; init; }
 
+    /// <summary>
+    /// The number in the name of a buffer with no file and no title, like SSMS's query tabs. Given once, when the buffer is made
+    /// (<see cref="KilnModel.NextQueryNumber"/>), so the name stays the same for as long as it is open. 0 for a buffer made with another name.
+    /// </summary>
+    public int QueryNumber { get; init; } = 1;
+
+    /// <summary>Whether the buffer goes by its <see cref="QueryNumber"/>.</summary>
+    public bool IsNumbered => Path is null && Title is null;
+
     /// <summary>The name shown for the buffer.</summary>
-    public string DisplayName => Path is null ? Title ?? "[No Name]" : System.IO.Path.GetFileName(Path);
+    public string DisplayName => Path is null ? Title ?? $"Query {QueryNumber}" : System.IO.Path.GetFileName(Path);
 
     /// <summary>A buffer holding <paramref name="text"/>, as just read from <paramref name="path"/>.</summary>
     public static EditorState Open(string? path, string text)
@@ -169,7 +178,7 @@ internal sealed record EditorState
     public EditorState Replaced(string? path, string text)
     {
         var version = Version + 1;
-        var fresh = Open(path, text) with { Version = version, SavedVersion = version, BaseVersion = version, Viewport = Viewport, VimClipboard = VimClipboard, Limits = Limits };
+        var fresh = Open(path, text) with { Version = version, SavedVersion = version, BaseVersion = version, Viewport = Viewport, VimClipboard = VimClipboard, Limits = Limits, QueryNumber = QueryNumber };
         // Vim stays on across files, in Normal mode at the top, keeping what was yanked and searched for.
         return Vim is { } vim ? fresh with { Vim = FreshVim(fresh.Text, vim, VimClipboard) } : fresh;
     }

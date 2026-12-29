@@ -172,7 +172,7 @@ internal sealed partial record KilnModel : Model, IHasSubscriptions
     /// password), the connect screen otherwise.
     /// </summary>
     public static KilnModel Start(ConnectState connect, EditorState editor, string? notice = null) =>
-        new KilnModel { Connect = connect, Editor = editor, Notice = notice }.Relayout();
+        new KilnModel { Connect = connect, Editor = editor, Notice = notice, NextQueryNumber = QueryNumberAfter([editor]) }.Relayout();
 
     /// <summary>Rows the find bar takes off the bottom of the editor pane: one, two with the replace row, none while closed or the pane is too small.</summary>
     public int FindBarRows => Find is null ? 0 : Math.Min(Find.Replacing ? 2 : 1, Math.Max(0, Layout.EditorInnerRows - 1));

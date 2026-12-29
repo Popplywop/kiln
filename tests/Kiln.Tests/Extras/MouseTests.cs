@@ -299,11 +299,11 @@ public class MouseTests
     {
         var m = Settled(buffers: 3);
         Assert.Equal(0, m.ActiveIndex);
-        var second = Where(m, " 2 [No Name]");
+        var second = Where(m, " 2 Query 2");
         var after = Send(m, Click(second.Col + 3, second.Row));
         Assert.Equal(1, after.ActiveIndex);
 
-        var third = Where(Frame.Settle(after), " 3 [No Name]");
+        var third = Where(Frame.Settle(after), " 3 Query 3");
         Assert.Equal(2, Send(after, Click(third.Col + 5, third.Row)).ActiveIndex);
         // The separator between two plain tabs is nobody's.
         var edge = Where(Frame.Settle(after), "│");

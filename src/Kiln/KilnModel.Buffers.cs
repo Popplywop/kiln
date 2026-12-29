@@ -32,6 +32,16 @@ internal sealed partial record KilnModel
     /// <summary>Id for the next buffer opened; ids are never reused.</summary>
     public int NextBufferId { get; init; } = 2;
 
+    /// <summary>
+    /// Number for the next buffer that has neither a file nor a title ("Query 3"). Not the buffer's id: opening a file takes one of
+    /// those, which would leave gaps. A closed buffer's number is not given out again.
+    /// </summary>
+    public int NextQueryNumber { get; init; } = 2;
+
+    /// <summary>The first number above those <paramref name="editors"/> go by.</summary>
+    private static int QueryNumberAfter(IEnumerable<EditorState> editors) =>
+        editors.Where(e => e.IsNumbered).Select(e => e.QueryNumber).DefaultIfEmpty(0).Max() + 1;
+
     /// <summary>The buffer that was active before this one, for <c>:b#</c>.</summary>
     public int? AlternateId { get; init; }
 
@@ -277,11 +287,15 @@ internal sealed partial record KilnModel
 
     // ── Opening and closing ──────────────────────────────────────────────────
 
-    /// <summary>A buffer for <paramref name="text"/> read from <paramref name="path"/>, set up like the active one.</summary>
-    private ScriptBuffer Fresh(string? path, string text)
+    /// <summary>
+    /// A buffer for <paramref name="text"/> read from <paramref name="path"/>, set up like the active one. Without a path or a
+    /// <paramref name="title"/> it takes <see cref="NextQueryNumber"/>: add it with <see cref="Numbered"/>.
+    /// </summary>
+    private ScriptBuffer Fresh(string? path, string text, string? title = null)
     {
         // Vim keys and the clipboard setting are the window's, so they are the same in every buffer.
-        var editor = EditorState.Open(path, text).WithVimClipboard(Editor.VimClipboard).WithVim(Editor.Vim is not null).WithViewport(Editor.Viewport);
+        var editor = EditorState.Open(path, text).WithVimClipboard(Editor.VimClipboard).WithVim(Editor.Vim is not null).WithViewport(Editor.Viewport)
+            with { Title = title, QueryNumber = path is null && title is null ? NextQueryNumber : 0 };
         return new ScriptBuffer
         {
             Id = NextBufferId,
@@ -296,12 +310,19 @@ internal sealed partial record KilnModel
         };
     }
 
-    /// <summary>Adds a buffer at the end and switches to it.</summary>
-    private Step NewBuffer(string? path = null, string text = "", string? notice = null)
+    // The model once `fresh` is one of its buffers: its id and its number, if it has one, are taken.
+    private KilnModel Numbered(ScriptBuffer fresh) => this with
     {
-        var buffer = Fresh(path, text);
-        var synced = Synced();
-        synced = synced with { Buffers = synced.Buffers.Add(buffer), NextBufferId = NextBufferId + 1 };
+        NextBufferId = fresh.Id + 1,
+        NextQueryNumber = fresh.Editor.IsNumbered ? fresh.Editor.QueryNumber + 1 : NextQueryNumber,
+    };
+
+    /// <summary>Adds a buffer at the end and switches to it.</summary>
+    private Step NewBuffer(string? path = null, string text = "", string? notice = null, string? title = null)
+    {
+        var buffer = Fresh(path, text, title);
+        var synced = Synced().Numbered(buffer);
+        synced = synced with { Buffers = synced.Buffers.Add(buffer) };
         var model = synced.SwitchTo(synced.Buffers.Count - 1);
         model = model with { Focus = Pane.Editor, Maximized = model.Maximized == Pane.Results ? null : model.Maximized, Find = null };
         model = model.Relayout();
@@ -333,7 +354,7 @@ internal sealed partial record KilnModel
             // Nothing to close into: a fresh buffer on the same connection.
             // The session lives on, so a transaction open on it does too.
             var fresh = Fresh(null, "") with { Session = gone.Session, Info = gone.Info, OpenTransactions = gone.OpenTransactions };
-            var cleared = (Synced() with { Buffers = ImmutableList.Create(fresh), NextBufferId = NextBufferId + 1, AlternateId = null, Overlay = null }).Loaded(fresh, 0);
+            var cleared = (Synced().Numbered(fresh) with { Buffers = ImmutableList.Create(fresh), AlternateId = null, Overlay = null }).Loaded(fresh, 0);
             return ((cleared with { Focus = Pane.Editor }).Relayout().Say("Closed " + gone.Editor.DisplayName),
                 gone.Run is { } run ? Commands.CancelRun(run.Handle) : null);
         }
@@ -364,7 +385,7 @@ internal sealed partial record KilnModel
 
 /// <summary>One buffer as the tab strip and picker show it.</summary>
 /// <param name="Number">Position from 1, the number Alt+digit and <c>:b</c> use.</param>
-/// <param name="Name">File name, or <c>[No Name]</c>.</param>
+/// <param name="Name">File name, title, or <c>Query 1</c>.</param>
 /// <param name="Dirty">Unsaved changes.</param>
 /// <param name="Running">A query is running, or about to be.</param>
 /// <param name="Active">The buffer in front.</param>
