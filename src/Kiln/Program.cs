@@ -39,7 +39,11 @@ catch (LaunchException e) { Console.Error.WriteLine(e.Message); return 2; }
 
 if (options.Check) return await SelfCheck.RunAsync(target?.ConnectionString, Console.Out);
 
-if (OperatingSystem.IsWindows()) SelfUpdate.RemoveReplaced(Path.GetDirectoryName(Environment.ProcessPath));
+if (OperatingSystem.IsWindows())
+{
+    SelfUpdate.HoldLibrary();
+    SelfUpdate.RemoveReplaced(Environment.ProcessPath);
+}
 
 var editor = new EditorState();
 string? notice = null;

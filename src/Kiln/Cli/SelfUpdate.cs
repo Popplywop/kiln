@@ -6,6 +6,7 @@ using System.Net;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
 
 namespace Kiln.Cli;
 
@@ -26,7 +27,14 @@ internal sealed class SelfUpdate(HttpClient http, string program, string current
     // Files that were in use when they were replaced. The ending is Kiln's own, so that clearing them up touches nothing else.
     private const string ReplacedSuffix = ".kiln-old";
 
+    private const string SniLibrary = "Microsoft.Data.SqlClient.SNI.dll";
+
+    private const string StagingPrefix = ".kiln-update-";
+
     private readonly string _directory = Path.GetDirectoryName(program)!;
+
+    /// <summary>How long a download may bring nothing before it is given up.</summary>
+    public TimeSpan StallLimit { get; init; } = TimeSpan.FromSeconds(30);
 
     /// <summary>
     /// Updates this program to <paramref name="version"/>, or to the latest release when it is null; returns the process exit code.
@@ -53,9 +61,7 @@ internal sealed class SelfUpdate(HttpClient http, string program, string current
         try
         {
             using var http = new HttpClient();
-            // Replacing a link would leave the program it points to as it was.
-            var target = File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName ?? path;
-            await new SelfUpdate(http, target, ArgumentParser.Version, OperatingSystem.IsWindows(), ReadVersionAsync).UpdateAsync(version, output, cancel.Token);
+            await new SelfUpdate(http, Resolved(path), ArgumentParser.Version, OperatingSystem.IsWindows(), ReadVersionAsync).UpdateAsync(version, output, cancel.Token);
             return 0;
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
@@ -78,15 +84,25 @@ internal sealed class SelfUpdate(HttpClient http, string program, string current
     /// Deletes what an update had to leave behind: Windows does not delete a program that is running, so the next start does.
     /// Files still in use stay for the start after that.
     /// </summary>
-    public static void RemoveReplaced(string? directory)
+    /// <param name="program">The program that was started, or a link to it.</param>
+    public static void RemoveReplaced(string? program)
     {
-        if (directory is null) return;
+        if (program is null) return;
         try
         {
-            foreach (var file in Directory.EnumerateFiles(directory, "*" + ReplacedSuffix)) TryDelete(file);
+            foreach (var file in Directory.EnumerateFiles(Path.GetDirectoryName(Resolved(program))!, "*" + ReplacedSuffix)) TryDelete(file);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
+
+    /// <summary>
+    /// Loads SqlClient's network library now instead of at the first connection. A window that has not connected yet would
+    /// otherwise load the one an update has put there meanwhile, which belongs to another version.
+    /// </summary>
+    public static void HoldLibrary() => NativeLibrary.TryLoad(Path.Combine(AppContext.BaseDirectory, SniLibrary), out _);
+
+    // Replacing a link would leave the program it points to as it was, and the files of an update are beside that one.
+    private static string Resolved(string path) => File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName ?? path;
 
     /// <summary>Installs <paramref name="version"/> (older ones too), or the latest release if that is newer.</summary>
     /// <exception cref="UpdateException">It cannot be done; the program is as it was unless the message says otherwise.</exception>
@@ -101,11 +117,12 @@ internal sealed class SelfUpdate(HttpClient http, string program, string current
 
         // Beside the program: the same disk, so the files can be moved into place, and a directory that cannot be written to
         // is found out before anything is downloaded.
-        var staging = Path.Combine(_directory, $".kiln-update-{Guid.NewGuid():N}");
+        var staging = Path.Combine(_directory, $"{StagingPrefix}{Guid.NewGuid():N}");
         try
         {
             try { Directory.CreateDirectory(staging); }
             catch (UnauthorizedAccessException) { throw new UpdateException($"{_directory} cannot be written to by this user."); }
+            RemoveAbandoned();
 
             await output.WriteLineAsync($"Downloading Kiln {wanted}");
             var unpacked = await DownloadAsync(wanted, staging, ct);
@@ -119,6 +136,21 @@ internal sealed class SelfUpdate(HttpClient http, string program, string current
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
         await output.WriteLineAsync($"Updated Kiln {current} to {wanted}.");
+    }
+
+    // Downloads of updates that were killed before they could clean up. A day old: a newer one may belong to an update that is running.
+    private void RemoveAbandoned()
+    {
+        try
+        {
+            foreach (var directory in new DirectoryInfo(_directory).EnumerateDirectories(StagingPrefix + "*"))
+            {
+                if (directory.LastWriteTimeUtc > DateTime.UtcNow.AddDays(-1)) continue;
+                try { directory.Delete(recursive: true); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     // The page of the latest release redirects to the one of its tag. The API would say it too, but limits requests per address.
@@ -137,8 +169,9 @@ internal sealed class SelfUpdate(HttpClient http, string program, string current
         var url = $"{Releases}/download/v{version}";
 
         // First, and small: this is what is not there when there is no such release.
-        using var sums = await GetAsync($"{url}/SHA256SUMS", version, ct);
-        var expected = (await sums.Content.ReadAsStringAsync(ct)).Split('\n')
+        using var sums = new MemoryStream();
+        await FetchAsync($"{url}/SHA256SUMS", version, sums, ct);
+        var expected = Encoding.ASCII.GetString(sums.ToArray()).Split('\n')
             .Select(line => line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
             .FirstOrDefault(parts => parts.Length == 2 && parts[1].TrimStart('*') == archive)?[0]
             ?? throw new UpdateException("the release has no checksum for this file; nothing was changed.");
@@ -146,8 +179,7 @@ internal sealed class SelfUpdate(HttpClient http, string program, string current
         var path = Path.Combine(staging, archive);
         await using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite))
         {
-            using var response = await GetAsync($"{url}/{archive}", version, ct);
-            await response.Content.CopyToAsync(file, ct);
+            await FetchAsync($"{url}/{archive}", version, file, ct);
             file.Position = 0;
             var actual = Convert.ToHexString(await SHA256.HashDataAsync(file, ct));
             if (!actual.Equals(expected, StringComparison.OrdinalIgnoreCase))
@@ -165,6 +197,29 @@ internal sealed class SelfUpdate(HttpClient http, string program, string current
             await TarFile.ExtractToDirectoryAsync(tar, staging, overwriteFiles: false, ct);
         }
         return Path.Combine(staging, name);
+    }
+
+    private async Task FetchAsync(string url, string version, Stream to, CancellationToken ct)
+    {
+        using var response = await GetAsync(url, version, ct);
+        // The client's own time limit ends with the headers, so a connection that goes quiet after them would be waited for forever.
+        using var stalled = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        try
+        {
+            stalled.CancelAfter(StallLimit);
+            await using var body = await response.Content.ReadAsStreamAsync(stalled.Token);
+            var buffer = new byte[81920];
+            int read;
+            while ((read = await body.ReadAsync(buffer, stalled.Token)) > 0)
+            {
+                await to.WriteAsync(buffer.AsMemory(0, read), ct);
+                stalled.CancelAfter(StallLimit);
+            }
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new UpdateException($"the download stopped: nothing arrived for {StallLimit.TotalSeconds:0} seconds. Nothing was changed.");
+        }
     }
 
     private async Task<HttpResponseMessage> GetAsync(string url, string version, CancellationToken ct)
@@ -201,7 +256,7 @@ internal sealed class SelfUpdate(HttpClient http, string program, string current
     {
         // The program last, so that it is only new when everything it needs is. On Linux it is the only file, as in install.sh.
         (string From, string To)[] files = windows
-            ? [.. new[] { "Microsoft.Data.SqlClient.SNI.dll", "LICENSE", "THIRD-PARTY-NOTICES.md" }.Select(f => (f, Path.Combine(_directory, f))), ("kiln.exe", program)]
+            ? [.. new[] { SniLibrary, "LICENSE", "THIRD-PARTY-NOTICES.md" }.Select(f => (f, Path.Combine(_directory, f))), ("kiln.exe", program)]
             : [("kiln", program)];
 
         var aside = new List<(string Old, string Path)>();

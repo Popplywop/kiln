@@ -24,7 +24,7 @@ public sealed class SelfUpdateTests : IDisposable
 
     // The program's file holds its version, which is what running it would print.
     private Task UpdateAsync(string? version, bool windows, string name = "kiln") =>
-        new SelfUpdate(new HttpClient(_gitHub), At(name), "1.0.0", windows, async (path, ct) => "kiln " + await File.ReadAllTextAsync(path, ct) + "\n")
+        new SelfUpdate(new HttpClient(_gitHub), At(name), "1.0.0", windows, async (path, ct) => "kiln " + await File.ReadAllTextAsync(path, ct) + "\n") { StallLimit = _gitHub.Quiet ? TimeSpan.FromMilliseconds(100) : TimeSpan.FromSeconds(30) }
             .UpdateAsync(version, _output, TestContext.Current.CancellationToken);
 
     private void InstallWindows()
@@ -77,13 +77,46 @@ public sealed class SelfUpdateTests : IDisposable
         {
             await UpdateAsync(null, windows: true, "kiln.exe");
             Assert.Equal("1.1.0", File.ReadAllText(At("kiln.exe")));
-            SelfUpdate.RemoveReplaced(_directory);
+            SelfUpdate.RemoveReplaced(At("kiln.exe"));
             Assert.Single(Files(), f => f.EndsWith(".kiln-old", StringComparison.Ordinal));
             running.Kill();
             await running.WaitForExitAsync(TestContext.Current.CancellationToken);
         }
-        SelfUpdate.RemoveReplaced(_directory);
+        SelfUpdate.RemoveReplaced(At("kiln.exe"));
         Assert.Equal(4, Files().Length);
+    }
+
+    [Fact]
+    public void Replaced_files_are_found_when_the_program_is_started_through_a_link()
+    {
+        var links = Directory.CreateDirectory(At("links")).FullName;
+        File.WriteAllText(At("kiln.exe"), "1.0.0");
+        File.WriteAllText(At("kiln.exe.0.kiln-old"), "0.9.0");
+        try { File.CreateSymbolicLink(Path.Combine(links, "kiln.exe"), At("kiln.exe")); }
+        catch (IOException) when (OperatingSystem.IsWindows()) { Assert.Skip("Windows only lets some users make links."); }
+        SelfUpdate.RemoveReplaced(Path.Combine(links, "kiln.exe"));
+        Assert.Equal(["kiln.exe", "links"], Files());
+    }
+
+    [Fact]
+    public async Task A_download_left_by_an_update_that_was_killed_is_removed_but_not_a_recent_one()
+    {
+        File.WriteAllText(At("kiln"), "1.0.0");
+        foreach (var name in new[] { ".kiln-update-old", ".kiln-update-recent" }) Directory.CreateDirectory(At(name));
+        File.WriteAllText(Path.Combine(At(".kiln-update-old"), "kiln"), "half");
+        Directory.SetLastWriteTimeUtc(At(".kiln-update-old"), DateTime.UtcNow.AddDays(-2));
+        _gitHub.Release("1.1.0");
+        await UpdateAsync(null, windows: false);
+        Assert.Equal([".kiln-update-recent", "kiln"], Files());
+    }
+
+    [Fact]
+    public async Task A_download_that_goes_quiet_is_given_up()
+    {
+        File.WriteAllText(At("kiln"), "1.0.0");
+        _gitHub.Release("1.1.0");
+        _gitHub.Quiet = true;
+        await RefusedAsync(null, "nothing arrived");
     }
 
     [Theory]
@@ -168,6 +201,9 @@ public sealed class SelfUpdateTests : IDisposable
 
         public List<string> Requests { get; } = [];
 
+        /// <summary>Archives send their headers and then nothing.</summary>
+        public bool Quiet { get; set; }
+
         public void Release(string version, string? content = null, string? sum = null)
         {
             _latest = $"{Releases}/tag/v{version}";
@@ -186,8 +222,17 @@ public sealed class SelfUpdateTests : IDisposable
             if (url == $"{Releases}/latest")
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = new HttpRequestMessage(HttpMethod.Get, _latest) });
             return Task.FromResult(_files.TryGetValue(url, out var bytes)
-                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) }
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = Quiet && !url.EndsWith("SHA256SUMS", StringComparison.Ordinal) ? new StreamContent(new QuietStream()) : new ByteArrayContent(bytes) }
                 : new HttpResponseMessage(HttpStatusCode.NotFound));
+        }
+
+        private sealed class QuietStream : MemoryStream
+        {
+            public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+                return 0;
+            }
         }
 
         private static byte[] Tar(string content)
