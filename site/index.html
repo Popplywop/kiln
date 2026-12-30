@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiln: a SQL Server IDE in your terminal</title>
+<meta name="description" content="Autocomplete, execution plans, an object explorer and a step-through T-SQL debugger, in one small program for Windows and Linux.">
+<meta property="og:title" content="Kiln: a SQL Server IDE in your terminal">
+<meta property="og:description" content="Autocomplete, execution plans, an object explorer and a step-through T-SQL debugger, in one small program.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://raw.githubusercontent.com/Popplywop/kiln/main/site/demo-still.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffe100">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="kiln.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="hero">
+  <div class="wrap">
+    <nav aria-label="Site">
+      <a class="name" href="./">Kiln</a>
+      <a href="docs/README.html">Docs</a>
+      <a href="docs/keys.html">Keys</a>
+      <a href="https://github.com/Popplywop/kiln">GitHub</a>
+    </nav>
+    <div class="pitch">
+      <div class="say">
+        <h1>A SQL Server IDE in your terminal</h1>
+        <p>Autocomplete, execution plans, an object explorer and a step-through T-SQL debugger, in one small program.</p>
+        <div class="get">
+          <div><b>Windows</b><code tabindex="0">irm https://raw.githubusercontent.com/Popplywop/kiln/main/install.ps1 | iex</code><button type="button" aria-label="Copy the Windows command" hidden>Copy</button></div>
+          <div><b>Linux</b><code tabindex="0">curl -fsSL https://raw.githubusercontent.com/Popplywop/kiln/main/install.sh | sh</code><button type="button" aria-label="Copy the Linux command" hidden>Copy</button></div>
+        </div>
+        <p class="fine">No .NET and no administrator rights needed. <a href="docs/install.html">Versions, folders, uninstalling</a></p>
+      </div>
+      <!-- The kiln of docs/images/logo.svg, without its sun: the page is the sun. -->
+      <svg class="kiln" viewBox="132 88 248 288" aria-hidden="true">
+        <g fill="#1c1c1c">
+          <path d="M160,378 C158,306 222,284 226,214 L220,214 V200 H292 V214 L286,214 C290,284 354,306 352,378 Z"/>
+          <circle cx="258" cy="184" r="9"/><circle cx="268" cy="177" r="8"/>
+          <circle cx="264" cy="150" r="13"/><circle cx="281" cy="153" r="11"/><circle cx="274" cy="141" r="12"/>
+          <circle cx="277" cy="113" r="14"/><circle cx="296" cy="117" r="13"/><circle cx="312" cy="111" r="11"/><circle cx="300" cy="103" r="13"/><circle cx="286" cy="103" r="12"/>
+        </g>
+        <g fill="none" stroke="#6b5610" stroke-width="2.5"><path d="M220,208 H292"/><path d="M216,257 C240,261 272,261 296,257"/><path d="M176,319 C200,328 230,331 256,331 C282,331 312,328 336,319"/></g>
+        <path d="M217,376 V327 A39,39 0 0 1 295,327 V376 Z" fill="#ffe100"/>
+        <path d="M256,310 C261.76,328.48 280,339.7 280,358.18 C280,369.4 272.32,376 262.72,376 C265.6,368.08 261.76,362.8 260.32,354.88 C256,360.16 248.32,365.44 250.24,376 L249.28,376 C239.68,376 232,369.4 232,358.18 C232,339.7 250.24,328.48 256,310 Z" fill="#1c1c1c"/>
+      </svg>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<div class="demo">
+  <figure class="wrap">
+    <div class="window">
+      <picture>
+        <source media="(prefers-reduced-motion: reduce)" srcset="demo-still.png">
+        <img id="demo" src="docs/images/demo.gif" width="1240" height="720" alt="Kiln completing a query on AdventureWorks, running it, then stepping through a script while its variables change">
+      </picture>
+    </div>
+    <figcaption><span>Completing a query, running it, then debugging a script.</span><button type="button" id="pause" hidden>Pause</button></figcaption>
+  </figure>
+</div>
+
+<div class="page"><div class="wrap">
+
+<section class="feature">
+  <div class="words">
+    <h2>Step through T-SQL</h2>
+    <p>Set a breakpoint, step into procedures, and watch variables and temp tables change as you go. It works on any SQL Server you can query, with nothing installed on the server.</p>
+    <p>Not sure what a script will do? Debug with rollback, and choose at the end whether to keep it.</p>
+    <p class="more"><a href="docs/debugger.html">How the debugger works</a></p>
+  </div>
+  <div class="pane">
+    <fieldset class="on"><legend>orders.sql</legend>
+<pre tabindex="0"><span class="m">  8</span> <span class="k">WHILE</span> <span class="v">@n</span> &lt; <span class="n">3</span>
+<span class="m">  9</span> <span class="k">BEGIN</span>
+<span class="here"><span class="w">▶10</span>     <span class="k">SELECT TOP</span> (<span class="n">1</span>) <span class="v">@id</span> = id, <span class="v">@total</span> += amount <span class="k">FROM</span> #orders <span class="k">ORDER BY</span> id;</span>
+<span class="m"> 11</span>     <span class="k">DELETE FROM</span> #orders <span class="k">WHERE</span> id = <span class="v">@id</span>;
+<span class="m"> 12</span>     <span class="k">SET</span> <span class="v">@n</span> += <span class="n">1</span>;
+<span class="m"> 13</span> <span class="k">END</span></pre></fieldset>
+    <fieldset><legend>Locals</legend>
+<pre tabindex="0"><span class="t">@total</span>   <span class="m">money</span>  170512.6689
+<span class="t">@n</span>       <span class="m">int</span>    1
+<span class="t">@id</span>      <span class="m">int</span>    46616</pre></fieldset>
+  </div>
+</section>
+
+<section class="feature flip">
+  <div class="words">
+    <h2>Know what a change will break</h2>
+    <p>Find references shows what uses a table, procedure or column, and what it uses in turn. It reads dynamic SQL too, and can search the server's other databases.</p>
+    <p>Autocomplete reads the whole statement, so it follows aliases, CTEs, temp tables and linked servers.</p>
+    <p class="more"><a href="docs/editing.html">Everything in the editor</a></p>
+  </div>
+  <div class="pane">
+    <fieldset class="on"><legend>References</legend>
+<pre tabindex="0">▾ Referenced by                      <span class="m">3 objects</span>
+├─▾ Procedures                               <span class="m">2</span>
+│ ├─▸ <span class="t">dbo.CloseMonth</span>              UPDATE · 12
+│ └─▸ <span class="t">dbo.MonthlyReport</span>          <span class="w">dynamic</span> · 40
+├─▾ Foreign keys                             <span class="m">1</span>
+│ └─▸ <span class="t">Sales.OrderLine</span>    FK_Line · foreign key
+└─▾ Possible matches                         <span class="m">1</span>
+  └─▸ <span class="t">dbo.Archive</span>                    text · 3
+▸ Uses                                 <span class="m">1 object</span>
+▸ Other databases                  <span class="m">not searched</span></pre></fieldset>
+  </div>
+</section>
+
+<section class="feature">
+  <div class="words">
+    <h2>Find out why it is slow</h2>
+    <p>Estimated and actual plans open as a tree, with the costly operators, wrong row estimates and missing indexes marked. IO and time come as a table for each statement.</p>
+    <p>The activity monitor shows who is blocking whom, on its own connection, even while your query hangs.</p>
+    <p class="more"><a href="docs/performance.html">Plans, statistics and activity</a></p>
+  </div>
+  <div class="pane">
+    <fieldset class="on"><legend>Stats</legend>
+<pre tabindex="0"><span class="m">Statement 2 · execution: cpu 6 ms, elapsed 18 ms</span>
+<span class="t">Table              Scans  Logical  Physical</span>
+SalesOrderDetail      13       83         0
+Product                1        7         0
+Total                 14       90         0</pre></fieldset>
+  </div>
+</section>
+
+<section class="feature flip">
+  <div class="words">
+    <h2>Production looks like production</h2>
+    <p>Tag a connection <code>prod</code> and its border turns red. Kiln then asks before a <code>DELETE</code> with no <code>WHERE</code>, a <code>DROP</code> or a <code>TRUNCATE</code>, and Enter does nothing, on purpose.</p>
+    <p>Open transactions stay in plain sight, and passwords are never saved.</p>
+    <p class="more"><a href="docs/connections.html#staying-safe">What it checks, and what it can't</a></p>
+  </div>
+  <div class="pane">
+    <fieldset class="prod"><legend>cleanup.sql</legend>
+<pre tabindex="0"><span class="m">  1</span> <span class="k">DELETE FROM</span> Sales.OrderLine;</pre></fieldset>
+    <fieldset class="on"><legend>Dangerous statements</legend>
+<pre tabindex="0">This statement can destroy data on prod:
+     <span class="w">1  DELETE without WHERE</span>  DELETE FROM Sales.OrderLine;
+<span class="m">[r] run anyway   [c] cancel</span></pre></fieldset>
+  </div>
+</section>
+
+</div></div>
+
+<section class="keys">
+  <div class="wrap">
+    <h2>The keys to know</h2>
+    <dl>
+      <div><dt>Ctrl+P</dt><dd>Every command, searchable</dd></div>
+      <div><dt>F5</dt><dd>Run the script or selection</dd></div>
+      <div><dt>F8</dt><dd>Run the statement under the cursor</dd></div>
+      <div><dt>F2</dt><dd>Object explorer</dd></div>
+      <div><dt>F6</dt><dd>Next pane</dd></div>
+      <div><dt>F12</dt><dd>Go to definition</dd></div>
+      <div><dt>Shift+F12</dt><dd>Find references</dd></div>
+      <div><dt>Alt+F5</dt><dd>Debug</dd></div>
+    </dl>
+    <p>The bar at the bottom shows what works where you are, and you can change any command's key. <a href="docs/keys.html">All keys</a></p>
+  </div>
+</section>
+
+<div class="page">
+  <section class="wrap rest">
+    <h2>Also in there</h2>
+    <div><h3><a href="docs/results.html">Results</a></h3><p>Rows stream in while you keep working. Sort and filter them without running the query again, and export to CSV, TSV, JSON or <code>INSERT</code>.</p></div>
+    <div><h3><a href="docs/explorer.html">Object explorer</a></h3><p>Tables, views, procedures, functions, triggers and linked servers, on a connection of its own.</p></div>
+    <div><h3><a href="docs/vim.html">Vim keys</a></h3><p>Optional, with motions, text objects, counts and <code>.</code>, plus <code>gd</code> for the definition under the cursor.</p></div>
+    <div><h3><a href="docs/connections.html">Connections</a></h3><p>Each buffer has its own session, so a long query in one doesn't hold up the others.</p></div>
+    <div><h3><a href="docs/settings.html">Settings</a></h3><p>One <code>settings.json</code> for keys, formatting, limits and your own snippets.</p></div>
+    <div><h3>Not there yet</h3><p>SQL Agent jobs, CSV import, and synonyms and user types in the explorer. <a href="https://github.com/Popplywop/kiln/issues">Tell us what breaks</a></p></div>
+  </section>
+</div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Kiln is young, moving fast and MIT licensed. It is made with <a href="https://popplywop.github.io/ConsoleForge/">ConsoleForge</a>, a terminal UI framework for .NET, and <a href="https://github.com/Popplywop/kiln#how-this-was-built">its code is written by Claude</a>.</p>
+    <a href="docs/README.html">Docs</a>
+    <a href="https://github.com/Popplywop/kiln/releases">Releases</a>
+    <a href="https://github.com/Popplywop/kiln">Source</a>
+  </div>
+</footer>
+
+<script>
+for (const button of document.querySelectorAll('.get button')) {
+  if (!navigator.clipboard) break;
+  button.hidden = false;
+  button.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(button.previousElementSibling.textContent);
+      button.textContent = 'Copied';
+    } catch {
+      button.textContent = 'Failed';
+    }
+    setTimeout(() => { button.textContent = 'Copy'; }, 2000);
+  });
+}
+
+// A GIF cannot be paused, so pausing shows a still in its place.
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const demo = document.getElementById('demo');
+  const pause = document.getElementById('pause');
+  const moving = demo.getAttribute('src');
+  pause.hidden = false;
+  pause.addEventListener('click', () => {
+    const playing = demo.getAttribute('src') === moving;
+    demo.src = playing ? 'demo-still.png' : moving;
+    pause.textContent = playing ? 'Play' : 'Pause';
+  });
+}
+</script>
+</body>
+</html>

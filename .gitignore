@@ -43,3 +43,6 @@ Thumbs.db
 # DocFX generated output (built by CI, served via gh-pages)
 _site/
 api/
+
+# DocFX
+_site/

@@ -1,0 +1,31 @@
+- name: Overview
+  href: README.md
+- name: Start
+  expanded: true
+  items:
+    - name: Install
+      href: install.md
+    - name: Connections
+      href: connections.md
+- name: Use
+  expanded: true
+  items:
+    - name: Editing
+      href: editing.md
+    - name: Results
+      href: results.md
+    - name: Debugger
+      href: debugger.md
+    - name: Object explorer
+      href: explorer.md
+    - name: Performance
+      href: performance.md
+- name: Make it yours
+  expanded: true
+  items:
+    - name: Vim
+      href: vim.md
+    - name: Keys
+      href: keys.md
+    - name: Settings
+      href: settings.md
