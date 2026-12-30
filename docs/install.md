@@ -1,6 +1,20 @@
 # Install
 
-The install commands are in the [README](../README.md#install). They download the latest [release](https://github.com/Popplywop/kiln/releases), check it against the published checksum, and install it for you alone.
+Nothing else is needed: no .NET, no administrator rights. Run the same command again to update.
+
+**Windows** (PowerShell; close Kiln first when updating)
+
+```powershell
+irm https://raw.githubusercontent.com/Popplywop/kiln/main/install.ps1 | iex
+```
+
+**Linux** (x86_64)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Popplywop/kiln/main/install.sh | sh
+```
+
+They download the latest [release](https://github.com/Popplywop/kiln/releases), check it against the published checksum, and install it for you alone.
 
 | | Installed to |
 |---|---|
