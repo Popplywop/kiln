@@ -47,6 +47,12 @@ internal sealed record LaunchOptions
     /// <summary><c>--check</c>: test the build and the connection instead of starting (<see cref="SelfCheck"/>).</summary>
     public bool Check { get; init; }
 
+    /// <summary><c>--update</c>: replace this program with a release instead of starting (<see cref="SelfUpdate"/>).</summary>
+    public bool Update { get; init; }
+
+    /// <summary>The version after <c>--update</c>; null is the latest.</summary>
+    public string? UpdateVersion { get; init; }
+
     /// <summary><c>--keys</c>: print every command with its keys instead of starting.</summary>
     public bool ListKeys { get; init; }
 

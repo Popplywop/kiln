@@ -15,9 +15,9 @@
 
 ## Install
 
-Nothing else is needed: no .NET, no administrator rights. Run the same command again to update.
+Nothing else is needed: no .NET, no administrator rights. Update later with `kiln --update`.
 
-**Windows** (PowerShell; close Kiln first when updating)
+**Windows** (PowerShell)
 
 ```powershell
 irm https://raw.githubusercontent.com/Popplywop/kiln/main/install.ps1 | iex
