@@ -90,6 +90,13 @@ jobs:
           New-Item -ItemType Directory "$HOME\.config\kiln" -Force | Out-Null
           '{}' | Set-Content "$HOME\.config\kiln\settings.json"
           $env:KILN_UNINSTALL = '1'
+          # What kiln --update leaves of a window that is still open. It cannot be deleted while it is in use.
+          $old = "$dir\kiln.exe.0.kiln-old"
+          $inUse = [IO.File]::Open($old, 'Create', 'ReadWrite', 'None')
+          $message = try { $script | iex; '' } catch { $_.Exception.Message }
+          $inUse.Close()
+          Assert ($message -like '*close it and run this again*') "an uninstall with a window open is refused: $message"
+          Assert (Test-Path "$dir\kiln.exe") 'and leaves the program, so that it can be run again'
           $script | iex
           Assert (-not (Test-Path $dir)) 'uninstall removes the program'
           Assert ((Stored) -eq "%USERPROFILE%\mine;$env:TEMP\pinned dir") 'and its PATH entry only'

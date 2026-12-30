@@ -105,4 +105,22 @@ public class ArgumentParserTests
         Assert.True(Parse(["--keys"]).Options!.ListKeys);
         Assert.Contains("--keys", ArgumentParser.Usage);
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("0.3.1")]
+    [InlineData("v0.3.1")]
+    public void Update_takes_a_version_or_none(string? version)
+    {
+        var o = Parse(version is null ? ["--update"] : ["--update", version]).Options!;
+        Assert.True(o.Update);
+        Assert.Equal(version is null ? null : "0.3.1", o.UpdateVersion);
+    }
+
+    [Theory]
+    [InlineData("q.sql")]
+    [InlineData("1.2")]
+    [InlineData("1.2.3.4")]
+    [InlineData("../1.2.3")]
+    public void Update_refuses_what_is_not_a_version(string version) => Assert.Contains(version, Parse(["--update", version]).Error);
 }
