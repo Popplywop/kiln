@@ -56,8 +56,8 @@ nav .icon { justify-content: center; min-width: 44px; margin: 0 -12px; }
 .cmd { display: flex; align-items: center; max-width: 100%; background: var(--raised); border: 1px solid var(--rule); border-radius: 8px; font-size: 0.8125rem; }
 .cmd b { padding-left: 14px; font-weight: 600; }
 .switched .cmd b { display: none; }
-/* Wrapped, not scrolled or cut: whoever runs a command from a web page should see all of it. */
-.cmd code { padding: 8px 14px; font-size: 1em; line-height: 1.5; text-align: left; overflow-wrap: anywhere; }
+/* One line, cut short where it does not fit: Copy takes all of it, and the install page shows it whole. */
+.cmd code { padding: 8px 14px; font-size: 1em; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cmd button { flex: none; align-self: stretch; width: 68px; border-left: 1px solid var(--rule); color: var(--muted); }
 .cmd button:hover { color: var(--ink); }
 
