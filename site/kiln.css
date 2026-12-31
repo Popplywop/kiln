@@ -3,20 +3,20 @@
 
 :root {
   color-scheme: light dark;
-  --bg: #ffffff;
-  --raised: #f7f7f5;
-  --ink: #1c1c1c;
-  --muted: #5f5f5f;
-  --rule: #e4e4e0;
-  --link: #0066cc;
+  --bg: light-dark(#ffffff, #1c1c1c);
+  --raised: light-dark(#f7f7f5, #262626);
+  --ink: light-dark(#1c1c1c, #ebebeb);
+  --muted: light-dark(#5f5f5f, #a8a8a8);
+  --rule: light-dark(#e4e4e0, #363636);
+  --link: light-dark(#0066cc, #4ec9b0);
   --mono: ui-monospace, "Cascadia Code", SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --radius: 10px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #1c1c1c; --raised: #262626; --ink: #ebebeb; --muted: #a8a8a8; --rule: #363636; --link: #4ec9b0; }
-}
+/* The system's, until the switch in the header says otherwise. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
@@ -42,7 +42,8 @@ nav { display: flex; align-items: center; gap: 28px; height: 60px; }
 nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; font-size: 0.95rem; }
 nav a:hover { color: var(--ink); }
 nav .name { gap: 9px; margin-right: auto; color: var(--ink); font-size: 1.1rem; font-weight: 650; letter-spacing: -0.01em; }
-nav .icon { justify-content: center; min-width: 44px; margin: 0 -12px; }
+nav .icon { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: 0 -12px; padding: 0; color: var(--muted); }
+nav .icon:hover { color: var(--ink); }
 
 .hero { display: grid; justify-items: center; text-align: center; padding: clamp(48px, 8vw, 96px) 20px clamp(36px, 5vw, 56px); }
 .hero > p { max-width: 54ch; margin-top: 18px; color: var(--muted); font-size: clamp(1.05rem, 1.6vw, 1.2rem); text-wrap: balance; }
@@ -120,6 +121,6 @@ footer .wrap > a { text-decoration: none; padding-block: 6px; }
 }
 
 @media (max-width: 480px) {
-  nav { gap: 20px; }
+  nav { gap: 18px; }
   .pane { padding: 10px; }
 }
