@@ -1,5 +1,5 @@
 /* The docs half of the site; the landing page is site/index.html with site/kiln.css.
-   Yellow is the logo's. The accents are Kiln's own, from src/Kiln/Views/Theming.cs. */
+   Yellow is left to the logo. The accents are Kiln's own, from src/Kiln/Views/Theming.cs. */
 
 :root,
 [data-bs-theme="light"] {
@@ -27,7 +27,6 @@
 }
 
 :root {
-  --k-fire: #ffd500;
   --k-mono: ui-monospace, "Cascadia Code", SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
 }
 
@@ -54,31 +53,18 @@ h3 { font-size: 1.15rem; }
 article h2 { margin-top: 2.6rem; }
 article p, article li { max-width: 72ch; line-height: 1.65; }
 
-/* The bar is yellow in both themes, so what sits on it is always dark. */
-header .navbar {
-  --bs-navbar-color: #1c1c1c;
-  --bs-navbar-hover-color: #000;
-  --bs-navbar-active-color: #000;
-  --bs-navbar-brand-color: #1c1c1c;
-  --bs-navbar-brand-hover-color: #000;
-  background: var(--k-fire) !important;
-  color: #1c1c1c;
-  border: 0 !important;
-}
-
-header .navbar :is(a, .btn, .bi, .navbar-toggler) { color: #1c1c1c !important; }
+header .navbar { background: var(--k-raised) !important; }
+header .navbar :is(a, .btn, .bi, .navbar-toggler) { color: var(--k-ink) !important; }
 header .navbar .nav-link.active { text-decoration: underline; text-underline-offset: 0.35em; text-decoration-thickness: 2px; }
-header .navbar .dropdown-menu a { color: var(--k-ink) !important; }
-header .navbar .dropdown-menu .active { color: #1c1c1c !important; background: var(--k-fire); }
-header .navbar input[type="search"] { background: #fff; color: #1c1c1c; border-color: #1c1c1c; }
-header .navbar input[type="search"]::placeholder { color: #5c5c5c; }
+header .navbar .dropdown-menu .active { background: var(--k-raised); }
+header .navbar input[type="search"] { background: var(--k-bg); color: var(--k-ink); border-color: var(--k-muted); }
+header .navbar input[type="search"]::placeholder { color: var(--k-muted); }
 .navbar-brand > #logo { height: 2rem; width: auto; margin-right: 0.4rem; }
 
 :where(a, button, input, select, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--k-link);
   outline-offset: 2px;
 }
-header :where(a, button, input):focus-visible { outline-color: #1c1c1c; }
 
 pre { border: 1px solid var(--k-rule); font-size: 0.875rem; line-height: 1.5; }
 pre, pre > code.hljs { background: var(--k-raised); }
