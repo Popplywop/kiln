@@ -1,0 +1,4 @@
+- name: Docs
+  href: docs/
+- name: Releases
+  href: https://github.com/Popplywop/kiln/releases

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://raw.githubusercontent.com/dotnet/docfx/main/schemas/docfx.schema.json",
+  "build": {
+    "content": [
+      { "files": [ "toc.yml", "docs/*.{md,yml}" ] }
+    ],
+    "resource": [
+      { "files": [ "docs/images/**" ] },
+      { "src": "site", "files": [ "**" ], "exclude": [ "template/**" ] }
+    ],
+    "output": "_site",
+    "template": [ "default", "modern", "site/template" ],
+    "globalMetadata": {
+      "_appName": "Kiln",
+      "_appTitle": "Kiln",
+      "_appLogoPath": "mark.svg",
+      "_appFaviconPath": "mark.svg",
+      "_enableSearch": true,
+      "_appFooter": "<div class=\"kiln-footer\"><span>Kiln is MIT licensed</span><a href=\"https://github.com/Popplywop/kiln\">Source</a><a href=\"https://github.com/Popplywop/kiln/releases\">Releases</a><a href=\"https://github.com/Popplywop/kiln/issues\">Issues</a></div>"
+    }
+  }
+}

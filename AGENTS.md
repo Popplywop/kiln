@@ -64,6 +64,18 @@ page per area, and changes with the behaviour it describes. Write for someone us
 lists over paragraphs, no implementation detail. A new command also goes in `docs/keys.md`, a new setting in
 `docs/settings.md`, a new `:` command in `docs/vim.md`. `docs/demo.tape` records the README's demo.
 
+## Site
+
+The website is a hand-written landing page (`site/index.html`, `site/kiln.css`) with `docs/` rendered by DocFX behind it.
+`site.yml` builds it on pull requests and publishes it to GitHub Pages from `main`. A new page in `docs/` also goes in
+`docs/toc.yml`, and a link from `docs/` to a file outside it fails the build. The landing page repeats the README's
+install commands and feature list, so change them together; `site/demo-still.png` is a frame of `demo.gif`.
+
+```bash
+dotnet tool install -g docfx --version 2.78.5
+docfx docfx.json --warningsAsErrors --serve     # http://localhost:8080
+```
+
 ## Architecture rules
 
 Same rules as ConsoleForge, applied to an app:
