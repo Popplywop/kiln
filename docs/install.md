@@ -1,8 +1,8 @@
 # Install
 
-Nothing else is needed: no .NET, no administrator rights. Run the same command again to update.
+Nothing else is needed: no .NET, no administrator rights. Later, [update](#update) with `kiln --update`.
 
-**Windows** (PowerShell; close Kiln first when updating)
+**Windows** (PowerShell)
 
 ```powershell
 irm https://raw.githubusercontent.com/Popplywop/kiln/main/install.ps1 | iex
@@ -30,7 +30,7 @@ kiln --update 0.3.2    # to a certain one, older ones too
 
 It updates the program you run, in the folder it is in, and checks the download first. Kiln can be open meanwhile: windows that are open keep the old version until you close them. If Kiln was built from source or installed with `dotnet tool`, update it the same way instead.
 
-Versions up to 0.3.2 don't have `--update`: run the install command again, on Windows with Kiln closed.
+Versions up to 0.3.2 don't have `--update`, also when you went back to one. Run the install command again instead, on Windows with Kiln closed.
 
 ## Options
 
@@ -40,7 +40,7 @@ Versions up to 0.3.2 don't have `--update`: run the install command again, on Wi
 | Another folder | `$env:KILN_INSTALL_DIR = 'D:\Kiln'` | `sh -s -- --dir ~/bin` |
 | Uninstall | `$env:KILN_UNINSTALL = '1'` | `sh -s -- --uninstall` |
 
-Uninstalling keeps your settings and saved connections. The Windows variables last until you close the terminal.
+Uninstalling keeps your settings and saved connections. On Windows, close Kiln first. The Windows variables last until you close the terminal.
 
 ## By hand
 

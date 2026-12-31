@@ -2,7 +2,7 @@
 
 | Page | About |
 |---|---|
-| [Install](install.md) | Versions, folders, uninstalling, checking a build |
+| [Install](install.md) | Installing, updating, folders, uninstalling, checking a build |
 | [Connections](connections.md) | Signing in, saved connections, switching, production safety |
 | [Editing](editing.md) | Autocomplete, snippets, formatting, definitions, buffers |
 | [Results](results.md) | The grid, exporting, errors, history |

@@ -61,7 +61,7 @@ On a **prod** connection, Kiln asks before running:
 Press `r` to run anyway, Esc to stop. Enter does nothing, on purpose. To ask on every connection, or never, set [`confirmDangerous`](settings.md).
 
 > [!WARNING]
-> It doesn't look inside `MERGE`, dynamic SQL, or the body of a procedure you are creating. It is a safety net, not a guarantee.
+> It doesn't ask about temp tables, or an `UPDATE` or `DELETE` with `TOP`. It doesn't look inside `MERGE`, dynamic SQL, or the body of a procedure you are creating. It is a safety net, not a guarantee.
 
 ### Open transactions
 
