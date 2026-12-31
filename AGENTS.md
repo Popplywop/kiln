@@ -54,7 +54,7 @@ To release: set `<Version>` in `src/Kiln/Kiln.csproj`, merge, then push the tag 
 go-ahead**, it publishes). `release.yml` builds, checks and attaches the binaries to a GitHub release.
 
 `install.sh` and `install.ps1` download from the latest release and are served from `main`, so a merge changes them for
-everyone at once. They rely on the archives' names, the files inside them and `SHA256SUMS`; `install.yml` runs them against
+everyone at once. They and `kiln --update` (`SelfUpdate`) rely on the archives' names, the files inside them and `SHA256SUMS`; `install.yml` runs them against
 the published release.
 
 ## User docs

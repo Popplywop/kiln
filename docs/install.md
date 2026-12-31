@@ -21,6 +21,17 @@ They download the latest [release](https://github.com/Popplywop/kiln/releases), 
 | Windows | `%LOCALAPPDATA%\Programs\Kiln`, added to your PATH |
 | Linux | `~/.local/bin` |
 
+## Update
+
+```bash
+kiln --update          # to the latest release
+kiln --update 0.3.2    # to a certain one, older ones too
+```
+
+It updates the program you run, in the folder it is in, and checks the download first. Kiln can be open meanwhile: windows that are open keep the old version until you close them. If Kiln was built from source or installed with `dotnet tool`, update it the same way instead.
+
+Versions up to 0.3.2 don't have `--update`: run the install command again, on Windows with Kiln closed.
+
 ## Options
 
 | | Windows: run this first | Linux: instead of `sh` |

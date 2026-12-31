@@ -19,6 +19,7 @@ kiln [file.sql] [-S server] [-d database] [-U user | -E] [-C]
 | `--keys` | Print every command and its [keys](keys.md) |
 | `--no-restore` | Start without last session's buffers |
 | `--check` | [Test the build and connection](install.md#check-that-it-works) |
+| `--update [version]` | [Update Kiln](install.md#update) |
 
 With no option, Kiln uses `KILN_CONNECTION` if it is set, and otherwise lists your saved connections.
 

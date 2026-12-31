@@ -34,7 +34,12 @@
 
     if ($env:KILN_UNINSTALL) {
         if (-not (Test-Path "$dir\kiln.exe")) { throw "There is no Kiln in $dir." }
-        try { $files | ForEach-Object { "$dir\$_" } | Where-Object { Test-Path $_ } | Remove-Item -Force }
+        try {
+            # What kiln --update leaves until the next start. First: one that is still running stops the uninstall while kiln.exe
+            # is there, so that it can be run again.
+            Remove-Item "$dir\*.kiln-old" -Force
+            $files | ForEach-Object { "$dir\$_" } | Where-Object { Test-Path $_ } | Remove-Item -Force
+        }
         catch { throw "Could not remove Kiln: close it and run this again. ($($_.Exception.Message))" }
         # Only its own files: the directory goes when nothing else is in it.
         if (-not (Get-ChildItem $dir -Force)) { Remove-Item $dir }

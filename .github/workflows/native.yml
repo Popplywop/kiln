@@ -48,6 +48,13 @@ jobs:
         env:
           KILN_CONNECTION: Server=localhost,1433;User Id=sa;Password=Ci-Only-Passw0rd!;TrustServerCertificate=true
         run: ./kiln-linux-x64/kiln --check
+      # To an older release, which there always is. A copy: the archive is packed, but the program is not to change under later steps.
+      - name: Update itself
+        run: |
+          cp -r kiln-linux-x64 updated
+          ./updated/kiln --update 0.3.1
+          test "$(./updated/kiln --version)" = 'kiln 0.3.1'
+          test "$(ls -A updated | wc -l)" = 3
       - uses: actions/upload-artifact@v4
         with:
           name: kiln-linux-x64
@@ -95,6 +102,16 @@ jobs:
           sqllocaldb start MSSQLLocalDB
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ./kiln-win-x64/kiln.exe --check -S "(localdb)\MSSQLLocalDB" -E
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      # To an older release, which there always is, while the program being replaced runs.
+      - name: Update itself
+        run: |
+          Copy-Item kiln-win-x64 updated -Recurse
+          ./updated/kiln.exe --update 0.3.1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $version = ./updated/kiln.exe --version
+          if ($version -ne 'kiln 0.3.1') { throw "It is still $version" }
+          if (Get-ChildItem updated -Force -Directory) { throw 'The download was left behind' }
       - uses: actions/upload-artifact@v4
         with:
           name: kiln-win-x64

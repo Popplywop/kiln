@@ -8,7 +8,7 @@ namespace Kiln.Cli;
 /// <param name="Exit">Text to print before exiting without starting the UI (help, version), or null.</param>
 internal sealed record ParseResult(LaunchOptions? Options, string? Error = null, string? Exit = null);
 
-/// <summary>Parses <c>kiln [file.sql] [-S server] [-d database] [-U user] [-E] [-C] [--env tag] [--vim | --no-vim] [--check] [--keys] [--connection-string s | --profile name]</c>.</summary>
+/// <summary>Parses <c>kiln [file.sql] [-S server] [-d database] [-U user] [-E] [-C] [--env tag] [--vim | --no-vim] [--check] [--update [version]] [--keys] [--connection-string s | --profile name]</c>.</summary>
 internal static class ArgumentParser
 {
     /// <summary>Environment variable holding a raw connection string.</summary>
@@ -34,6 +34,7 @@ internal static class ArgumentParser
               --no-restore                 start without the buffers of the last session (the new session replaces it)
               --keys                       print every command, its keys and what it does, and exit
               --check                      test this build and the connection, print what works, and exit
+              --update [version]           replace this program with the latest release, or the one given, and exit
           -h, --help                       this text
           -v, --version                    version
 
@@ -94,6 +95,15 @@ internal static class ArgumentParser
                 case "--check":
                     o = o with { Check = true };
                     break;
+                case "--update":
+                    o = o with { Update = true };
+                    // The version is optional, so only something that is not an option is taken for one.
+                    if (i + 1 < args.Count && !args[i + 1].StartsWith('-'))
+                    {
+                        if (ReleaseVersion(args[++i]) is not { } version) return new ParseResult(null, $"--update takes a version such as 0.3.2, not '{args[i]}'.");
+                        o = o with { UpdateVersion = version };
+                    }
+                    break;
                 case "--keys":
                     o = o with { ListKeys = true };
                     break;
@@ -133,6 +143,14 @@ internal static class ArgumentParser
             return new ParseResult(null, "--env tags a connection: give -S, --profile or --connection-string, or set KILN_CONNECTION.");
 
         return new ParseResult(o);
+    }
+
+    /// <summary>The version in <paramref name="text"/> as releases write it (<c>1.2.3</c>, with or without a <c>v</c>), or null when it is not one.</summary>
+    public static string? ReleaseVersion(string? text)
+    {
+        if (text is ['v', .. var rest]) text = rest;
+        // Written back and compared: Version also takes spaces, leading zeros and other numbers of parts.
+        return System.Version.TryParse(text, out var version) && version.Build >= 0 && version.Revision < 0 && version.ToString() == text ? text : null;
     }
 
     private static ParseResult Missing(string option) => new(null, $"{option} needs a value.");

@@ -15,6 +15,9 @@ if (parsed.Exit is { } text) { Console.WriteLine(text); return 0; }
 if (parsed.Error is { } error) { Console.Error.WriteLine(error); return 2; }
 var options = parsed.Options!; // Set whenever neither Error nor Exit is.
 
+// Before anything of the user's is read: a file this version cannot read must not keep it from being updated.
+if (options.Update) return await SelfUpdate.RunAsync(options.UpdateVersion, Console.Out, Console.Error);
+
 // Startup I/O happens here, before the loop: the model starts from plain values.
 IReadOnlyList<ConnectionProfile> profiles;
 try { profiles = ProfileStore.Default().Load(); }
@@ -35,6 +38,12 @@ try { target = options.ResolveTarget(profiles); }
 catch (LaunchException e) { Console.Error.WriteLine(e.Message); return 2; }
 
 if (options.Check) return await SelfCheck.RunAsync(target?.ConnectionString, Console.Out);
+
+if (OperatingSystem.IsWindows())
+{
+    SelfUpdate.HoldLibrary();
+    SelfUpdate.RemoveReplaced(Environment.ProcessPath);
+}
 
 var editor = new EditorState();
 string? notice = null;
