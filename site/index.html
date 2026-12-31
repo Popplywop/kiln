@@ -18,30 +18,28 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="hero">
-  <div class="wrap">
-    <nav aria-label="Site">
-      <a class="name" href="./">Kiln</a>
-      <a href="docs/README.html">Docs</a>
-      <a href="docs/keys.html">Keys</a>
-      <a href="https://github.com/Popplywop/kiln">GitHub</a>
-    </nav>
-    <div class="pitch">
-      <div class="say">
-        <h1>A SQL Server IDE in your terminal</h1>
-        <p>Autocomplete, execution plans, an object explorer and a step-through T-SQL debugger, in one small program.</p>
-        <div class="get">
-          <div><b>Windows</b><code tabindex="0">irm https://raw.githubusercontent.com/Popplywop/kiln/main/install.ps1 | iex</code><button type="button" aria-label="Copy the Windows command" hidden>Copy</button></div>
-          <div><b>Linux</b><code tabindex="0">curl -fsSL https://raw.githubusercontent.com/Popplywop/kiln/main/install.sh | sh</code><button type="button" aria-label="Copy the Linux command" hidden>Copy</button></div>
-        </div>
-        <p class="fine">No .NET and no administrator rights needed. Update later with <code>kiln --update</code>. <a href="docs/install.html">More on installing</a></p>
-      </div>
-      <img class="kiln" src="mark.svg" width="328" height="328" alt="">
-    </div>
-  </div>
+<header class="top">
+  <nav class="wrap" aria-label="Site">
+    <a class="name" href="./"><img src="mark.svg" width="28" height="28" alt="">Kiln</a>
+    <a href="docs/README.html">Docs</a>
+    <a href="docs/keys.html">Keys</a>
+    <a class="icon" href="https://github.com/Popplywop/kiln" aria-label="Kiln on GitHub" title="GitHub"><svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a>
+  </nav>
 </header>
 
 <main id="main">
+<section class="hero">
+  <h1>A SQL Server IDE in your terminal</h1>
+  <p>Autocomplete, execution plans, an object explorer and a step-through T-SQL debugger, in one small program.</p>
+  <!-- Both commands show until the script below puts them behind a switch. -->
+  <div class="get" id="get">
+    <div class="os" hidden><button type="button" data-os="windows">Windows</button><button type="button" data-os="linux">Linux</button></div>
+    <div class="cmd" data-os="windows"><b>Windows</b><code>irm https://raw.githubusercontent.com/Popplywop/kiln/main/install.ps1 | iex</code></div>
+    <div class="cmd" data-os="linux"><b>Linux</b><code>curl -fsSL https://raw.githubusercontent.com/Popplywop/kiln/main/install.sh | sh</code></div>
+  </div>
+  <p class="fine">No .NET or administrator rights needed. <a href="docs/install.html">More on installing</a></p>
+</section>
+
 <div class="demo">
   <figure class="wrap">
     <div class="window">
@@ -136,18 +134,18 @@ Total                 14       90         0</pre></fieldset>
 
 </div></div>
 
-<section class="keys">
+<section class="page keys">
   <div class="wrap">
     <h2>The keys to know</h2>
     <dl>
-      <div><dt>Ctrl+P</dt><dd>Every command, searchable</dd></div>
-      <div><dt>F5</dt><dd>Run the script or selection</dd></div>
-      <div><dt>F8</dt><dd>Run the statement under the cursor</dd></div>
-      <div><dt>F2</dt><dd>Object explorer</dd></div>
-      <div><dt>F6</dt><dd>Next pane</dd></div>
-      <div><dt>F12</dt><dd>Go to definition</dd></div>
-      <div><dt>Shift+F12</dt><dd>Find references</dd></div>
-      <div><dt>Alt+F5</dt><dd>Debug</dd></div>
+      <div><dt><kbd>Ctrl</kbd>+<kbd>P</kbd></dt><dd>Every command, searchable</dd></div>
+      <div><dt><kbd>F5</kbd></dt><dd>Run the script or selection</dd></div>
+      <div><dt><kbd>F8</kbd></dt><dd>Run the statement under the cursor</dd></div>
+      <div><dt><kbd>F2</kbd></dt><dd>Object explorer</dd></div>
+      <div><dt><kbd>F6</kbd></dt><dd>Next pane</dd></div>
+      <div><dt><kbd>F12</kbd></dt><dd>Go to definition</dd></div>
+      <div><dt><kbd>Shift</kbd>+<kbd>F12</kbd></dt><dd>Find references</dd></div>
+      <div><dt><kbd>Alt</kbd>+<kbd>F5</kbd></dt><dd>Debug</dd></div>
     </dl>
     <p>The bar at the bottom shows what works where you are, and you can change any command's key. <a href="docs/keys.html">All keys</a></p>
   </div>
@@ -168,7 +166,7 @@ Total                 14       90         0</pre></fieldset>
 
 <footer>
   <div class="wrap">
-    <p>Kiln is young, moving fast and MIT licensed. It is made with <a href="https://popplywop.github.io/ConsoleForge/">ConsoleForge</a>, a terminal UI framework for .NET, and <a href="https://github.com/Popplywop/kiln#how-this-was-built">its code is written by Claude</a>.</p>
+    <p>Kiln is young, and made with <a href="https://popplywop.github.io/ConsoleForge/">ConsoleForge</a>.</p>
     <a href="docs/README.html">Docs</a>
     <a href="https://github.com/Popplywop/kiln/releases">Releases</a>
     <a href="https://github.com/Popplywop/kiln">Source</a>
@@ -176,18 +174,35 @@ Total                 14       90         0</pre></fieldset>
 </footer>
 
 <script>
-for (const button of document.querySelectorAll('.get button')) {
-  if (!navigator.clipboard) break;
-  button.hidden = false;
-  button.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(button.previousElementSibling.textContent);
-      button.textContent = 'Copied';
-    } catch {
-      button.textContent = 'Failed';
-    }
-    setTimeout(() => { button.textContent = 'Copy'; }, 2000);
-  });
+// One command at a time, for the system this is read on.
+const get = document.getElementById('get');
+const choices = get.querySelectorAll('.os button');
+const show = os => {
+  for (const row of get.querySelectorAll('.cmd')) row.hidden = row.dataset.os !== os;
+  for (const choice of choices) choice.setAttribute('aria-pressed', choice.dataset.os === os);
+};
+for (const choice of choices) choice.addEventListener('click', () => show(choice.dataset.os));
+get.classList.add('switched');
+get.querySelector('.os').hidden = false;
+show(/Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent) ? 'linux' : 'windows');
+
+if (navigator.clipboard) {
+  for (const row of get.querySelectorAll('.cmd')) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Copy';
+    button.setAttribute('aria-live', 'polite');
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(row.querySelector('code').textContent);
+        button.textContent = 'Copied';
+      } catch {
+        button.textContent = 'Failed';
+      }
+      setTimeout(() => { button.textContent = 'Copy'; }, 2000);
+    });
+    row.append(button);
+  }
 }
 
 // A GIF cannot be paused, so pausing shows a still in its place.
